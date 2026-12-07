@@ -175,8 +175,12 @@ export class CastoroInScena {
   ostacoli(): { x: number; z: number; r: number }[] {
     if (!this.gruppo.visible) return [];
     const o = [{ x: this.castoro.position.x, z: this.castoro.position.z, r: 0.4 }];
-    for (const c of this.ceppi.children) o.push({ x: c.position.x, z: c.position.z, r: 0.35 });
     return o;
+  }
+
+  /** I ceppi con il loro tronco caduto accanto: l'ingombro si misura sulla forma (vedi scena.ts). */
+  get tronchi(): THREE.Object3D[] {
+    return this.gruppo.visible ? this.ceppi.children : [];
   }
 
   posizione(): THREE.Vector3 {

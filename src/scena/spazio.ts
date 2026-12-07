@@ -5,8 +5,10 @@
 import * as THREE from 'three';
 
 export type Impronta =
-  | { tipo: 'cerchio'; x: number; z: number; r: number; chi?: string; nome?: string; soloPosto?: boolean }
-  | { tipo: 'scatola'; x: number; z: number; hx: number; hz: number; rot: number; chi?: string; nome?: string; soloPosto?: boolean };
+  | { tipo: 'cerchio'; x: number; z: number; r: number; chi?: string; nome?: string; soloPosto?: boolean; sopra?: number; strati?: Impronta[] }
+  | { tipo: 'scatola'; x: number; z: number; hx: number; hz: number; rot: number; chi?: string; nome?: string; soloPosto?: boolean; sopra?: number; strati?: Impronta[] };
+// (`sopra`: l'impronta di una parte alta — una chioma, una grondaia, una tenda — che comincia a quell'altezza:
+//  chi è più basso ci passa sotto, chi è più alto ci sbatterebbe la testa e quindi le gira intorno)
 
 const _m = new THREE.Matrix4();
 const _inv = new THREE.Matrix4();
@@ -17,7 +19,8 @@ const _b = new THREE.Box3();
  * nel sistema dell'oggetto senza la sua rotazione: [minX, maxX, minZ, maxZ], in metri del mondo.
  * Le chiome degli alberi e i tetti sporgenti non contano (ci si passa sotto), i dischi piatti nemmeno.
  */
-export function rettangoloAlSuolo(o: THREE.Object3D, quota = 0.9): [number, number, number, number] | null {
+export function rettangoloAlSuolo(o: THREE.Object3D, quota = 0.9, daQuota = -Infinity): [number, number, number, number] | null {
+  BASE.y = Infinity;
   // il sistema dell'oggetto con la sola rotazione intorno all'asse verticale (la scala resta nelle misure)
   const w = postoNelMondo(o);
   o.updateMatrixWorld(true);
@@ -33,12 +36,17 @@ export function rettangoloAlSuolo(o: THREE.Object3D, quota = 0.9): [number, numb
     _m.multiplyMatrices(_inv, ch.matrixWorld);
     _b.copy(g.boundingBox!).applyMatrix4(_m);
     if (_b.min.y > quota) return; // in alto: chiome, tetti, insegne
+    if (_b.min.y <= daQuota) return; // (quando si cercano solo le parti alte: quello che parte da terra non conta)
+    BASE.y = Math.min(BASE.y, _b.min.y);
     if (_b.max.y - _b.min.y < 0.03) return; // per terra e piatto: tappeti, ombre, terriccio
     minX = Math.min(minX, _b.min.x); maxX = Math.max(maxX, _b.max.x);
     minZ = Math.min(minZ, _b.min.z); maxZ = Math.max(maxZ, _b.max.z);
   });
   return minX < Infinity ? [minX, maxX, minZ, maxZ] : null;
 }
+
+/** Da che altezza cominciano le parti trovate dall'ultima chiamata di rettangoloAlSuolo. */
+const BASE = { y: Infinity };
 
 const _pos = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
 
@@ -69,6 +77,106 @@ export function improntaDi(o: THREE.Object3D, opz: { quota?: number; tonda?: boo
   // (le case sono squadrate: con un cerchio gli spigoli resterebbero fuori e ci si passerebbe attraverso)
   if (opz.tonda || (!opz.squadrata && lungo < corto * 1.35)) return { tipo: 'cerchio', x, z, r: opz.tonda ? lungo : (hx + hz) / 2, nome: opz.nome };
   return { tipo: 'scatola', x, z, hx, hz, rot: w.rot, nome: opz.nome };
+}
+
+/** Ogni quanti metri d'altezza si misura quanto è larga una chioma. */
+const FETTA = 0.25;
+
+/**
+ * Le parti ALTE di una cosa, quelle che cominciano tra `da` e `a` metri da terra: ci passa sotto chi è più basso.
+ * - `tonda` (gli alberi): un cerchio solo, largo quanto la chioma all'altezza della testa di chi passa. Una chioma
+ *   è stretta in basso e larga in alto: una lepre le gira vicino, un cavallo sta più alla larga (`strati`, vedi `strato`).
+ * - le altre cose (case, chioschi): un rettangolo per ogni pezzo in alto che sporge (insegna, tenda, grondaia).
+ * In `sopra` c'è l'altezza da cui comincia ogni impronta. `bassa` è l'impronta al suolo: quello che ci sta sopra non serve.
+ */
+export function impronteAlteDi(o: THREE.Object3D, da: number, a: number, opz: { tonda?: boolean; nome?: string; bassa?: Impronta | null } = {}): Impronta[] {
+  const w = postoNelMondo(o);
+  const chiave = 'alte|' + da + '|' + a + '|' + w.scala.toFixed(2);
+  type Loc = { cx: number; cz: number; hx: number; hz: number; y: number; raggi?: number[] };
+  let loc = o.userData[chiave] as Loc[] | undefined;
+  if (loc === undefined) {
+    loc = [];
+    o.updateMatrixWorld(true);
+    _inv.makeRotationY(w.rot).setPosition(w.x, 0, w.z).invert();
+    const n = Math.ceil((a - da) / FETTA);
+    const raggi = new Array<number>(n).fill(0);
+    o.traverse((ch) => {
+      if (!(ch instanceof THREE.Mesh) || ch instanceof THREE.Sprite) return;
+      let p: THREE.Object3D | null = ch;
+      while (p && p !== o) { if (!p.visible || p.userData.nonIngombra || p.userData.spazio) return; p = p.parent; }
+      if (ch.parent instanceof THREE.Mesh && ch.parent.geometry === ch.geometry) return; // il contorno nero
+      const g = ch.geometry as THREE.BufferGeometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      _m.multiplyMatrices(_inv, ch.matrixWorld);
+      _b.copy(g.boundingBox!).applyMatrix4(_m);
+      if (_b.min.y >= a || _b.max.y - _b.min.y < 0.03) return;
+      if (opz.tonda) {
+        // quanto è larga a ogni altezza (dai punti veri della forma)
+        if (_b.max.y <= da) return;
+        // (triangolo per triangolo: una faccia larga conta per tutte le altezze che attraversa)
+        const pos = g.attributes.position, idx = g.index;
+        const nt = (idx ? idx.count : pos.count) / 3;
+        for (let t = 0; t < nt; t++) {
+          let y0 = Infinity, y1 = -Infinity, r = 0;
+          for (let j = 0; j < 3; j++) {
+            _pos.fromBufferAttribute(pos, idx ? idx.getX(t * 3 + j) : t * 3 + j).applyMatrix4(_m);
+            y0 = Math.min(y0, _pos.y); y1 = Math.max(y1, _pos.y); r = Math.max(r, Math.hypot(_pos.x, _pos.z));
+          }
+          const k0 = Math.max(0, Math.floor((y0 - 0.05 - da) / FETTA)), k1 = Math.min(n - 1, Math.floor((y1 + 0.05 - da) / FETTA));
+          for (let k = k0; k <= k1; k++) if (r > raggi[k]) raggi[k] = r;
+        }
+        return;
+      }
+      if (_b.min.y <= da) return; // parte da terra: è già nell'impronta al suolo
+      loc!.push({ cx: (_b.min.x + _b.max.x) / 2, cz: (_b.min.z + _b.max.z) / 2, hx: (_b.max.x - _b.min.x) / 2, hz: (_b.max.z - _b.min.z) / 2, y: _b.min.y });
+    });
+    if (opz.tonda) {
+      // ogni fetta è larga almeno quanto quelle sotto (la testa passa, ma le spalle no)
+      for (let k = 1; k < n; k++) raggi[k] = Math.max(raggi[k], raggi[k - 1]);
+      const primo = raggi.findIndex((r) => r > 0.05);
+      if (primo >= 0) loc.push({ cx: 0, cz: 0, hx: raggi[n - 1], hz: raggi[n - 1], y: da + primo * FETTA, raggi: raggi.slice(primo) });
+    }
+    o.userData[chiave] = loc;
+  }
+  // (se la cosa non si è mossa, le impronte sono quelle di prima: si chiede due volte al secondo per tutto il bosco)
+  const fatta = o.userData[chiave + '|fatte'] as { x: number; z: number; rot: number; out: Impronta[] } | undefined;
+  if (fatta && fatta.x === w.x && fatta.z === w.z && fatta.rot === w.rot) return fatta.out;
+  const out: Impronta[] = [];
+  o.userData[chiave + '|fatte'] = { x: w.x, z: w.z, rot: w.rot, out };
+  const c = Math.cos(w.rot), s = Math.sin(w.rot);
+  const b = opz.bassa;
+  for (const l of loc) {
+    const x = w.x + l.cx * c + l.cz * s, z = w.z - l.cx * s + l.cz * c;
+    if (l.raggi) {
+      // (fin dove è larga come il tronco non aggiunge niente: la chioma comincia dove si allarga)
+      const rb = b && b.tipo === 'cerchio' ? b.r : 0;
+      const k0 = l.raggi.findIndex((r) => r > rb + 0.03);
+      if (k0 < 0) continue;
+      const sopra = l.y + k0 * FETTA;
+      const i: Impronta = { tipo: 'cerchio', x, z, r: l.hx, nome: opz.nome, sopra };
+      i.strati = l.raggi.slice(k0).map((r) => ({ tipo: 'cerchio', x, z, r, nome: opz.nome, sopra }));
+      out.push(i);
+      continue;
+    }
+    // un pezzo che sta tutto sopra l'impronta al suolo (una finestra, il tetto senza grondaia) non aggiunge niente
+    if (b && b.tipo === 'scatola' && Math.abs(b.rot - w.rot) < 1e-3) {
+      const dx = x - b.x, dz = z - b.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) + l.hx <= b.hx + 0.04 && Math.abs(lz) + l.hz <= b.hz + 0.04) continue;
+    }
+    out.push({ tipo: 'scatola', x, z, hx: l.hx, hz: l.hz, rot: w.rot, nome: opz.nome, sopra: l.y });
+  }
+  return out;
+}
+
+/**
+ * L'impronta com'è per chi è alto `alta`: null se ci passa sotto; per una chioma, il cerchio largo
+ * quanto la chioma all'altezza della sua testa.
+ */
+export function strato(o: Impronta, alta: number): Impronta | null {
+  if (o.sopra === undefined) return o;
+  if (alta <= o.sopra) return null;
+  if (!o.strati) return o;
+  return o.strati[Math.min(o.strati.length - 1, Math.floor((alta - o.sopra) / FETTA))];
 }
 
 /**
@@ -173,7 +281,7 @@ export function piuViciniCapsule(a: Capsula, b: Capsula): [number, number, numbe
  * La strada tra due punti girando intorno alle cose (griglia a quadretti, cerca il percorso più corto).
  * `libero(x, z)` dice se lì ci si può stare. Restituisce le tappe (l'ultima è la meta), o null se non c'è strada.
  */
-export function trovaStrada(da: [number, number], a: [number, number], libero: (x: number, z: number) => boolean, lim: number, passo = 0.5): [number, number][] | null {
+export function trovaStrada(da: [number, number], a: [number, number], libero: (x: number, z: number) => boolean, lim: number, passo = 0.5, giriMax = 30000, finDove = false): [number, number][] | null {
   const N = Math.ceil((lim * 2) / passo) + 1;
   const cella = (v: number) => Math.round((v + lim) / passo);
   const mondo = (i: number) => i * passo - lim;
@@ -240,12 +348,15 @@ export function trovaStrada(da: [number, number], a: [number, number], libero: (
   g.set(si * N + sj, 0);
   const chiusi = new Set<number>();
   let trovato = false;
-  for (let giri = 0; aperti.length && giri < 30000; giri++) {
+  let piuVicino = si * N + sj, mancaMeno = Math.hypot(gi - si, gj - sj);
+  for (let giri = 0; aperti.length && giri < giriMax; giri++) {
     const [, c] = togli();
     if (chiusi.has(c)) continue;
     chiusi.add(c);
     const i = Math.floor(c / N), j = c % N;
     if (i === gi && j === gj) { trovato = true; break; }
+    const manca = Math.hypot(gi - i, gj - j);
+    if (manca < mancaMeno) { mancaMeno = manca; piuVicino = c; }
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       if (!di && !dj) continue;
       const ni = i + di, nj = j + dj;
@@ -260,10 +371,11 @@ export function trovaStrada(da: [number, number], a: [number, number], libero: (
       metti([costo + Math.hypot(gi - ni, gj - nj), n]);
     }
   }
-  if (!trovato) return null;
+  // non ci si arriva: (se richiesto) la strada fino al punto più vicino dove si può arrivare
+  if (!trovato && (!finDove || piuVicino === si * N + sj)) return null;
   const punti: [number, number][] = [];
-  for (let c: number | undefined = gi * N + gj; c !== undefined && c !== si * N + sj; c = da_.get(c)) punti.unshift([mondo(Math.floor(c / N)), mondo(c % N)]);
-  punti.push(a);
+  for (let c: number | undefined = trovato ? gi * N + gj : piuVicino; c !== undefined && c !== si * N + sj; c = da_.get(c)) punti.unshift([mondo(Math.floor(c / N)), mondo(c % N)]);
+  if (trovato) punti.push(a);
   // si tolgono le tappe inutili: da ognuna si va dritti alla più lontana che si vede
   const vede = (p: [number, number], q: [number, number]) => {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.ceil(l / (passo * 0.4));

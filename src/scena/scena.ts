@@ -33,7 +33,8 @@ import { ritrovamentoDelGiorno } from '../lib/museo';
 import { SentieriInScena, sulSentiero } from './sentieri3d';
 import { BIOMA, biomiScoperti, type DefBioma } from '../lib/biomi';
 import { Taglio, type CosaTagliata } from './taglio';
-import { improntaDi, piuVicinoCapsula, piuViciniCapsule, postoNelMondo, puntiCapsula, raggioDi, rettangoloAlSuolo, sovrapposte, spintaFuori, trovaStrada, type Capsula, type Impronta } from './spazio';
+import { dentro, puntiPelle, solidiDi } from './controllo';
+import { impronteAlteDi, improntaDi, piuVicinoCapsula, piuViciniCapsule, postoNelMondo, puntiCapsula, raggioDi, rettangoloAlSuolo, sovrapposte, spintaFuori, strato, trovaStrada, type Capsula, type Impronta } from './spazio';
 
 /** Dove sta una novità del giorno (vedi mostraNovita). */
 export type DoveNovita =
@@ -149,6 +150,8 @@ interface Abitante {
   canna: THREE.Object3D | null;
   mezzo: THREE.Object3D | null; // la moto o la bici di chi lavora in giro
   eretto: number; // 0 = quattro zampe, 1 = in piedi
+  /** quanto sta indietro dal suo banco (misurato sulle forme vere, vedi misuraBanco) */
+  banco?: { casa: THREE.Object3D; mestiere: string | undefined; scala: number; d: number; r: number; x?: number; z?: number; rot?: number; ris?: { punto: THREE.Vector3; verso: number; banco: THREE.Vector3 } };
   amico: string | null; // con chi sta passando del tempo
   incontro: number; // secondi di chiacchierata rimasti
   prossimoBalloon: number;
@@ -167,6 +170,7 @@ interface Abitante {
   notteFermo?: number; // di notte: quante volte è rimasto bloccato tornando a casa
   dormeQui?: { qui: THREE.Vector3; casa: THREE.Vector3 }; // non è riuscito ad arrivare alla porta: dorme qui vicino
   tentativi?: number; // quante volte è rimasto bloccato andando alla stessa meta
+  stradaFineNo?: number; // fino a quando non riprova a cercare la strada a quadretti piccoli
   daPensare?: boolean; // ha una meta nuova: deve ancora guardare se la strada è libera
   velVera?: number; // quanto si è spostato davvero (se qualcosa lo trattiene le zampe rallentano)
   dovEra?: THREE.Vector3;
@@ -622,6 +626,11 @@ export class Scena {
       o.position.y = (o.userData.y0 as number) + hy;
       o.visible = !tolto(o.position.x, o.position.z, 1.2) && !sopra(o.position.x, o.position.z, 0.45) && hy > LIVELLO_ACQUA + 0.04;
     }
+    const varchi: [number, number, number, number][] = [];
+    for (const [, b] of this.botteghe) {
+      const d = Math.hypot(b.position.x, b.position.z);
+      if (d > r - 1) varchi.push([b.position.x, b.position.z, (b.position.x / d) * (r - 1), (b.position.z / d) * (r - 1)]);
+    }
     let k = 0;
     for (let anello = 0; anello < 3; anello++) {
       const ra = r + 1.5 + anello * 2.6;
@@ -641,7 +650,11 @@ export class Scena {
         if (this.altezza(x, z) < LIVELLO_ACQUA + 0.05) continue;
         // niente alberi sopra le case (e le loro postazioni) che stanno al limite del bosco
         if (occupati.some(([px, pz, d]) => d >= 3 && Math.hypot(x - px, z - pz) < d + 0.4)) continue;
-        if (sopra(x, z, 1.0 * albero.scale.x)) continue; // né il tronco né la chioma dentro una casa
+        // né il tronco né la chioma dentro una casa, e intorno resta lo spazio per girarle attorno a testa alta
+        const chioma = 1.25 * albero.scale.x;
+        if (sopra(x, z, chioma + 1.2)) continue;
+        // dalle case al limite del bosco si arriva alla radura senza passare tra i rami
+        if (varchi.some(([ax, az, bx, bz]) => { const ux = bx - ax, uz = bz - az, t = THREE.MathUtils.clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1), 0, 1); return Math.hypot(x - ax - ux * t, z - az - uz * t) < chioma + 1.5; })) continue;
         albero.position.set(x, 0, z);
         albero.rotation.y = i;
         albero.userData.cosa = 'albero';
@@ -1299,9 +1312,12 @@ export class Scena {
       // e chi torna a dormire deve poterci arrivare davvero (se no resta a spingere contro il muro)
       for (let k = 0; k < 14; k++, d += 0.3) {
         p.set(b.position.x + dx * d, 0, b.position.z + dz * d);
-        const occupato = this.vicine(p.x, p.z).some((o) => {
-          const ro = raggioDi(o) + 0.45;
-          return Math.abs(o.x - p.x) < ro && Math.abs(o.z - p.z) < ro && !!spintaFuori(p.x, p.z, 0.45, o);
+        const mis = this.misuraAnimale(ab), alta = mis.alta, tutto = Math.max(0.45, mis.r + 0.05);
+        const occupato = this.vicine(p.x, p.z).some((o0) => {
+          const o = strato(o0, alta);
+          if (!o) return false;
+          const ro = raggioDi(o) + tutto;
+          return Math.abs(o.x - p.x) < ro && Math.abs(o.z - p.z) < ro && !!spintaFuori(p.x, p.z, tutto, o);
         });
         if (!occupato) break;
       }
@@ -1318,7 +1334,7 @@ export class Scena {
     // (un passo più in fuori finché il posto è libero davvero: il palo del corvo, il quaderno, il bordo del nido)
     for (let k = 0, rr = r; k < 10; k++, rr += 0.3) {
       p.set(this.nido.position.x + Math.cos(ang) * rr, 0, this.nido.position.z + Math.sin(ang) * rr);
-      if (!this.vicine(p.x, p.z).some((o) => { const ro = raggioDi(o) + 0.45; return Math.abs(o.x - p.x) < ro && Math.abs(o.z - p.z) < ro && !!spintaFuori(p.x, p.z, 0.45, o); })) break;
+      if (!this.vicine(p.x, p.z).some((o0) => { const mis = this.misuraAnimale(ab), tutto = Math.max(0.45, mis.r + 0.05); const o = strato(o0, mis.alta); if (!o) return false; const ro = raggioDi(o) + tutto; return Math.abs(o.x - p.x) < ro && Math.abs(o.z - p.z) < ro && !!spintaFuori(p.x, p.z, tutto, o); })) break;
     }
     return p;
   }
@@ -2021,7 +2037,9 @@ export class Scena {
   private tieniPiedi(prima?: THREE.Vector3) {
     const p = this.piedi, r = 0.45;
     for (let giro = 0; giro < 3; giro++) {
-      for (const o of this.vicine(p.x, p.z)) {
+      for (const o0 of this.vicine(p.x, p.z)) {
+        const o = strato(o0, Scena.OCCHI + 0.15);
+        if (!o) continue;
         const f = spintaFuori(p.x, p.z, r, o);
         if (f) { p.x += f.x * f.d; p.z += f.z * f.d; }
       }
@@ -2752,8 +2770,8 @@ export class Scena {
           } else if (modo === 3 && ab.incontro > 1.2 && ab.incontro < 4.2) {
             // un abbraccio: un passetto avanti, braccia aperte e poi strette, testa di lato
             const k = Math.sin(((4.2 - ab.incontro) / 3) * Math.PI);
-            ab.m.corpo.position.z = THREE.MathUtils.lerp(ab.m.corpo.position.z, 0.16 * k, Math.min(1, dt * 6));
-            ab.m.corpo.rotation.x = 0.12 * k;
+            ab.m.corpo.position.z = THREE.MathUtils.lerp(ab.m.corpo.position.z, 0.08 * k, Math.min(1, dt * 6));
+            ab.m.corpo.rotation.x = 0.06 * k;
             if (ab.eretto > 0.5) braccia.forEach((z, i) => { z.rotation.x = -1.25 * k; z.rotation.z = (i ? -1 : 1) * 0.35 * k; });
             ab.m.testa.rotation.z = (ab.dati.id < b.dati.id ? 1 : -1) * 0.3 * k;
             ab.m.testa.rotation.x = 0;
@@ -2886,9 +2904,9 @@ export class Scena {
   }
 
   /** Quanto è largo e lungo l'animale visto dall'alto (misurato sul modello, una volta sola). */
-  private misuraAnimale(ab: Abitante): { r: number; mezza: number } {
+  private misuraAnimale(ab: Abitante): { r: number; mezza: number; alta: number } {
     const g = ab.m.gruppo;
-    let m = g.userData.misura as { r: number; mezza: number; scala: number } | undefined;
+    let m = g.userData.misura as { r: number; mezza: number; alta: number; scala: number } | undefined;
     if (!m || Math.abs(m.scala - g.scale.x) > 0.01) {
       const rot = g.rotation.y;
       g.rotation.y = 0;
@@ -2897,8 +2915,11 @@ export class Scena {
       g.updateMatrixWorld(true);
       const largo = box ? (box[1] - box[0]) / 2 : 0.3, lungo = box ? (box[3] - box[2]) / 2 : 0.3;
       // il corpo (senza coda e muso che sporgono): un po' meno della scatola intera
-      const r = THREE.MathUtils.clamp(largo * 0.8, 0.14, 0.5);
-      m = { r, mezza: Math.max(0, lungo * 0.78 - r), scala: g.scale.x };
+      const r = THREE.MathUtils.clamp(largo * 0.9, 0.14, 0.56);
+      // quanto è alto (fino alla punta delle orecchie): serve per sapere sotto che cosa passa
+      const pelle = g.getObjectByName('pelle') as THREE.SkinnedMesh | undefined;
+      const alta = pelle?.boundingBox ? pelle.boundingBox.max.y * g.scale.y + 0.04 : 1.2;
+      m = { r, mezza: Math.max(0, lungo * 0.9 - r), alta, scala: g.scale.x }; // (fino al muso: due cavalli che si incrociano non si toccano con la testa)
       g.userData.misura = m;
     }
     return m;
@@ -3036,26 +3057,66 @@ export class Scena {
       if (!c.visible) continue;
       const cosa = c.userData.cosa as string;
       if (cosa === 'piccolo') continue; // fiori, ciuffi e funghi: ci si passa sopra
-      if (cosa === 'albero') metti(improntaDi(c, { nome: 'albero', tonda: true, quota: 0.3 }));
-      else metti(improntaDi(c, { nome: cosa, quota: 0.5 }));
+      if (cosa === 'albero') {
+        const tronco = improntaDi(c, { nome: 'albero', tonda: true, quota: 0.3 });
+        metti(tronco);
+        // i rami bassi e la chioma: i piccoli ci passano sotto, i grandi ci girano intorno
+        for (const i of impronteAlteDi(c, 0.3, Scena.TESTA, { nome: 'albero', tonda: true, bassa: tronco })) o.push(i);
+      } else metti(improntaDi(c, { nome: cosa, quota: 0.5 }));
+    }
+    // le parti alte delle cose messe nel villaggio: la chioma del castagno e del grande albero, le grondaie
+    // e i tettucci delle case, le tende e gli stendini (chi è più basso ci passa sotto)
+    for (const [k, g] of this.cosePiazzate()) {
+      if (!g.visible || k.startsWith('lanterna') || k === 'c:sentiero' || k === 'c:lanterne') continue;
+      // (finché la cosa non si muove, le sue parti alte sono quelle di prima)
+      const w = postoNelMondo(g);
+      let fatte = g.userData.alteFatte as { x: number; z: number; rot: number; scala: number; n: number; out: Impronta[] } | undefined;
+      if (!fatte || fatte.x !== w.x || fatte.z !== w.z || fatte.rot !== w.rot || fatte.scala !== w.scala || fatte.n !== g.children.length) {
+        const out: Impronta[] = [];
+        const albero = k === 'castagno' || k === 'grande';
+        const bassa = this.improntaCosa(k, g).find((i) => i.nome === k && !i.soloPosto) ?? null;
+        out.push(...impronteAlteDi(g, albero ? 0.5 : k === 'corvo' ? 0.5 : 0.9, Scena.TESTA, { nome: k, tonda: albero, bassa }));
+        if (k.startsWith('b:')) g.traverse((ch) => {
+          if (ch === g || !ch.userData.spazio) return;
+          const sotto = improntaDi(ch, { quota: 1.2 });
+          for (const i of impronteAlteDi(ch, 1.2, Scena.TESTA, { nome: k + ':attrezzo', bassa: sotto })) { if (ch.userData.suaPostazione) i.chi = k.slice(2); out.push(i); }
+        });
+        g.userData.alteFatte = fatte = { x: w.x, z: w.z, rot: w.rot, scala: w.scala, n: g.children.length, out };
+      }
+      for (const i of fatte.out) o.push(i);
     }
     for (const c of this.selvatici.children) if (c.visible) metti(improntaDi(c, { nome: 'sasso', quota: 0.5 }));
     for (const c of this.castoro.ostacoli()) o.push({ tipo: 'cerchio', ...c, nome: 'castoro' });
+    for (const c of this.castoro.tronchi) metti(improntaDi(c, { nome: 'castoro', quota: 0.9 }));
     for (const c of this.sentieri.ostacoli()) o.push({ tipo: 'cerchio', ...c, nome: 'castoro' }); // (i pali dei portali: come il castoro, non contano tra le sovrapposizioni)
+    const scatola = new THREE.Box3();
+    // (solo quello che sta in piedi: le pietre del sentiero si calpestano)
+    for (const ch of this.sentieri.lungoIlSentiero) if (ch.visible && (ch.userData.inPiedi ||= scatola.setFromObject(ch).max.y > 0.3)) metti(improntaDi(ch, { nome: 'castoro', quota: 0.9 }));
+    for (const pt of this.sentieri.portali) {
+      for (const ch of pt.children) if ((ch.userData.inPiedi ||= scatola.setFromObject(ch).max.y > 0.3)) metti(improntaDi(ch, { nome: 'castoro', quota: 0.9 }));
+      for (const i of impronteAlteDi(pt, 0.9, Scena.TESTA, { nome: 'castoro' })) o.push(i); // la traversa e i cartelli: gli alti non ci sbattono la testa
+    }
     for (const t of this.tagli) if (t.legna.visible) o.push({ tipo: 'cerchio', x: t.legna.position.x, z: t.legna.position.z, r: 0.5, nome: 'legna' });
     return o;
   }
 
   /** Le cose ferme come ostacoli per chi cammina. */
+  /** Fin dove si cammina: un po' oltre la casa più lontana (più in là c'è solo bosco, e i posti in fondo ai sentieri). */
+  private fuoriDa = 40;
+
   private rifaiOstacoli() {
     const o = this.impronte();
+    let lontana = this.raggio - 1;
+    for (const b of this.botteghe.values()) lontana = Math.max(lontana, Math.hypot(b.position.x, b.position.z));
+    this.fuoriDa = lontana + 3.5;
     // mentre qualcuno pesca, gli altri non si mettono sul pontile davanti a lui
     if (this.pescata) {
       const pp = this.pescata.piedi;
       o.push({ tipo: 'cerchio', x: pp.x, z: pp.z, r: 1.6 });
     }
-    // l'erba sotto i piedi e il viale non servono: solo le cose vicine alla radura
-    const lim = this.raggio + 4;
+    // l'erba sotto i piedi e il viale non servono: solo le cose fin dove si cammina
+    // (le case al limite del bosco stanno fino a 9 metri fuori dalla radura, con i loro attrezzi e giardinetti)
+    const lim = this.raggio + 12;
     const nuovi = o.filter((i) => Math.hypot(i.x, i.z) < lim + raggioDi(i));
     // (se non è cambiato niente restano quelli di prima, con la loro griglia: si rifà solo quando serve)
     let firma = nuovi.length;
@@ -3079,6 +3140,7 @@ export class Scena {
   private ostacoliVer = 0;
   private firmaOstacoli = 0;
   private celle = new Map<number, Impronta[]>();
+  private static readonly TESTA = 2.1; // più in alto di così non ci arriva nessuno
   private static readonly LATO_CELLA = 2;
   private static readonly MARGINE_CELLA = 1.9; // fin dove guarda chi cammina (il più grosso, con la sua sonda per sterzare)
   private static readonly NESSUNA: Impronta[] = [];
@@ -3090,7 +3152,7 @@ export class Scena {
 
   /** Solo per le prove: le cose ferme che si sovrappongono (dovrebbe essere vuoto). */
   sovrapposizioni(margine = 0): string[] {
-    const tutte = [...this.impronte().filter((i) => i.nome !== 'castoro'), ...this.improntePiazzate(true).filter((i) => i.soloPosto)];
+    const tutte = [...this.impronte().filter((i) => i.nome !== 'castoro' && i.sopra === undefined), ...this.improntePiazzate(true).filter((i) => i.soloPosto)];
     const out: string[] = [];
     for (let i = 0; i < tutte.length; i++) {
       for (let j = i + 1; j < tutte.length; j++) {
@@ -3124,12 +3186,13 @@ export class Scena {
     if (ab.attivita?.id === 'lavoro' && !ab.attivita.giro) return;
     if (this.momento() === 'notte' && ab.sveglio <= 0) return; // la porta di casa: già scelta libera in casa()
     if (this.festa?.raduno || this.pescata?.id === ab.dati.id) return;
-    const r = this.spazioDi(ab) + 0.06;
+    const r = this.spazioDi(ab) + 0.06, alta = this.misuraAnimale(ab).alta;
     const x0 = m.x, z0 = m.z;
     for (let giro = 0; giro < 4; giro++) {
       let mosso = false;
-      for (const o of this.vicine(m.x, m.z)) {
-        if (o.chi === ab.dati.id) continue;
+      for (const o0 of this.vicine(m.x, m.z)) {
+        const o = strato(o0, alta);
+        if (!o || o.chi === ab.dati.id) continue;
         const ro = raggioDi(o) + r;
         if (Math.abs(o.x - m.x) > ro || Math.abs(o.z - m.z) > ro) continue;
         const f = spintaFuori(m.x, m.z, r, o);
@@ -3148,7 +3211,7 @@ export class Scena {
     }
     if (this.arredo.terreno) this.fuoriDallAcqua(m, r);
     // stretta tra due cose (spinta fuori da una finiva nell'altra): il punto libero più vicino, a cerchi sempre più larghi
-    const dentro = (x: number, z: number) => this.vicine(x, z).some((o) => o.chi !== ab.dati.id && !!spintaFuori(x, z, r, o));
+    const dentro = (x: number, z: number) => this.vicine(x, z).some((o0) => { const o = strato(o0, alta); return !!o && o.chi !== ab.dati.id && !!spintaFuori(x, z, r, o); });
     if (dentro(m.x, m.z) || Math.hypot(m.x - x0, m.z - z0) > 2.5) {
       m.x = x0; m.z = z0;
       const libero = this.liberoPer(ab);
@@ -3168,8 +3231,10 @@ export class Scena {
     let sx = 0, sz = 0;
     const R = ra + 0.15, sonda = R + 0.9;
     const mia = this.casaMia(ab);
-    for (const o of soloAnimali ? Scena.NESSUNA : this.vicine(p.x, p.z)) {
-      if (o.chi === ab.dati.id || (mia && o.nome === mia)) continue;
+    const alta = this.misuraAnimale(ab).alta;
+    for (const o0 of soloAnimali ? Scena.NESSUNA : this.vicine(p.x, p.z)) {
+      const o = strato(o0, alta);
+      if (!o || o.chi === ab.dati.id || (mia && o.nome === mia)) continue;
       if (Math.abs(o.x - p.x) > sonda + raggioDi(o) || Math.abs(o.z - p.z) > sonda + raggioDi(o)) continue;
       const f = spintaFuori(p.x, p.z, sonda, o);
       if (!f) continue;
@@ -3250,6 +3315,8 @@ export class Scena {
     // (nessuno si perde nel nulla: se un conto è andato storto torna a casa)
     for (const ab of tutti) { const q = ab.m.gruppo.position; if (!Number.isFinite(q.x + q.y + q.z)) { q.copy(this.casa(ab)); ab.meta.copy(q); } }
     const caps = new Map<Abitante, Capsula>();
+    const dovCast = this.castoro.ostacoli()[0];
+    const cast: Impronta | null = dovCast ? { tipo: 'cerchio', x: dovCast.x, z: dovCast.z, r: 0.5 } : null;
     for (let giro = 0; giro < 3; giro++) {
       // tra animali: ognuno il suo spazio (corpo contro corpo, per tutta la lunghezza)
       for (const ab of tutti) caps.set(ab, this.capsula(ab));
@@ -3296,10 +3363,19 @@ export class Scena {
         const c = this.capsula(ab);
         const lim = c.r + c.mezza;
         const mia = this.casaMia(ab);
-        for (const o of this.vicine(p.x, p.z)) {
-          if (o.chi === ab.dati.id || (mia && o.nome === mia)) continue; // la sua postazione: ci sta attaccato
+        const alta = this.misuraAnimale(ab).alta;
+        for (const o0 of this.vicine(p.x, p.z)) {
+          const o = strato(o0, alta);
+          if (!o || (mia && o.nome === mia)) continue;
           const ro = raggioDi(o) + lim;
           if (Math.abs(o.x - p.x) > ro || Math.abs(o.z - p.z) > ro) continue;
+          if (o.chi === ab.dati.id && ab.attivita?.id === 'lavoro' && !ab.attivita.giro) {
+            // il suo banco, mentre ci lavora: ci sta attaccato (fin dove è stato misurato), ma non ci passa attraverso
+            const rb = this.raggioAlBanco(ab, o);
+            const f = rb > 0.03 ? spintaFuori(p.x, p.z, rb, o) : null;
+            if (f) { p.x += f.x * (f.d + 0.002); p.z += f.z * (f.d + 0.002); }
+            continue;
+          }
           for (let k = 0; k < 2; k++) {
             let peggio: { x: number; z: number; d: number } | null = null;
             for (const [qx, qz] of puntiCapsula({ ...c, x: p.x, z: p.z })) {
@@ -3310,6 +3386,11 @@ export class Scena {
             p.x += peggio.x * (peggio.d + 0.002);
             p.z += peggio.z * (peggio.d + 0.002);
           }
+        }
+        // il castoro al lavoro va avanti e indietro per conto suo: gli si lascia il passo, dov'è adesso
+        if (cast) for (const [qx, qz] of puntiCapsula({ ...c, x: p.x, z: p.z })) {
+          const f = spintaFuori(qx, qz, c.r, cast);
+          if (f) { p.x += f.x * f.d; p.z += f.z * f.d; }
         }
         // il laghetto (si sta sulla riva, non nell'acqua)
         if (lg) {
@@ -3326,6 +3407,13 @@ export class Scena {
         // i laghetti scavati da Giada: si sta sulla riva, dalla parte più alta
         if (this.arredo.terreno) this.fuoriDallAcqua(p, c.r);
       }
+    }
+    // stretto tra due cose (spinto fuori da una finisce nell'altra): piuttosto che entrare in una delle due
+    // resta dov'era un attimo prima, che era un posto libero (poi cambia strada da solo)
+    for (const ab of tutti) {
+      const p = ab.m.gruppo.position, e = ab.dovEra;
+      if (!e || (e.x === p.x && e.z === p.z) || !this.urta(ab, p.x, p.z) || this.urta(ab, e.x, e.z)) continue;
+      p.x = e.x; p.z = e.z;
     }
     // sulle montagnole si sale, nelle buche si scende
     // (piano, e con il corpo che segue la pendenza: prima si saliva a scatti restando dritti come su un tavolo)
@@ -3439,7 +3527,56 @@ export class Scena {
   /** La strada da dove si trova alla sua meta, girando intorno a case, staccionate e acqua (null se non c'è). */
   private strada(ab: Abitante): THREE.Vector3[] | null {
     const p = ab.m.gruppo.position;
-    const tappe = trovaStrada([p.x, p.z], [ab.meta.x, ab.meta.z], this.liberoPer(ab), this.raggio + 11); // (le case al limite del bosco stanno fino a 9 metri fuori dalla radura)
+    const libero = this.liberoPer(ab);
+    const lungo = (t: [number, number][]) => { let l = 0; for (let i = 1; i < t.length; i++) l += Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]); return l; };
+    // a quadretti di mezzo metro; se così non si passa, o si farebbe il giro del mondo (i più grossi, tra due case
+    // vicine), si guarda meglio a quadretti di un quarto di metro: spesso il passaggio c'è, solo che è stretto
+    const cerca = (da: [number, number], a: [number, number], svelta = false): [number, number][] | null => {
+      const lim = this.raggio + 11;
+      const dritto = Math.hypot(a[0] - da[0], a[1] - da[1]);
+      const arriva = (t: [number, number][] | null) => !!t && t.length > 0 && t[t.length - 1] === a;
+      const buona = (t: [number, number][] | null) => arriva(t) && lungo(t!) < dritto * 1.7 + 6;
+      // (se proprio non ci si arriva, la strada porta fin dove si può, lì vicino)
+      // (svelta: una prova sola e breve, per i passaggi di fianco al banco; se non va si passa oltre)
+      if (svelta) { const t = trovaStrada(da, a, libero, lim, 0.5, 6000); return buona(t) ? t : null; }
+      let t = trovaStrada(da, a, libero, lim, 0.5, 30000, true);
+      if (buona(t)) return t;
+      // gli stessi quadretti spostati di mezzo passo: un passaggio stretto capita spesso a cavallo di due quadretti
+      // (guardare meglio costa: se poco fa non è servito, per un po' non si riprova)
+      const adesso = performance.now();
+      if ((ab.stradaFineNo ?? 0) > adesso) return t;
+      const t2 = trovaStrada(da, a, libero, lim + 0.25, 0.5, 6000);
+      if (t2 && (!arriva(t) || lungo(t2) < lungo(t!))) t = t2;
+      if (buona(t)) return t;
+      const fine = trovaStrada(da, a, libero, lim, 0.25, 6000);
+      if (fine && (!arriva(t) || lungo(fine) < lungo(t!) * 0.8)) return fine;
+      ab.stradaFineNo = adesso + 120000;
+      return t;
+    };
+    // al suo banco si entra di fianco (dietro c'è il muro, davanti il banco): la strada porta lì accanto, poi un passo
+    const po = ab.attivita?.id === 'lavoro' && !ab.attivita.giro ? this.postazione(ab) : null;
+    const b = po ? this.botteghe.get(ab.dati.id) : null;
+    // e di fianco si esce: girandosi lì dietro la coda passerebbe sopra il banco
+    const mio = this.postazione(ab), casaSua = mio ? this.botteghe.get(ab.dati.id) : null;
+    if (mio && casaSua && mio.punto.distanceTo(p) < 0.6 && mio.punto.distanceTo(ab.meta) > 1.6) {
+      const lx = Math.cos(casaSua.rotation.y), lz = -Math.sin(casaSua.rotation.y);
+      const fianchi = [-1.05, 1.05].map((k) => [mio.punto.x + lx * k, mio.punto.z + lz * k] as [number, number]).filter(([x, z]) => libero(x, z));
+      fianchi.sort((u, v) => Math.hypot(u[0] - ab.meta.x, u[1] - ab.meta.z) - Math.hypot(v[0] - ab.meta.x, v[1] - ab.meta.z));
+      for (const f of fianchi) {
+        const tappe = cerca(f, [ab.meta.x, ab.meta.z], true);
+        if (tappe) return [new THREE.Vector3(f[0], 0, f[1]), ...tappe.map(([x, z]) => new THREE.Vector3(x, 0, z))];
+      }
+    }
+    if (po && b && po.punto.distanceTo(ab.meta) < 0.1 && po.punto.distanceTo(p) > 1.6) {
+      const lx = Math.cos(b.rotation.y), lz = -Math.sin(b.rotation.y);
+      const fianchi = [-1.05, 1.05, -1.5, 1.5].map((k) => [po.punto.x + lx * k, po.punto.z + lz * k] as [number, number]).filter(([x, z]) => libero(x, z));
+      fianchi.sort((u, v) => Math.hypot(u[0] - p.x, u[1] - p.z) - Math.hypot(v[0] - p.x, v[1] - p.z));
+      for (const f of fianchi.slice(0, 2)) {
+        const tappe = cerca([p.x, p.z], f, true);
+        if (tappe) return [...tappe.map(([x, z]) => new THREE.Vector3(x, 0, z)), po.punto.clone()];
+      }
+    }
+    const tappe = cerca([p.x, p.z], [ab.meta.x, ab.meta.z]); // (le case al limite del bosco stanno fino a 9 metri fuori dalla radura)
     return tappe ? tappe.map(([x, z]) => new THREE.Vector3(x, 0, z)) : null;
   }
 
@@ -3466,12 +3603,21 @@ export class Scena {
       const q = b.m.gruppo.position;
       if (b.z.length || b.dati.addormentato || b.meta.distanceTo(q) < 0.2) fermi.push([q.x, q.z, this.spazioDi(b) + r]);
     }
+    // chi va al suo banco: l'angolino tra il banco e il muro di casa sua è suo
+    const po = ab.attivita?.id === 'lavoro' && !ab.attivita.giro ? this.postazione(ab) : null;
+    const mia = 'b:' + ab.dati.id;
+    const fuori = this.fuoriDa * this.fuoriDa;
     const libero = (x: number, z: number) => {
+      if (x * x + z * z > fuori) return false; // oltre le ultime case c'è solo bosco: non si fa il giro da fuori
       for (const [fx, fz, fr] of fermi) if (Math.abs(fx - x) < fr && Math.abs(fz - z) < fr && Math.hypot(fx - x, fz - z) < fr) return false;
-      for (const o of this.vicine(x, z)) {
-        if (o.chi === ab.dati.id) continue;
+      for (const o0 of this.vicine(x, z)) {
+        const o = strato(o0, mis.alta);
+        if (!o) continue;
+        const angolino = !!po && Math.hypot(x - po.punto.x, z - po.punto.z) < 1.1;
+        if (angolino && o.nome === mia) continue;
         const ro = raggioDi(o) + r;
         if (Math.abs(o.x - x) > ro || Math.abs(o.z - z) > ro) continue;
+        if (po && o.chi === ab.dati.id) { const rb = angolino ? 0.1 : this.raggioAlBanco(ab, o); if (rb > 0.03 && spintaFuori(x, z, rb, o)) return false; continue; }
         if (spintaFuori(x, z, r, o)) return false;
       }
       if (lg) {
@@ -3553,7 +3699,7 @@ export class Scena {
       // motociclista...) ogni tanto fa il suo giro di consegne, e il pescatore va a pescare al laghetto
       const giro = def.lavoro.dove !== 'casa' && def.lavoro.dove !== 'piazza' && def.lavoro.dove !== 'bosco' && this.botteghe.has(ab.dati.id) ? Math.random() < 0.4 : !this.botteghe.has(ab.dati.id);
       ab.attivita = { id: 'lavoro', tempo: giro ? 14 + Math.random() * 10 : 35 + Math.random() * 35, prossimo: 1, tappa: 5 + Math.random() * 3, giro };
-      ab.meta = giro ? this.postoLavoro(ab, def) : this.postazione(ab)!.punto;
+      ab.meta = giro ? this.postoLavoro(ab, def) : this.postazione(ab)!.punto.clone();
       return;
     }
     // incontri: solo qualcuno, mai tutti insieme (al massimo un terzo del villaggio in chiacchiere)
@@ -3564,19 +3710,9 @@ export class Scena {
       // preferisce chi è vicino
       liberi.sort((x, y) => x.m.gruppo.position.distanceTo(ab.m.gruppo.position) - y.m.gruppo.position.distanceTo(ab.m.gruppo.position));
       const b = liberi[Math.floor(Math.random() * Math.min(2, liberi.length))];
-      const pa = ab.m.gruppo.position, pb = b.m.gruppo.position;
-      const mezzo = pa.clone().add(pb).multiplyScalar(0.5);
-      const asse = pb.clone().sub(pa).setY(0);
-      if (asse.lengthSq() < 0.01) asse.set(1, 0, 0);
-      asse.setLength(0.55 * Math.max(ab.m.gruppo.scale.x, 1));
-      ab.amico = b.dati.id;
-      b.amico = ab.dati.id;
-      ab.incontro = b.incontro = 0;
       // come passano il tempo: quasi sempre due chiacchiere, ogni tanto una risata, un ballo, un abbraccio
       const sorte = Math.random();
-      ab.modoIncontro = b.modoIncontro = sorte < 0.45 ? 0 : sorte < 0.65 ? 1 : sorte < 0.82 ? 2 : 3;
-      ab.meta = mezzo.clone().sub(asse);
-      b.meta = mezzo.clone().add(asse);
+      this.incontra(ab, b, sorte < 0.45 ? 0 : sorte < 0.65 ? 1 : sorte < 0.82 ? 2 : 3);
       b.pausa = 0;
       return;
     }
@@ -3677,44 +3813,9 @@ export class Scena {
     // alla postazione: in piedi dietro al banco, rivolto verso il villaggio
     const dv = Math.atan2(Math.sin(post.verso - g.rotation.y), Math.cos(post.verso - g.rotation.y));
     g.rotation.y += dv * Math.min(1, dt * 5);
-    const sn = Math.sin;
-    ab.m.testa.rotation.x = 0.15;
-    switch (lav.gesto) {
-      case 'martella': d0.rotation.x = -1.7 + Math.abs(sn(t * 6)) * 1.1; d1.rotation.x = -0.8; ab.m.testa.rotation.x = 0.3; break;
-      case 'mescola': d0.rotation.x = -1.1 + sn(t * 4) * 0.2; d0.rotation.z += Math.cos(t * 4) * 0.3; d1.rotation.x = -0.7; ab.m.testa.rotation.x = 0.3; break;
-      case 'impasta': d0.rotation.x = -0.9 + sn(t * 5) * 0.3; d1.rotation.x = -0.9 - sn(t * 5) * 0.3; ab.m.corpo.rotation.x = 0.2; break;
-      case 'cuce': d0.rotation.x = -1.0 + sn(t * 9) * 0.15; d0.rotation.z += sn(t * 4.5) * 0.25; d1.rotation.x = -0.9; ab.m.testa.rotation.x = 0.4; break;
-      case 'pesca': d0.rotation.x = -1.2 + sn(t * 1.5) * 0.08; d1.rotation.x = -0.5; ab.m.testa.rotation.x = 0.1; break;
-      case 'dipinge': d0.rotation.x = -1.4 + sn(t * 3) * 0.25; d0.rotation.z += sn(t * 2.2) * 0.35; d1.rotation.x = -0.6; break;
-      case 'suona': d0.rotation.x = -2.0; d1.rotation.x = -1.3 + sn(t * 6) * 0.25; ab.m.testa.rotation.z = 0.25 + sn(t * 2) * 0.08; ab.m.testa.rotation.x = 0; break;
-      case 'legge': d0.rotation.x = -1.2; d1.rotation.x = -1.2; ab.m.testa.rotation.x = 0.4; ab.m.testa.rotation.y = sn(t * 0.7) * 0.15; break;
-      case 'scrive': d0.rotation.x = -1.8 + sn(t * 5) * 0.12; d0.rotation.z += sn(t * 7) * 0.2; d1.rotation.x = -0.5; ab.m.testa.rotation.x = -0.1; break;
-      case 'pianta': ab.m.corpo.rotation.x = 0.45; d0.rotation.x = -0.6 + sn(t * 4) * 0.5; d1.rotation.x = -0.6 - sn(t * 4) * 0.5; break;
-      case 'vende': {
-        // offre la merce e ogni tanto saluta chi passa
-        d0.rotation.x = -1.2 + sn(t * 2) * 0.1;
-        const saluta = sn(t * 0.8) > 0.6;
-        d1.rotation.x = saluta ? -2.6 + sn(t * 9) * 0.3 : -0.6;
-        ab.m.testa.rotation.x = 0;
-        break;
-      }
-      case 'avvita': d0.rotation.x = -1.1; d0.rotation.z += sn(t * 8) * 0.4; d1.rotation.x = -0.9; ab.m.corpo.rotation.x = 0.15; break;
-      case 'taglia': d0.rotation.x = -2.7 + Math.max(0, sn(t * 3)) * 2.2; d1.rotation.x = d0.rotation.x * 0.8; break;
-      case 'annaffia': d0.rotation.x = -1.1; d0.rotation.z += sn(t * 1.5) * 0.25; d1.rotation.x = -0.5; ab.m.corpo.rotation.x = 0.12; break;
-      case 'guarda': d0.rotation.x = -2.1; d1.rotation.x = -1.6; ab.m.testa.rotation.x = -0.35; g.rotation.y += sn(t * 0.5) * dt * 0.4; break;
-      case 'consegna': case 'saluta': d0.rotation.x = -1.0; d1.rotation.x = -2.6 + sn(t * 8) * 0.3; ab.m.testa.rotation.x = 0; break;
-      case 'foto': d0.rotation.x = -1.8; d1.rotation.x = -1.8; ab.m.testa.rotation.x = 0; break;
-      case 'racconta': d0.rotation.x = -0.5 - Math.abs(sn(t * 2.5)) * 1.0; d1.rotation.x = -0.5 - Math.abs(sn(t * 2.5 + 1.3)) * 1.0; ab.m.testa.rotation.x = sn(t * 4) * 0.1; break;
-      case 'cura': d0.rotation.x = -1.2 + sn(t * 2) * 0.2; d1.rotation.x = -0.8; ab.m.testa.rotation.x = 0.2 + sn(t * 3) * 0.1; break;
-      // la sega avanti e indietro sull'asse, l'altra zampa tiene fermo il legno
-      case 'sega': d0.rotation.x = -1.25 + sn(t * 7) * 0.4; d1.rotation.x = -1.0; ab.m.corpo.rotation.x = 0.12 + sn(t * 7) * 0.04; ab.m.testa.rotation.x = 0.35; break;
-      // la zangola: tutte e due le zampe sul bastone, su e giù
-      case 'zangola': d0.rotation.x = d1.rotation.x = -1.4 + sn(t * 4.5) * 0.35; ab.m.corpo.position.y = Math.abs(sn(t * 4.5)) * 0.03; ab.m.testa.rotation.x = 0.2; break;
-      // timbra e mette in ordine: una zampa batte il timbro, l'altra sposta i fogli
-      case 'timbra': d0.rotation.x = -1.3 + Math.max(0, sn(t * 4)) * 0.6; d1.rotation.x = -0.9 + sn(t * 1.3) * 0.25; d1.rotation.z += sn(t * 1.3) * 0.2; ab.m.testa.rotation.x = 0.35; break;
-    }
+    this.gesto(ab, lav.gesto, t, dt);
     this.trucioli(ab, def, lav.gesto, t);
-    ab.m.corpo.position.y = ab.mezzo ? 0.32 : Math.abs(sn(t * 7)) * 0.015;
+    ab.m.corpo.position.y = ab.mezzo ? 0.32 : Math.abs(Math.sin(t * 7)) * 0.015;
     if (att.prossimo <= 0) {
       att.prossimo = 1.8 + Math.random() * 1.6;
       this.fumetto(ab, lav.fumetti[Math.floor(Math.random() * lav.fumetti.length)]);
@@ -3770,7 +3871,15 @@ export class Scena {
     if (!b || !p) return null;
     const c = Math.cos(b.rotation.y), s = Math.sin(b.rotation.y);
     const mondo = (x: number, z: number) => new THREE.Vector3(b.position.x + x * c + z * s, 0, b.position.z - x * s + z * c);
-    return { punto: mondo(p.x, p.z), verso: b.rotation.y + p.verso, banco: mondo(p.banco.x, p.banco.z) };
+    // (si chiede molte volte a ogni passo: finché la casa non si muove, la risposta è quella di prima)
+    const gia = ab.banco;
+    if (gia?.ris && gia.casa === b && gia.x === b.position.x && gia.z === b.position.z && gia.rot === b.rotation.y && gia.mestiere === (ab.dati.mestiere ?? undefined) && Math.abs(gia.scala - ab.m.gruppo.scale.x) < 0.005) return gia.ris;
+    const punto = mondo(p.x, p.z), banco = mondo(p.banco.x, p.banco.z), verso = b.rotation.y + p.verso;
+    // alla distanza giusta per la sua taglia e il suo gesto (misurata sulle forme vere)
+    const mis = this.misuraBanco(ab, b, punto, verso, banco);
+    if (mis.d > 0) { const l = Math.hypot(punto.x - banco.x, punto.z - banco.z) || 1; punto.x += ((punto.x - banco.x) / l) * mis.d; punto.z += ((punto.z - banco.z) / l) * mis.d; }
+    mis.x = b.position.x; mis.z = b.position.z; mis.rot = b.rotation.y;
+    return (mis.ris = { punto, verso, banco });
   }
 
   /** È arrivato alla sua postazione? (solo lì si alza e fa i gesti del mestiere) */
@@ -3785,6 +3894,178 @@ export class Scena {
     const sd = seduta(ab.m);
     ab.m.corpo.position.y = THREE.MathUtils.lerp(ab.m.corpo.position.y, sd.giu, dt * 4);
     ab.m.zampe.slice(2).forEach((z) => (z.rotation.x = THREE.MathUtils.lerp(z.rotation.x, sd.gambe, dt * 4)));
+  }
+
+  /** Il gesto del mestiere in un certo momento `t`: zampe davanti, testa e schiena. */
+  private gesto(ab: Abitante, gesto: string, t: number, dt: number) {
+    const [d0, d1] = ab.m.zampe;
+    const g = ab.m.gruppo;
+    const sn = Math.sin;
+    ab.m.testa.rotation.x = 0.15;
+    switch (gesto) {
+      case 'martella': d0.rotation.x = -1.7 + Math.abs(sn(t * 6)) * 1.1; d1.rotation.x = -0.8; ab.m.testa.rotation.x = 0.3; break;
+      case 'mescola': d0.rotation.x = -1.1 + sn(t * 4) * 0.2; d0.rotation.z += Math.cos(t * 4) * 0.3; d1.rotation.x = -0.7; ab.m.testa.rotation.x = 0.3; break;
+      case 'impasta': d0.rotation.x = -0.9 + sn(t * 5) * 0.3; d1.rotation.x = -0.9 - sn(t * 5) * 0.3; ab.m.corpo.rotation.x = 0.2; break;
+      case 'cuce': d0.rotation.x = -1.0 + sn(t * 9) * 0.15; d0.rotation.z += sn(t * 4.5) * 0.25; d1.rotation.x = -0.9; ab.m.testa.rotation.x = 0.4; break;
+      case 'pesca': d0.rotation.x = -1.2 + sn(t * 1.5) * 0.08; d1.rotation.x = -0.5; ab.m.testa.rotation.x = 0.1; break;
+      case 'dipinge': d0.rotation.x = -1.4 + sn(t * 3) * 0.25; d0.rotation.z += sn(t * 2.2) * 0.35; d1.rotation.x = -0.6; break;
+      case 'suona': d0.rotation.x = -2.0; d1.rotation.x = -1.3 + sn(t * 6) * 0.25; ab.m.testa.rotation.z = 0.25 + sn(t * 2) * 0.08; ab.m.testa.rotation.x = 0; break;
+      case 'legge': d0.rotation.x = -1.2; d1.rotation.x = -1.2; ab.m.testa.rotation.x = 0.4; ab.m.testa.rotation.y = sn(t * 0.7) * 0.15; break;
+      case 'scrive': d0.rotation.x = -1.8 + sn(t * 5) * 0.12; d0.rotation.z += sn(t * 7) * 0.2; d1.rotation.x = -0.5; ab.m.testa.rotation.x = -0.1; break;
+      case 'pianta': ab.m.corpo.rotation.x = 0.45; d0.rotation.x = -0.6 + sn(t * 4) * 0.5; d1.rotation.x = -0.6 - sn(t * 4) * 0.5; break;
+      case 'vende': {
+        // offre la merce e ogni tanto saluta chi passa
+        d0.rotation.x = -1.2 + sn(t * 2) * 0.1;
+        const saluta = sn(t * 0.8) > 0.6;
+        d1.rotation.x = saluta ? -2.6 + sn(t * 9) * 0.3 : -0.6;
+        ab.m.testa.rotation.x = 0;
+        break;
+      }
+      case 'avvita': d0.rotation.x = -1.1; d0.rotation.z += sn(t * 8) * 0.4; d1.rotation.x = -0.9; ab.m.corpo.rotation.x = 0.15; break;
+      case 'taglia': d0.rotation.x = -2.7 + Math.max(0, sn(t * 3)) * 2.2; d1.rotation.x = d0.rotation.x * 0.8; break;
+      case 'annaffia': d0.rotation.x = -1.1; d0.rotation.z += sn(t * 1.5) * 0.25; d1.rotation.x = -0.5; ab.m.corpo.rotation.x = 0.12; break;
+      case 'guarda': d0.rotation.x = -2.1; d1.rotation.x = -1.6; ab.m.testa.rotation.x = -0.35; g.rotation.y += sn(t * 0.5) * dt * 0.4; break;
+      case 'consegna': case 'saluta': d0.rotation.x = -1.0; d1.rotation.x = -2.6 + sn(t * 8) * 0.3; ab.m.testa.rotation.x = 0; break;
+      case 'foto': d0.rotation.x = -1.8; d1.rotation.x = -1.8; ab.m.testa.rotation.x = 0; break;
+      case 'racconta': d0.rotation.x = -0.5 - Math.abs(sn(t * 2.5)) * 1.0; d1.rotation.x = -0.5 - Math.abs(sn(t * 2.5 + 1.3)) * 1.0; ab.m.testa.rotation.x = sn(t * 4) * 0.1; break;
+      case 'cura': d0.rotation.x = -1.2 + sn(t * 2) * 0.2; d1.rotation.x = -0.8; ab.m.testa.rotation.x = 0.2 + sn(t * 3) * 0.1; break;
+      // la sega avanti e indietro sull'asse, l'altra zampa tiene fermo il legno
+      case 'sega': d0.rotation.x = -1.25 + sn(t * 7) * 0.4; d1.rotation.x = -1.0; ab.m.corpo.rotation.x = 0.12 + sn(t * 7) * 0.04; ab.m.testa.rotation.x = 0.35; break;
+      // la zangola: tutte e due le zampe sul bastone, su e giù
+      case 'zangola': d0.rotation.x = d1.rotation.x = -1.4 + sn(t * 4.5) * 0.35; ab.m.corpo.position.y = Math.abs(sn(t * 4.5)) * 0.03; ab.m.testa.rotation.x = 0.2; break;
+      // timbra e mette in ordine: una zampa batte il timbro, l'altra sposta i fogli
+      case 'timbra': d0.rotation.x = -1.3 + Math.max(0, sn(t * 4)) * 0.6; d1.rotation.x = -0.9 + sn(t * 1.3) * 0.25; d1.rotation.z += sn(t * 1.3) * 0.2; ab.m.testa.rotation.x = 0.35; break;
+    }
+  }
+
+  /**
+   * Quanto deve stare indietro dal banco questo animale per non entrarci con la pancia, il petto o il muso
+   * mentre fa il suo gesto. Si misura una volta sola sulle forme vere (il banco triangolo per triangolo,
+   * la pelle dell'animale punto per punto, in otto momenti del gesto): un riccio e un cavallo non hanno
+   * la stessa pancia, e chi si china sul lavoro ha bisogno di più posto.
+   */
+  private misuraBanco(ab: Abitante, b: THREE.Object3D, punto: THREE.Vector3, verso: number, banco: THREE.Vector3): NonNullable<Abitante['banco']> {
+    const m = ab.m, g = m.gruppo;
+    const def = defMestiere(ab.dati.mestiere);
+    // (si chiede a ogni passo: il confronto dev'essere leggero)
+    const gia = ab.banco;
+    if (gia && gia.casa === b && gia.mestiere === (ab.dati.mestiere ?? undefined) && Math.abs(gia.scala - g.scale.x) < 0.005) return gia;
+    const pelle = g.getObjectByName('pelle') as THREE.SkinnedMesh | undefined;
+    let post: THREE.Object3D | null = null;
+    b.traverse((c) => { if (c.userData.suaPostazione) post = c; });
+    const mis: NonNullable<Abitante['banco']> = { casa: b, mestiere: ab.dati.mestiere ?? undefined, scala: g.scale.x, d: 0, r: -1 };
+    ab.banco = mis;
+    if (!pelle || !post || !def) return mis;
+    const solidi = solidiDi(post);
+    // com'è adesso, per rimetterlo uguale dopo la misura
+    const ossa = [m.corpo, m.testa, ...m.zampe, ...m.mani];
+    const prima = ossa.map((o) => [o.position.clone(), o.rotation.clone()] as const);
+    const pg = g.position.clone(), rg = g.rotation.clone(), er = ab.eretto;
+    const dx = punto.x - banco.x, dz = punto.z - banco.z, l = Math.hypot(dx, dz) || 1;
+    const ux = dx / l, uz = dz / l;
+    g.position.set(punto.x, this.altezza(punto.x, punto.z), punto.z);
+    g.rotation.set(0, verso, 0);
+    const punti: number[] = [];
+    const animale = { id: ab.dati.id, specie: ab.dati.specie, gruppo: g, pelle, braccia: [...m.zampe.slice(0, 2), ...m.mani], testa: m.testa, coda: m.coda };
+    for (let k = 0; k < 8; k++) {
+      posa(m, 1);
+      m.testa.rotation.set(0, 0, 0);
+      m.corpo.rotation.x = 0;
+      this.gesto(ab, def.lavoro.gesto, k * 0.53, 0);
+      // (la testa si muove anche per conto suo: guarda chi passa, annuisce)
+      const tx = m.testa.rotation.x, ty = m.testa.rotation.y;
+      for (const [ax, ay] of k === 0 ? [[0, 0], [0.2, 0.35]] : k === 4 ? [[0, 0], [0.2, -0.35]] : [[0, 0]]) {
+        m.testa.rotation.x = tx + ax; m.testa.rotation.y = ty + ay;
+        const p = puntiPelle(animale, 5, true);
+        for (let i = 0; i < p.parte.length; i++) if (p.parte[i] !== 'braccia' && (ax === 0 || p.parte[i] === 'testa')) punti.push(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]);
+      }
+    }
+    ossa.forEach((o, i) => { o.position.copy(prima[i][0]); o.rotation.copy(prima[i][1]); });
+    g.position.copy(pg); g.rotation.copy(rg); ab.eretto = er;
+    g.updateMatrixWorld(true);
+    // solo i punti che, tirandosi indietro di un metro, possono passare per il banco
+    const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+    for (const s of solidi) { lo.min(s.min); hi.max(s.max); }
+    lo.subScalar(0.08); hi.addScalar(0.08);
+    const vicini: number[] = [];
+    for (let i = 0; i < punti.length; i += 3) {
+      const x = punti[i], y = punti[i + 1], z = punti[i + 2];
+      if (y < lo.y || y > hi.y) continue;
+      // (il tratto da dove sta a un metro più indietro incrocia la scatola del banco?)
+      let t0 = 0, t1 = 1;
+      for (const [p0, u, a, b] of [[x, ux, lo.x, hi.x], [z, uz, lo.z, hi.z]]) {
+        if (Math.abs(u) < 1e-6) { if (p0 < a || p0 > b) t0 = 2; continue; }
+        const ta = (a - p0) / u, tb = (b - p0) / u;
+        t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+      }
+      if (t0 <= t1) vicini.push(x, y, z);
+    }
+    const tocca = (d: number) => {
+      for (let i = 0; i < vicini.length; i += 3) {
+        const x = vicini[i] + ux * d, y = vicini[i + 1], z = vicini[i + 2] + uz * d;
+        // (un dito più avanti e un dito più in basso: non a filo, staccato)
+        for (const s of solidi) if (dentro(s, x, y, z) || dentro(s, x - ux * 0.08, y - 0.03, z - uz * 0.08)) return true;
+      }
+      return false;
+    };
+    let d = 0;
+    while (d < 1 && tocca(d)) d += 0.03;
+    mis.d = d;
+    return mis;
+  }
+
+  /** In questo punto l'animale entrerebbe in qualcosa del villaggio? (stesse regole di fisica()) */
+  private urta(ab: Abitante, x: number, z: number): boolean {
+    const c = this.capsula(ab);
+    const lim = c.r + c.mezza;
+    const mia = this.casaMia(ab);
+    const alta = this.misuraAnimale(ab).alta;
+    const punti = puntiCapsula({ ...c, x, z });
+    for (const o0 of this.vicine(x, z)) {
+      const o = strato(o0, alta);
+      if (!o || (mia && o.nome === mia)) continue;
+      const ro = raggioDi(o) + lim;
+      if (Math.abs(o.x - x) > ro || Math.abs(o.z - z) > ro) continue;
+      if (o.chi === ab.dati.id && ab.attivita?.id === 'lavoro' && !ab.attivita.giro) {
+        const rb = this.raggioAlBanco(ab, o);
+        const f = rb > 0.03 ? spintaFuori(x, z, rb, o) : null;
+        if (f && f.d > 0.02) return true;
+        continue;
+      }
+      for (const [qx, qz] of punti) { const f = spintaFuori(qx, qz, c.r, o); if (f && f.d > 0.02) return true; }
+    }
+    return false;
+  }
+
+  /**
+   * Due amici si vanno incontro e si fermano uno davanti all'altro. Ognuno resta lontano dal punto di mezzo
+   * quanto è lungo lui (fino al muso) più un palmo: una lepre e un cavallo non stanno alla stessa distanza,
+   * e i musi non si toccano nemmeno quando annuiscono o si abbracciano.
+   */
+  private incontra(ab: Abitante, b: Abitante, modo: number) {
+    const pa = ab.m.gruppo.position, pb = b.m.gruppo.position;
+    const mezzo = pa.clone().add(pb).multiplyScalar(0.5);
+    const asse = pb.clone().sub(pa).setY(0);
+    if (asse.lengthSq() < 0.01) asse.set(1, 0, 0);
+    asse.normalize();
+    const ma = this.misuraAnimale(ab), mb = this.misuraAnimale(b);
+    ab.amico = b.dati.id;
+    b.amico = ab.dati.id;
+    ab.incontro = b.incontro = 0;
+    ab.modoIncontro = b.modoIncontro = modo;
+    ab.meta = mezzo.clone().addScaledVector(asse, -(ma.r + ma.mezza + 0.14));
+    b.meta = mezzo.clone().addScaledVector(asse, mb.r + mb.mezza + 0.14);
+  }
+
+  /** Con che raggio l'animale tocca il SUO banco: quello che gli lascia giusto il posto dove lavora. */
+  private raggioAlBanco(ab: Abitante, o: Impronta): number {
+    const po = this.postazione(ab);
+    if (!po || !ab.banco) return 0;
+    if (ab.banco.r < 0) {
+      const f = spintaFuori(po.punto.x, po.punto.z, 5, o);
+      ab.banco.r = Math.max(0, Math.min(this.spazioDi(ab), (f ? 5 - f.d : 5) - 0.01));
+    }
+    return ab.banco.r;
   }
 
   /** Scintille, trucioli, farina: quello che vola via dal banco mentre si lavora. */

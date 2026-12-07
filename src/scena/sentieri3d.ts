@@ -381,6 +381,17 @@ export class SentieriInScena {
     return out;
   }
 
+  /** I portali, per misurarne l'ingombro sulla forma vera (i pali, i cartelli, la traversa in alto). */
+  get portali(): THREE.Object3D[] {
+    return [...this.fatti.values()].map((g) => g.userData.portale as THREE.Object3D).filter(Boolean);
+  }
+
+  /** Le altre cose lungo i sentieri (chi aspetta in fondo, i cartelli): tutto quello che non è il portale. */
+  get lungoIlSentiero(): THREE.Object3D[] {
+    // (il paesaggio in fondo è un gruppo di cose: conta ognuna per sé)
+    return [...this.fatti.values()].flatMap((g) => g.children.filter((c) => c !== g.userData.portale).flatMap((c) => (c instanceof THREE.Mesh ? [c] : c.children)));
+  }
+
   anima(t: number) {
     for (const o of this.cose) {
       if (o.userData.galleggia) { o.position.y = Math.sin(t * 1.4 + o.id) * 0.05; o.rotation.z = Math.sin(t * 1.1 + o.id) * 0.05; }
