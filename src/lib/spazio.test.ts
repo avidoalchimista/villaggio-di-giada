@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { improntaDi, piuViciniCapsule, sovrapposte, spintaFuori, type Impronta } from '../scena/spazio';
+import { improntaDi, piuVicinoCapsula, piuViciniCapsule, rettangoloAlSuolo, sovrapposte, spintaFuori, type Impronta } from '../scena/spazio';
 
 describe('spazio del villaggio', () => {
   it('un cerchio dentro un rettangolo girato viene spinto fuori dal lato più vicino', () => {
@@ -41,5 +41,44 @@ describe('spazio del villaggio', () => {
   it('due animali uno accanto all altro: i punti più vicini sono sui loro corpi', () => {
     const [ax, , bx] = piuViciniCapsule({ x: 0, z: 0, dx: 0, dz: 1, mezza: 0.5, r: 0.2 }, { x: 1, z: 0, dx: 0, dz: 1, mezza: 0.5, r: 0.2 });
     expect(bx - ax).toBeCloseTo(1);
+  });
+});
+
+describe('il corpo intero di un animale e le case squadrate', () => {
+  it('il punto più vicino della capsula segue tutta la lunghezza del corpo', () => {
+    const c = { x: 0, z: 0, dx: 0, dz: 1, mezza: 0.5, r: 0.2 };
+    expect(piuVicinoCapsula(c, 1, 0.2)).toEqual([0, 0.2]); // di fianco
+    expect(piuVicinoCapsula(c, 0.3, 2)).toEqual([0, 0.5]); // oltre il muso: la punta
+    expect(piuVicinoCapsula(c, 0, -3)).toEqual([0, -0.5]); // dietro la coda
+  });
+
+  it('una casa quasi quadrata tiene i suoi spigoli (prima diventava un cerchio e ci si passava attraverso)', () => {
+    const casa = new THREE.Mesh(new THREE.BoxGeometry(2, 1.4, 1.7));
+    casa.position.y = 0.7;
+    const g = new THREE.Group();
+    g.add(casa);
+    const tonda = improntaDi(g)!;
+    const squadrata = improntaDi(g, { squadrata: true })!;
+    expect(tonda.tipo).toBe('cerchio');
+    expect(squadrata.tipo).toBe('scatola');
+    // un animale appoggiato allo spigolo: il cerchio lo lasciava entrare, il rettangolo no
+    expect(spintaFuori(0.9, 0.78, 0.1, tonda)).toBeNull();
+    expect(spintaFuori(0.9, 0.78, 0.1, squadrata)).not.toBeNull();
+  });
+
+  it('una pedana segnata come calpestabile non allarga la casa', () => {
+    const g = new THREE.Group();
+    const muro = new THREE.Mesh(new THREE.BoxGeometry(2, 1.4, 1.7));
+    muro.position.y = 0.7;
+    g.add(muro);
+    const pedana = new THREE.Group();
+    const assi = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.05, 1.55));
+    assi.position.set(2.3, 0.025, 1.6);
+    pedana.add(assi);
+    pedana.userData.nonIngombra = true;
+    g.add(pedana);
+    const r = rettangoloAlSuolo(g)!;
+    expect(r[1]).toBeCloseTo(1, 5);
+    expect(r[3]).toBeCloseTo(0.85, 5);
   });
 });

@@ -544,6 +544,7 @@ export function creaAttrezziMestiere(mestiere: string, fronte: number): THREE.Gr
   const pedana = creaPedana();
   pedana.position.set(px, 0, pz - 0.25);
   pedana.rotation.y = pr;
+  pedana.userData.nonIngombra = true; // ci si cammina sopra: non fa parte dell'ingombro della casa
   g.add(pedana);
   const post = creaPostazione(d.postazione, d);
   post.position.set(px, 0, pz);
@@ -553,7 +554,7 @@ export function creaAttrezziMestiere(mestiere: string, fronte: number): THREE.Gr
   g.add(post);
   const [sx, sz, verso] = (post.userData.sta as [number, number, number] | undefined) ?? [0, -0.62, 0];
   const c = Math.cos(pr), sn = Math.sin(pr);
-  g.userData.postazione = { x: px + sx * c + sz * sn, z: pz - sx * sn + sz * c, verso: pr + verso, banco: { x: px, z: pz } };
+  g.userData.postazione = { x: px + sx * c + sz * sn, z: pz - sx * sn + sz * c, verso: pr + verso, banco: { x: px, z: pz }, pedana: { x: px, z: pz - 0.25, hx: 0.95, hz: 0.775, rot: pr } };
   // gli altri attrezzi: il più grande a sinistra della porta, gli altri dietro, ai lati della casa
   const cose = d.attrezzi.filter((id) => id !== d.postazione && !(d.postazione === 'moto-cavalletto' && id === 'moto'));
   const posti: [number, number, number][] = [[-1.85, z - 0.25, 0.35], [-2.35, z - 1.3, 0.9], [2.75, z - 1.35, -0.9]];
@@ -914,7 +915,7 @@ export function creaPostazione(id: string, d: DefMestiere): THREE.Group {
   return g;
 }
 
-export interface Postazione { x: number; z: number; verso: number; banco: { x: number; z: number } }
+export interface Postazione { x: number; z: number; verso: number; banco: { x: number; z: number }; pedana?: { x: number; z: number; hx: number; hz: number; rot: number } }
 
 /** La postazione dentro una casa (in coordinate della casa), se ce l'ha. */
 export function trovaPostazione(casa: THREE.Object3D): Postazione | null {
