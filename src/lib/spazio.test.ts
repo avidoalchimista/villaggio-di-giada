@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { improntaDi, piuVicinoCapsula, piuViciniCapsule, rettangoloAlSuolo, sovrapposte, spintaFuori, type Impronta } from '../scena/spazio';
+import { improntaDi, impronteAlteDi, piuVicinoCapsula, piuViciniCapsule, rettangoloAlSuolo, sovrapposte, spintaFuori, strato, trovaStrada, type Impronta } from '../scena/spazio';
+import { dentro, solidoDi } from '../scena/controllo';
 
 describe('spazio del villaggio', () => {
   it('un cerchio dentro un rettangolo girato viene spinto fuori dal lato più vicino', () => {
@@ -80,5 +81,78 @@ describe('il corpo intero di un animale e le case squadrate', () => {
     const r = rettangoloAlSuolo(g)!;
     expect(r[1]).toBeCloseTo(1, 5);
     expect(r[3]).toBeCloseTo(0.85, 5);
+  });
+
+  it('sotto la chioma passa chi è basso; chi è alto le gira intorno, tanto più largo quanto più è alto', () => {
+    const g = new THREE.Group();
+    const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.2, 8));
+    tronco.position.y = 0.6;
+    const chioma = new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 12));
+    chioma.position.y = 2.2; // comincia a un metro da terra
+    g.add(tronco, chioma);
+    const bassa = improntaDi(g, { tonda: true, quota: 0.3 });
+    const [alta] = impronteAlteDi(g, 0.3, 2.1, { tonda: true, bassa });
+    expect(alta.sopra).toBeGreaterThan(0.7);
+    expect(strato(alta, 0.8)).toBeNull(); // una lepre ci passa sotto
+    const perIlMaiale = strato(alta, 1.4)!, perIlCavallo = strato(alta, 2.1)!;
+    expect(perIlMaiale.tipo === 'cerchio' && perIlCavallo.tipo === 'cerchio' && perIlMaiale.r < perIlCavallo.r).toBe(true);
+    // accanto al tronco: la lepre sì, il cavallo no
+    expect(spintaFuori(0.7, 0, 0.3, perIlCavallo)).not.toBeNull();
+    // una cosa senza parti alte resta com'è per tutti
+    expect(strato(bassa!, 0.5)).toBe(bassa);
+  });
+
+  it('di una casa contano i pezzi in alto che sporgono (una tenda), non quelli sopra i muri', () => {
+    const g = new THREE.Group();
+    const muri = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 2));
+    muri.position.y = 0.8;
+    const finestra = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.1));
+    finestra.position.set(0, 1.3, 0.96);
+    const tenda = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.8));
+    tenda.position.set(0, 1.5, 1.4);
+    g.add(muri, finestra, tenda);
+    const bassa = improntaDi(g, { squadrata: true });
+    const alte = impronteAlteDi(g, 0.9, 2.1, { bassa });
+    expect(alte.length).toBe(1);
+    expect(alte[0].sopra).toBeCloseTo(1.45, 5);
+    expect(strato(alte[0], 1.2)).toBeNull();
+    expect(strato(alte[0], 1.9)).toBe(alte[0]);
+  });
+
+  it('se alla meta non si arriva, la strada porta fin dove si può (solo se richiesto)', () => {
+    // un recinto chiuso intorno alla meta
+    const libero = (x: number, z: number) => !(Math.abs(x - 6) < 1.6 && Math.abs(z) < 1.6 && (Math.abs(x - 6) > 0.9 || Math.abs(z) > 0.9));
+    expect(trovaStrada([0, 0], [6, 0], libero, 12)).toBeNull();
+    const vicino = trovaStrada([0, 0], [6, 0], libero, 12, 0.5, 30000, true)!;
+    expect(vicino).not.toBeNull();
+    const [x, z] = vicino[vicino.length - 1];
+    expect(Math.hypot(x - 6, z)).toBeLessThan(2.6);
+    expect(libero(x, z)).toBe(true);
+  });
+});
+
+describe('le forme vere (controllo.ts)', () => {
+  it('un punto è dentro un tavolo solo se sta nel piano o in una gamba, non sotto il piano', () => {
+    const piano = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.6));
+    piano.position.set(3, 0.7, 2);
+    piano.rotation.y = 0.4;
+    piano.updateMatrixWorld(true);
+    const s = solidoDi(piano, 'piano')!;
+    expect(dentro(s, 3, 0.7, 2)).toBe(true);
+    expect(dentro(s, 3, 0.4, 2)).toBe(false); // sotto il piano c'è aria
+    expect(dentro(s, 3, 0.9, 2)).toBe(false);
+    expect(dentro(s, 4.2, 0.7, 2)).toBe(false);
+  });
+
+  it('funziona anche con una forma tonda e con una rovesciata allo specchio', () => {
+    const palla = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12));
+    palla.position.set(-1, 1, 0);
+    palla.scale.x = -1;
+    palla.updateMatrixWorld(true);
+    const s = solidoDi(palla, 'palla')!;
+    expect(dentro(s, -1.03, 1, 0.07)).toBe(true);
+    expect(dentro(s, -1.2, 1.2, 0.1)).toBe(true);
+    expect(dentro(s, -1.03, 1.6, 0.07)).toBe(false);
+    expect(dentro(s, -1.45, 1.45, 0.02)).toBe(false);
   });
 });
