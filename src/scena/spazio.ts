@@ -50,7 +50,7 @@ export function postoNelMondo(o: THREE.Object3D): { x: number; z: number; rot: n
 }
 
 /** L'impronta di una cosa ferma: un cerchio se è tonda, un rettangolo girato se è lunga. */
-export function improntaDi(o: THREE.Object3D, opz: { quota?: number; tonda?: boolean; margine?: number; nome?: string } = {}): Impronta | null {
+export function improntaDi(o: THREE.Object3D, opz: { quota?: number; tonda?: boolean; squadrata?: boolean; margine?: number; nome?: string } = {}): Impronta | null {
   const w = postoNelMondo(o);
   const chiave = 'impronta|' + (opz.quota ?? 0.9) + '|' + w.scala.toFixed(2);
   let loc = o.userData[chiave] as { cx: number; cz: number; hx: number; hz: number } | null | undefined;
@@ -66,7 +66,8 @@ export function improntaDi(o: THREE.Object3D, opz: { quota?: number; tonda?: boo
   const x = w.x + loc.cx * c + loc.cz * s, z = w.z - loc.cx * s + loc.cz * c;
   const hx = loc.hx + m, hz = loc.hz + m;
   const lungo = Math.max(hx, hz), corto = Math.min(hx, hz);
-  if (opz.tonda || lungo < corto * 1.35) return { tipo: 'cerchio', x, z, r: opz.tonda ? lungo : (hx + hz) / 2, nome: opz.nome };
+  // (le case sono squadrate: con un cerchio gli spigoli resterebbero fuori e ci si passerebbe attraverso)
+  if (opz.tonda || (!opz.squadrata && lungo < corto * 1.35)) return { tipo: 'cerchio', x, z, r: opz.tonda ? lungo : (hx + hz) / 2, nome: opz.nome };
   return { tipo: 'scatola', x, z, hx, hz, rot: w.rot, nome: opz.nome };
 }
 
@@ -135,6 +136,12 @@ export interface Capsula { x: number; z: number; dx: number; dz: number; mezza: 
 export function puntiCapsula(c: Capsula): [number, number][] {
   if (c.mezza < 0.05) return [[c.x, c.z]];
   return [[c.x + c.dx * c.mezza, c.z + c.dz * c.mezza], [c.x, c.z], [c.x - c.dx * c.mezza, c.z - c.dz * c.mezza]];
+}
+
+/** Il punto della spina di una capsula più vicino a (px, pz). */
+export function piuVicinoCapsula(c: Capsula, px: number, pz: number): [number, number] {
+  const t = THREE.MathUtils.clamp((px - c.x) * c.dx + (pz - c.z) * c.dz, -c.mezza, c.mezza);
+  return [c.x + c.dx * t, c.z + c.dz * t];
 }
 
 /** Il punto più vicino tra due segmenti (le spine di due capsule): restituisce i due punti. */
@@ -206,14 +213,35 @@ export function trovaStrada(da: [number, number], a: [number, number], libero: (
     [gi, gj] = meglio;
   }
   const g = new Map<number, number>(), da_ = new Map<number, number>();
-  const aperti: [number, number][] = [[Math.hypot(gi - si, gj - sj), si * N + sj]]; // [stima, cella]
+  // (i quadretti da guardare stanno in un mucchio ordinato: si prende subito il più promettente senza scorrerli tutti)
+  const aperti: [number, number][] = []; // [stima, cella]
+  const metti = (v: [number, number]) => {
+    let i = aperti.push(v) - 1;
+    while (i > 0) { const su = (i - 1) >> 1; if (aperti[su][0] <= v[0]) break; aperti[i] = aperti[su]; i = su; }
+    aperti[i] = v;
+  };
+  const togli = (): [number, number] => {
+    const primo = aperti[0], ultimo = aperti.pop()!;
+    const n = aperti.length;
+    if (n) {
+      let i = 0;
+      for (;;) {
+        let f = i * 2 + 1;
+        if (f >= n) break;
+        if (f + 1 < n && aperti[f + 1][0] < aperti[f][0]) f++;
+        if (aperti[f][0] >= ultimo[0]) break;
+        aperti[i] = aperti[f]; i = f;
+      }
+      aperti[i] = ultimo;
+    }
+    return primo;
+  };
+  metti([Math.hypot(gi - si, gj - sj), si * N + sj]);
   g.set(si * N + sj, 0);
   const chiusi = new Set<number>();
   let trovato = false;
-  for (let giri = 0; aperti.length && giri < 8000; giri++) {
-    let m = 0;
-    for (let k = 1; k < aperti.length; k++) if (aperti[k][0] < aperti[m][0]) m = k;
-    const [, c] = aperti.splice(m, 1)[0];
+  for (let giri = 0; aperti.length && giri < 30000; giri++) {
+    const [, c] = togli();
     if (chiusi.has(c)) continue;
     chiusi.add(c);
     const i = Math.floor(c / N), j = c % N;
@@ -229,7 +257,7 @@ export function trovaStrada(da: [number, number], a: [number, number], libero: (
       if (costo >= (g.get(n) ?? Infinity)) continue;
       g.set(n, costo);
       da_.set(n, c);
-      aperti.push([costo + Math.hypot(gi - ni, gj - nj), n]);
+      metti([costo + Math.hypot(gi - ni, gj - nj), n]);
     }
   }
   if (!trovato) return null;
