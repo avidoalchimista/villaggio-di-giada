@@ -25,6 +25,8 @@ import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
 import type { Meteo } from '../lib/meteo';
 import { cappellinoDiFesta, Festa, POSTO_TORTA } from './festa';
+import { Addobbi, cappelloDiFesta, type AlberoScelto, type Cappello } from './feste3d';
+import type { IdFesta } from '../lib/feste';
 import { Pescata } from './pesca3d';
 import { Gita } from './gita3d';
 import { ABITANTI } from '../lib/escursioni';
@@ -351,6 +353,10 @@ export class Scena {
   velocita = 1; // solo per le prove: accelera la schiusa
   // la festa di compleanno di Giada (vedi festa.ts): addobbi, torta, cappellini, fuochi
   private festa: Festa | null = null;
+  // gli addobbi delle feste dell'anno (vedi feste3d.ts) e il cappello che mettono gli animali
+  private addobbi: Addobbi | null = null;
+  private firmaFeste = '';
+  private cappelloFeste: Cappello = null;
   private buio = 0;
 
   // ---------- arredo ----------
@@ -1370,6 +1376,70 @@ export class Scena {
     return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
   }
 
+  // ---------- le feste dell'anno ----------
+
+  /**
+   * Addobba il villaggio per le feste di oggi (o toglie gli addobbi quando sono passate).
+   * Si rifà solo se cambia qualcosa: le feste, l'albero, le case.
+   */
+  impostaFeste(feste: IdFesta[], albero: AlberoScelto | null, cappello: Cappello) {
+    this.cappelloFeste = cappello;
+    const case_ = [...this.botteghe.values()].map((b) => `${b.position.x.toFixed(1)},${b.position.z.toFixed(1)},${b.rotation.y.toFixed(2)}`).join(';');
+    const firma = `${feste.join(',')}|${case_}`;
+    if (firma === this.firmaFeste && this.addobbi) { this.addobbi.impostaAlbero(albero); return; }
+    this.firmaFeste = firma;
+    this.addobbi?.distruggi();
+    this.addobbi = null;
+    if (feste.length) this.addobbi = new Addobbi(this.scene, feste, this.doveAddobbi(1.5), albero); // (la piazza è sempre la stessa, quella dell'albero)
+    this.ostacoliTra = 0; // gli ostacoli vanno rifatti
+  }
+
+  /** L'albero di Natale cambia mentre Giada sceglie (palline, luci, puntale, cosa c'è sotto). */
+  alberoDiNatale(albero: AlberoScelto | null) {
+    this.addobbi?.impostaAlbero(albero);
+    this.coriandoli(this.addobbi?.piazza.clone().setY(2.2) ?? new THREE.Vector3(0, 2, 0), ['#ffd166', '#ffffff', '#ff5c5c', '#6fe08a']);
+  }
+
+  /** Primo piano sull'albero di Natale (o su quello che c'è in piazza per la festa). */
+  inquadraPiazza(vicino: boolean) {
+    if (!this.addobbi) return;
+    const p = this.addobbi.piazza.clone();
+    for (const ab of this.abitanti.values()) if (ab.pausa > 100) ab.pausa = 0;
+    this.cine = vicino ? { segui: () => p, dist: 8, alt: 2.3, guardaY: 1.35, angolo: 0 } : { segui: () => p, dist: 10, alt: 4.2, guardaY: 1.6, angolo: 0 };
+  }
+
+  /** Dove mettere gli addobbi: la piazza libera più vicina al centro (davanti), accanto alle porte, nel prato. */
+  private doveAddobbi(rPiazza: number) {
+    const imp = this.impronte().filter((i) => i.sopra === undefined);
+    const libero = (x: number, z: number, r: number) => Math.hypot(x, z) < this.raggio + 6 && !imp.some((o) => Math.abs(o.x - x) < raggioDi(o) + r && Math.abs(o.z - z) < raggioDi(o) + r && !!spintaFuori(x, z, r, o));
+    let piazza: THREE.Vector3 | null = null;
+    cerca: for (const d of [3.6, 4.4, 5.2, 6, 6.8, 7.6, 8.4]) for (let k = 0; k < 16; k++) {
+      // prima davanti (verso la telecamera), un po' di lato per non coprire il nido
+      const a = Math.PI / 2 + 0.6 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (libero(x, z, rPiazza + 0.4)) { piazza = new THREE.Vector3(x, 0, z); break cerca; }
+    }
+    piazza ??= POSTO_TORTA.clone();
+    const porte: { x: number; z: number; verso: number }[] = [];
+    for (const b of this.botteghe.values()) {
+      const dx = Math.sin(b.rotation.y), dz = Math.cos(b.rotation.y);
+      const d = ((b.userData.ingombroCasa as number) ?? 1.5) + 0.25;
+      for (const lato of [1, -1]) {
+        const x = b.position.x + dx * d + dz * 0.8 * lato, z = b.position.z + dz * d - dx * 0.8 * lato;
+        if (libero(x, z, 0.2)) { porte.push({ x, z, verso: b.rotation.y }); break; }
+      }
+    }
+    const prato: { x: number; z: number }[] = [];
+    let seme = 11;
+    const r = () => ((seme = (seme * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 400 && prato.length < 60; i++) {
+      const a = r() * Math.PI * 2, d = 1.8 + Math.sqrt(r()) * Math.max(3, this.raggio - 2);
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (libero(x, z, 0.25) && Math.hypot(x - piazza.x, z - piazza.z) > rPiazza + 0.6) prato.push({ x, z });
+    }
+    return { piazza, porte, prato, libero, altezza: (x: number, z: number) => Math.max(0, this.altezza(x, z)) };
+  }
+
   // ---------- festa di compleanno ----------
 
   /** Addobba il villaggio per il compleanno di Giada (o toglie gli addobbi). */
@@ -1424,16 +1494,17 @@ export class Scena {
       : { segui: () => p, dist: 8.5, alt: 3.6, guardaY: 1.2, angolo: 0 };
   }
 
-  private mettiCappellino(ab: Abitante) {
+  private mettiCappellino(ab: Abitante, tipo: 'compleanno' | Exclude<Cappello, null> = 'compleanno') {
     const testa = ab.m.testa;
-    testa.userData.festa = true;
+    testa.getObjectByName('cappellinoFesta')?.removeFromParent();
+    testa.userData.festa = tipo;
     if (ab.dati.fase === 'uovo') return;
     // in cima alla testa (sopra un eventuale cappello che ha già)
     testa.updateWorldMatrix(true, true);
     const box = new THREE.Box3().setFromObject(testa);
     const cima = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - (box.max.y - box.min.y) * 0.08, (box.min.z + box.max.z) / 2);
     testa.worldToLocal(cima);
-    const c = cappellinoDiFesta(hash(ab.dati.id));
+    const c = tipo === 'compleanno' ? cappellinoDiFesta(hash(ab.dati.id)) : cappelloDiFesta(tipo, hash(ab.dati.id));
     c.position.copy(cima);
     c.raycast = () => {};
     c.traverse((o) => (o.raycast = () => {}));
@@ -2474,9 +2545,15 @@ export class Scena {
       this.fiamma.scale.set(1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9.3) * 0.15, 1 + Math.cos(t * 11) * 0.08);
       (this.fiamma.material as THREE.MeshToonMaterial).emissiveIntensity = 1.4 + Math.sin(t * 17) * 0.3;
     }
-    if (this.festa) {
-      this.festa.aggiorna(dt, t, this.buio);
-      for (const ab of this.abitanti.values()) if (!ab.m.testa.userData.festa) this.mettiCappellino(ab);
+    if (this.festa) this.festa.aggiorna(dt, t, this.buio);
+    this.addobbi?.aggiorna(dt, t, this.buio, this.neve);
+    // i cappelli delle feste: il cappellino del compleanno, il berretto di Natale, quello da strega o da giullare
+    const cappello = this.festa ? 'compleanno' : this.cappelloFeste;
+    for (const ab of this.abitanti.values()) {
+      const ha = ab.m.testa.userData.festa || null;
+      if (ha === cappello) continue;
+      if (cappello) this.mettiCappellino(ab, cappello);
+      else { ab.m.testa.getObjectByName('cappellinoFesta')?.removeFromParent(); ab.m.testa.userData.festa = false; }
     }
     const lago = this.strutture.get('laghetto');
     if (lago) animaLaghetto(lago, t);
@@ -3130,6 +3207,8 @@ export class Scena {
       for (const i of impronteAlteDi(pt, 0.9, Scena.TESTA, { nome: 'castoro' })) o.push(i); // la traversa e i cartelli: gli alti non ci sbattono la testa
     }
     for (const t of this.tagli) if (t.legna.visible) o.push({ tipo: 'cerchio', x: t.legna.position.x, z: t.legna.position.z, r: 0.5, nome: 'legna' });
+    // gli addobbi delle feste: come il castoro, non contano tra le sovrapposizioni (vanno e vengono)
+    if (this.addobbi) for (const c of this.addobbi.ostacoli()) o.push({ tipo: 'cerchio', ...c, nome: 'castoro' });
     return o;
   }
 
@@ -5071,6 +5150,7 @@ export class Scena {
     for (const t of this.tagli) t.smonta();
     this.lotti.distruggi();
     this.festa?.distruggi();
+    this.addobbi?.distruggi();
     this.resizeObs.disconnect();
     this.renderer.dispose();
     this.renderer.forceContextLoss(); // libera subito il disegno 3D: il telefono ne tiene pochi aperti insieme

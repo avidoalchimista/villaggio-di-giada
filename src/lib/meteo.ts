@@ -37,7 +37,10 @@ function estrai(pesi: Pesi, r: number): Meteo {
 
 /** Il tempo di una data e di un'ora (fasce di 4 ore). Ogni fascia somiglia alla precedente. */
 export function meteo(data: string, ora: number, seme = 0): Meteo {
-  const pesi = STAGIONI[stagione(data)];
+  const pesi = { ...STAGIONI[stagione(data)] };
+  // sotto Natale (dal 1° dicembre alla Befana) nevica più spesso, e alla vigilia e a Natale ancora di più
+  const md = data.slice(5);
+  if (md >= '12-01' || md <= '01-06') pesi.neve = (pesi.neve ?? 0) + (md === '12-24' || md === '12-25' ? 45 : 20);
   const baseGiorno = estrai(pesi, rng(hash(data) ^ seme)());
   const fascia = Math.floor(ora / 4);
   let m = baseGiorno;

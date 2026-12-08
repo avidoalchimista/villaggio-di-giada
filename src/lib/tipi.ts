@@ -123,7 +123,7 @@ export interface Edificio {
 
 export interface Evento {
   data: string;
-  tipo: 'uovo' | 'schiusa' | 'crescita' | 'mestiere' | 'edificio' | 'edificio_stato' | 'sonno' | 'risveglio' | 'storia' | 'ghiande' | 'costruzione' | 'richiesta' | 'abilita' | 'castagne' | 'compleanno' | 'castoro' | 'sentiero' | 'casa';
+  tipo: 'uovo' | 'schiusa' | 'crescita' | 'mestiere' | 'edificio' | 'edificio_stato' | 'sonno' | 'risveglio' | 'storia' | 'ghiande' | 'costruzione' | 'richiesta' | 'abilita' | 'castagne' | 'compleanno' | 'castoro' | 'sentiero' | 'casa' | 'festa';
   testo: string;
   luogo?: string; // per 'sentiero': il posto lontano scoperto (vedi biomi.ts)
   animale?: string; // di chi parla (per inquadrarlo)
@@ -152,6 +152,7 @@ export interface StatoGioco {
   ultimoBackupRicordato: string | null;
   arredo?: Arredo; // come Giada ha sistemato il villaggio (vedi arredo.ts)
   sorprese: Evento[]; // eventi importanti non ancora mostrati in primo piano
+  feste?: { auguri: string[]; albero?: { anno: number; data: string; palline: string; luci: string; puntale: string; sotto: string } }; // le feste dell'anno: auguri già fatti e l'albero di Natale (vedi feste.ts)
   compleanni?: string[]; // giorni in cui il villaggio ha festeggiato il compleanno di Giada (vedi festa.ts)
   pesca?: Pescato; // i pesci presi da Giada al laghetto (vedi pesca.ts)
   castoro?: Castoro; // il castoro che rosicchia gli alberi del bosco (vedi castoro.ts)
