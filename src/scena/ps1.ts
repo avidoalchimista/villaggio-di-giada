@@ -6,6 +6,9 @@
 // - contorni scuri morbidi (guscio rovesciato) per l'effetto illustrazione
 import * as THREE from 'three';
 import { ANISOTROPIA } from './qualita';
+import { OMBRA_PARS_GLSL, ombraTintaGlsl, OMBRE, preparaOmbre, uniformOmbra } from './ombre';
+
+preparaOmbre(); // prima di ogni materiale: anche quelli del corvo all'inizio e degli interni leggono `ombraSole`
 
 export const CURVA = { valore: 0.0042 };
 /** Quanta neve c'è sul villaggio (0-1): la scena la mette solo mentre disegna il villaggio, così dentro casa non nevica. */
@@ -55,10 +58,11 @@ export function materiale(opz: OpzMateriale = {}): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ gradientMap: gradientMap(), ...resto });
   m.onBeforeCompile = (shader) => {
     applicaCurva(shader);
+    uniformOmbra(shader);
     shader.uniforms.uRim = { value: rim };
     shader.uniforms.uNeve = { get value() { return NEVE.valore; } } as THREE.IUniform;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uRim;\nuniform float uNeve;\n' + COLORI_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float uRim;\nuniform float uNeve;\n' + OMBRA_PARS_GLSL + COLORI_GLSL)
       // la neve si posa su quello che guarda in su (tetti, chiome, sassi); non sull'acqua né sulle luci
       .replace(
         '#include <normal_fragment_maps>',
@@ -73,8 +77,8 @@ export function materiale(opz: OpzMateriale = {}): THREE.MeshToonMaterial {
       // il bordo di luce va aggiunto PRIMA della nebbia, altrimenti gli alberi lontani sembrano fantasmi
       .replace(
         '#include <fog_fragment>',
-        `float bordo = smoothstep(0.55, 1.0, 1.0 - abs(dot(normalize(-vViewPosition), normal)));
-        gl_FragColor.rgb += vec3(1.0, 0.9, 0.7) * bordo * uRim;
+        ombraTintaGlsl(0.45) + `float bordo = smoothstep(0.55, 1.0, 1.0 - abs(dot(normalize(-vViewPosition), normal)));
+        gl_FragColor.rgb += vec3(1.0, 0.9, 0.7) * bordo * uRim * (0.35 + 0.65 * ombraSole);
         gl_FragColor.rgb = COLORI_VIVI(gl_FragColor.rgb);
         #include <fog_fragment>`,
       );
@@ -319,6 +323,7 @@ export function materialeTerreno(): THREE.MeshLambertMaterial {
   m.userData.uniform = uniform;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniform);
+    uniformOmbra(shader);
     shader.uniforms.uCurva = { get value() { return CURVA.valore; } } as THREE.IUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uCurva;\nvarying vec2 vMondo;\nvarying float vAlt;')
@@ -331,7 +336,8 @@ export function materialeTerreno(): THREE.MeshLambertMaterial {
         uniform sampler2D tErba; uniform sampler2D tTerra; uniform sampler2D tMacchie;
         uniform float uConsumato; uniform float uSentiero; uniform float uNeve;
         uniform sampler2D tSentiero; uniform sampler2D tSassi; uniform sampler2D tMattoni;
-        varying vec2 vMondo; varying float vAlt;`,
+        varying vec2 vMondo; varying float vAlt;
+        ` + OMBRA_PARS_GLSL,
       )
       .replace(
         '#include <map_fragment>',
@@ -380,7 +386,7 @@ export function materialeTerreno(): THREE.MeshLambertMaterial {
         diffuseColor.rgb *= suolo;
         `,
       )
-      .replace('#include <fog_fragment>', 'gl_FragColor.rgb = COLORI_VIVI(gl_FragColor.rgb);\n#include <fog_fragment>')
+      .replace('#include <fog_fragment>', ombraTintaGlsl(1) + 'gl_FragColor.rgb = COLORI_VIVI(gl_FragColor.rgb);\n#include <fog_fragment>')
       .replace('#include <common>', '#include <common>\n' + COLORI_GLSL);
   };
   m.customProgramCacheKey = () => 'terreno';
@@ -433,8 +439,10 @@ let texOmbra: THREE.CanvasTexture | null = null;
 export function ombra(raggio: number): THREE.Mesh {
   texOmbra ??= texture(64, (c, l) => {
     const g = c.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
-    g.addColorStop(0, 'rgba(30,24,50,0.42)');
-    g.addColorStop(0.55, 'rgba(30,24,50,0.2)');
+    // più scura proprio sotto, e sfuma presto: sembra l'appoggio per terra, non un secondo sole
+    g.addColorStop(0, 'rgba(26,20,48,0.5)');
+    g.addColorStop(0.3, 'rgba(28,22,50,0.34)');
+    g.addColorStop(0.62, 'rgba(32,26,56,0.12)');
     g.addColorStop(1, 'rgba(40,30,60,0)');
     c.fillStyle = g;
     c.fillRect(0, 0, l, l);
@@ -442,9 +450,13 @@ export function ombra(raggio: number): THREE.Mesh {
   const m = new THREE.MeshBasicMaterial({ map: texOmbra, transparent: true, depthWrite: false });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uCurva = { get value() { return CURVA.valore; } } as THREE.IUniform;
+    shader.uniforms.uTonda = { get value() { return OMBRE.tonda; } } as THREE.IUniform;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uCurva;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + CURVA_GLSL);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTonda;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= uTonda;');
   };
   const o = new THREE.Mesh(new THREE.PlaneGeometry(raggio * 2, raggio * 2), m);
   o.rotation.x = -Math.PI / 2;

@@ -22,6 +22,7 @@ import {
 } from './modelli';
 import { CURVA, GUSCI, NEVE, materiale, materialeTerreno, spriteTesto } from './ps1';
 import { Lotti, STRATO_LOTTI } from './lotti';
+import { OMBRE } from './ombre';
 import type { Meteo } from '../lib/meteo';
 import { cappellinoDiFesta, Festa, POSTO_TORTA } from './festa';
 import { Pescata } from './pesca3d';
@@ -252,6 +253,8 @@ export function postiCase(n: number, raggio: number): [number, number][] {
   return out;
 }
 
+const OMBRA_GIORNO = new THREE.Color(), OMBRA_NOTTE = new THREE.Color('#c8caea');
+
 export class Scena {
   private renderer: THREE.WebGLRenderer;
   private qualita: RisoluzioneAdattiva;
@@ -263,6 +266,14 @@ export class Scena {
   private sole = new THREE.DirectionalLight('#fff1d6', 2.2);
   private direzioneSole = new THREE.Vector3(6, 12, 8).normalize();
   private vAvanti = new THREE.Vector3();
+  private tintaOmbra = new THREE.Color(1, 1, 1);
+  private vSoleX = new THREE.Vector3();
+  private vSoleY = new THREE.Vector3();
+  private vSoleC = new THREE.Vector3();
+  /** Larghezza del bordo morbido delle ombre, in metri. */
+  private static MORBIDO = 0.11;
+  /** Quanto si vede l'ombra tonda d'appoggio adesso (poca col sole pieno, piena col cielo coperto). */
+  private ombraTonda = 1;
   private ambiente = new THREE.HemisphereLight('#bfe0ff', '#c9a27a', 1.25);
   private orologio = new THREE.Clock();
   private abitanti = new Map<string, Abitante>();
@@ -398,8 +409,9 @@ export class Scena {
     this.sole.position.set(6, 12, 8);
     // ombre vere: il sole (o la luna) proietta l'ombra di case, alberi e animali sul prato e sulle cose.
     // La "fotografia" delle ombre copre solo il pezzo di villaggio che si guarda, e segue la telecamera.
+    // bordo morbido e ombra colorata: vedi ombre.ts
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.sole.castShadow = true;
     this.sole.shadow.mapSize.setScalar(colDito ? 1024 : 2048);
@@ -2202,11 +2214,14 @@ export class Scena {
   private seguiSole(cin: unknown) {
     const ombra = this.sole.shadow.camera;
     const meta = cin || this.aPiedi ? this.guardaCam : this.centro;
-    const mezzo = THREE.MathUtils.clamp(cin ? 10 : this.aPiedi ? 16 : 12 * this.zoom + 6, 10, 32);
+    // (a scalini di 4 metri: mentre si fa lo zoom le ombre non "friggono")
+    const mezzo = THREE.MathUtils.clamp(Math.ceil((cin ? 10 : this.aPiedi ? 16 : 12 * this.zoom + 6) / 4) * 4, 12, 32);
     if (ombra.right !== mezzo) {
       ombra.left = ombra.bottom = -mezzo;
       ombra.right = ombra.top = mezzo;
       ombra.updateProjectionMatrix();
+      // il bordo è morbido sempre uguale nel mondo (circa un palmo), da vicino come da lontano
+      this.sole.shadow.radius = THREE.MathUtils.clamp(Scena.MORBIDO / ((mezzo * 2) / this.sole.shadow.mapSize.x), 1.5, 6);
     }
     // (spostato a passi grandi come un puntino dell'ombra: così i bordi non tremolano muovendo la vista)
     const passo = (mezzo * 2) / this.sole.shadow.mapSize.x;
@@ -2214,9 +2229,14 @@ export class Scena {
     const avanti = this.vAvanti.set(meta.x - this.camera.position.x, 0, meta.z - this.camera.position.z);
     if (avanti.lengthSq() > 0.01) avanti.normalize().multiplyScalar(mezzo * 0.5);
     else avanti.set(0, 0, 0);
-    const x = Math.round((meta.x + avanti.x) / passo) * passo, z = Math.round((meta.z + avanti.z) / passo) * passo;
-    this.sole.target.position.set(x, 0, z);
-    this.sole.position.set(x, 0, z).addScaledVector(this.direzioneSole, 40);
+    // i passi vanno contati come li vede il sole (destra e alto della sua "fotografia"), non sul prato
+    const d = this.direzioneSole;
+    const dx = this.vSoleX.set(d.z, 0, -d.x).normalize(), dy = this.vSoleY.crossVectors(d, dx);
+    const c = this.vSoleC.set(meta.x + avanti.x, 0, meta.z + avanti.z);
+    const a = Math.round(c.dot(dx) / passo) * passo, b = Math.round(c.dot(dy) / passo) * passo, p = c.dot(d);
+    c.set(0, 0, 0).addScaledVector(dx, a).addScaledVector(dy, b).addScaledVector(d, p);
+    this.sole.target.position.copy(c);
+    this.sole.position.copy(c).addScaledVector(d, 40);
   }
 
   private radiciDentro() {
@@ -2318,6 +2338,15 @@ export class Scena {
     this.nebbiaMeteo = this.meteo === 'nebbia' ? 0.8 : this.meteo === 'pioggia' || this.meteo === 'temporale' || this.meteo === 'neve' ? 0.92 : 1;
     this.sole.intensity *= 1 - coperto * 0.7;
     this.ambiente.intensity *= 1 - coperto * 0.15;
+    // le ombre: blu-viola e decise col sole, quasi niente col cielo coperto; nel momento in cui il sole
+    // lascia il posto alla luna (e l'ombra cambierebbe lato di colpo) spariscono piano e poi tornano
+    const cambio = THREE.MathUtils.smoothstep(Math.abs(giorno - 0.05), 0, 0.09);
+    const pieno = (1 - coperto) * cambio;
+    this.sole.shadow.intensity = cambio * (giorno > 0.05 ? 1 : 0.8);
+    const forza = pieno * (giorno > 0.05 ? 0.1 + 0.9 * giorno : 0.5);
+    OMBRA_GIORNO.set(tramonto > 0.2 ? '#dccbe8' : '#d0d9ff').lerp(OMBRA_NOTTE, 1 - giorno);
+    this.tintaOmbra.set(1, 1, 1).lerp(OMBRA_GIORNO, forza);
+    this.ombraTonda = 1 - 0.5 * pieno * (giorno > 0.05 ? giorno : 0.3);
     const notte = 1 - giorno;
     this.buio = notte;
     for (const l of this.lanterne) (l.material as THREE.MeshToonMaterial).emissiveIntensity = 0.25 + notte * 2.2;
@@ -2572,8 +2601,12 @@ export class Scena {
     this.lotti.passo();
     this.neve += ((this.meteo === 'neve' ? 1 : 0) - this.neve) * Math.min(1, dt * (this.meteo === 'neve' ? 0.05 : 0.02));
     NEVE.valore = this.neve < 0.01 ? 0 : this.neve;
+    OMBRE.tinta.copy(this.tintaOmbra);
+    OMBRE.tonda = this.ombraTonda;
     this.renderer.render(this.scene, this.camera);
     NEVE.valore = 0;
+    OMBRE.tinta.set(1, 1, 1);
+    OMBRE.tonda = 1;
   };
 
   /** La canna da pesca nella mano. */
