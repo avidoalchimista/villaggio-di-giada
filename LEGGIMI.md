@@ -14,6 +14,10 @@ Regalo di Natale 2026. Specifica completa: `../CLAUDE gioco per giada.md`.
   della stagione (22 specie, alcune rare, alcune velenose). Si cucinano (da Giada o da un animale cuoco, che guadagna castagne) o si portano al museo
 - `src/lib/museo.ts` il museo (costruzione da 80 castagne): ogni giorno nel villaggio brilla per terra una cosa da trovare (23 ritrovamenti),
   più la sala dei funghi. Ogni pezzo nuovo porta castagne di biglietti. `src/scena/museo3d.ts` l'edificio, la cosa che brilla e i funghi in 3D
+- `src/lib/feste.ts` le feste dell'anno: Natale (addobbi dal 1° dicembre alla Befana, neve più spesso, albero da fare con i consigli di Giada),
+  Capodanno (fuochi la sera), Befana (calze), Carnevale, San Valentino, 8 marzo, Pasqua, 2 giugno, Ferragosto, Halloween, San Martino.
+  Il giorno giusto gli animali fanno gli auguri (una volta per festa) e a volte c'è un regalo di castagne. `src/scena/feste3d.ts` gli addobbi in 3D.
+  Il compleanno di Giada (24 luglio) resta in `src/lib/festa.ts`
 - `src/lib/escursioni.ts` le escursioni: dopo una giornata particolare (triste, paura, rabbia, stanca, felice) Giada può andare
   in un posto scoperto con l'animale del cuore; la gente del posto e cosa dice per ogni giornata. `src/scena/gita3d.ts` la gita vista nel villaggio;
   `src/componenti/Escursione.svelte` la scelta e il racconto
@@ -60,6 +64,7 @@ Giada non può aprirla per caso: non c'è più nessun tocco segreto, si usano du
 - Nel pannello prove c'è anche «🎂 Prova la festa di compleanno»: fa vedere subito la festa di paese del 24 luglio
   (vedi `src/lib/festa.ts` e `src/scena/festa.ts`). Il vero giorno la festa parte da sola appena Giada apre il gioco;
   se quel giorno non passa, la torta la aspetta fino al 27 luglio.
+- Sotto ci sono i bottoni delle feste dell'anno (🎄 Natale, 🎆 Capodanno, 🧦 Befana…): per una visita il villaggio è addobbato e gli animali fanno gli auguri; «Natale» fa rifare anche l'albero
 - Nel pannello prove ci sono «🍄 Fai tornare dai funghi» (chi è nel bosco torna subito) e «✨ Nuova cosa da trovare».
 - Nel pannello prove ci sono i sei minigiochi delle botteghe: si aprono subito, anche se nel villaggio quel mestiere non c'è ancora.
 - Nel pannello prove c'è «🦫 Trova un sentiero»: il castoro trova subito il prossimo posto lontano (serve che sia già arrivato, dopo 10 giorni).

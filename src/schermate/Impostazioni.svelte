@@ -2,9 +2,10 @@
   import Corvo from '../componenti/Corvo.svelte';
   import GuidaIcona from '../componenti/GuidaIcona.svelte';
   import Logo from '../componenti/Logo.svelte';
-  import { app, vai, avantiConDiario, avanzaGiorni, azzeraTutto, crescitaDiProva, esciDallaProva, provaSentiero, richiamaDaiFunghi, nuovoRitrovamento, provaFestaDiCompleanno, regalaCastagne, dataDiOggi, esportaCopia, impostaAudio, rinominaVillaggio, ripristina, segnaBackupFatto } from '../lib/app.svelte';
+  import { app, vai, avantiConDiario, avanzaGiorni, azzeraTutto, crescitaDiProva, esciDallaProva, provaSentiero, richiamaDaiFunghi, nuovoRitrovamento, provaFestaDiCompleanno, provaUnaFesta, regalaCastagne, dataDiOggi, esportaCopia, impostaAudio, rinominaVillaggio, ripristina, segnaBackupFatto } from '../lib/app.svelte';
   import { scaricaFile } from '../lib/copia';
   import { MINIGIOCHI } from '../lib/minigiochi';
+  import { FESTE } from '../lib/feste';
   import { giorniTra } from '../lib/date';
 
   let nome = $state(app.stato!.nomeVillaggio);
@@ -143,6 +144,12 @@
       <p style="margin-top:12px">Il 24 luglio il villaggio fa una festa per il compleanno di Giada. Per vederla adesso:</p>
       <div class="riga" style="flex-wrap:wrap">
         <button class="secondario tondo" onclick={provaFestaDiCompleanno}>🎂 Prova la festa di compleanno</button>
+      </div>
+      <p style="margin-top:12px">Le feste dell'anno: addobbi, auguri degli animali e regalo, come nel loro giorno. «Natale» fa rifare anche l'albero.</p>
+      <div class="riga" style="flex-wrap:wrap">
+        {#each FESTE as f (f.id)}
+          <button class="secondario tondo" onclick={() => provaUnaFesta(f.id)}>{f.icona} {f.nome}</button>
+        {/each}
       </div>
       <p style="margin-top:12px">I minigiochi delle botteghe si aprono quando nel villaggio c'è un animale con quel mestiere. Per provarli subito:</p>
       <div class="riga" style="flex-wrap:wrap">

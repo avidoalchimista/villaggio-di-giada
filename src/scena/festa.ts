@@ -12,7 +12,7 @@ const COLORI = ['#ff6b8a', '#ffd166', '#7ccf6a', '#8fd3ff', '#c39bff', '#ff9a4a'
 /** Colori accesi per i fuochi d'artificio. */
 const FUOCHI = ['#ffd166', '#ff5c7a', '#6fe0ff', '#8cff7a', '#ffffff', '#d49bff', '#ffa040'];
 
-function striscione(testo: string): THREE.Group {
+export function striscione(testo: string): THREE.Group {
   const g = new THREE.Group();
   const larg = 4.2, alt = 0.62;
   const cv = document.createElement('canvas');
@@ -53,7 +53,7 @@ function striscione(testo: string): THREE.Group {
 }
 
 /** Una fila di bandierine appese tra due punti, che pende un po' nel mezzo. */
-function festone(a: THREE.Vector3, b: THREE.Vector3, k: number): THREE.Group {
+export function festone(a: THREE.Vector3, b: THREE.Vector3, k: number, colori = COLORI): THREE.Group {
   const g = new THREE.Group();
   const n = Math.max(5, Math.round(a.distanceTo(b) / 0.32));
   const punti: THREE.Vector3[] = [];
@@ -69,7 +69,7 @@ function festone(a: THREE.Vector3, b: THREE.Vector3, k: number): THREE.Group {
   tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.11, 0, 0, 0.11, 0, 0, 0, -0.24, 0], 3));
   tri.computeVertexNormals();
   for (let i = 1; i < n; i++) {
-    const m = new THREE.Mesh(tri, mat(COLORI[(i + k) % COLORI.length], { rim: 0, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(tri, mat(colori[(i + k) % colori.length], { rim: 0, side: THREE.DoubleSide }));
     m.position.copy(punti[i]);
     m.lookAt(punti[i].clone().add(new THREE.Vector3(b.z - a.z, 0, a.x - b.x)));
     m.userData.senzaContorno = true;
@@ -79,7 +79,7 @@ function festone(a: THREE.Vector3, b: THREE.Vector3, k: number): THREE.Group {
   return g;
 }
 
-function lanternaDiCarta(colore: string): THREE.Group {
+export function lanternaDiCarta(colore: string): THREE.Group {
   const g = new THREE.Group();
   const p = mesh(geo.palla(0.16, 12), mat(colore, { emissive: colore, emissiveIntensity: 0.25, rim: 0 }), 0, -0.18, 0);
   p.scale.y = 1.25;
@@ -370,7 +370,7 @@ export class Festa {
 }
 
 let luce: THREE.Texture | null = null;
-function puntoLuce(): THREE.Texture {
+export function puntoLuce(): THREE.Texture {
   luce ??= texture(32, (c, l) => {
     const g = c.createRadialGradient(l / 2, l / 2, 0, l / 2, l / 2, l / 2);
     g.addColorStop(0, 'rgba(255,255,255,1)');

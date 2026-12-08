@@ -9,6 +9,7 @@ import {
 } from './gioco';
 import { GUIDA, type PaginaGuida } from '../dati/guida';
 import { festeggia as festeggiaCompleanno } from './festa';
+import { alberoFatto, segnaAuguri, type DomandaAlbero, type IdFesta } from './feste';
 import { doveSiamo } from './telefono';
 import { prendiPesce } from './pesca';
 import { compraPesce, mettiInVasca, riempiAllInizio } from './acquario';
@@ -40,6 +41,8 @@ export const app = $state({
   festa: 0,
   // modalità prova: 1 = mostra la festa di compleanno di Giada adesso, 2 = già vista (restano gli addobbi)
   provaCompleanno: 0,
+  // modalità prova: fa vedere subito una festa dell'anno (addobbi e auguri), senza aspettare il giorno giusto
+  provaFesta: null as IdFesta | null,
   // modalità prova: apre subito il minigioco di una bottega (anche se nel villaggio non c'è quel mestiere)
   provaMinigioco: null as string | null,
   // cresce quando si tocca «Villaggio» mentre si è già nel villaggio: chiude l'arredo, i menu e i pannelli aperti
@@ -384,6 +387,40 @@ export async function soffiaCandeline(): Promise<Evento | null> {
   const e = festeggiaCompleanno(app.stato, dataDiOggi());
   await salvaStato();
   return e;
+}
+
+/** Gli animali hanno fatto gli auguri per una festa dell'anno: regalo e ricordo (una volta per festa). */
+export async function auguriFatti(id: IdFesta): Promise<Evento | null> {
+  if (!app.stato) return null;
+  const e = segnaAuguri(app.stato, id, app.provaFesta ? dataDellaProva(id) : dataDiOggi());
+  await salvaStato();
+  return e;
+}
+
+/** L'albero di Natale è fatto, con le scelte di Giada. */
+export async function alberoFattoQui(scelte: Record<DomandaAlbero['id'], string>): Promise<Evento | null> {
+  if (!app.stato) return null;
+  const e = alberoFatto(app.stato, app.provaFesta ? dataDellaProva('natale') : dataDiOggi(), scelte);
+  await salvaStato();
+  return e;
+}
+
+/** In prova, la festa si fa come se fosse il suo giorno (dell'anno della data simulata). */
+export function dataDellaProva(id: IdFesta): string {
+  const anno = dataDiOggi().slice(0, 4);
+  const giorni: Record<IdFesta, string> = {
+    natale: '12-25', capodanno: '12-31', befana: '01-06', carnevale: '02-16', sanvalentino: '02-14', donna: '03-08',
+    pasqua: '04-05', repubblica: '06-02', ferragosto: '08-15', halloween: '10-31', sanmartino: '11-11',
+  };
+  return `${anno}-${giorni[id]}`;
+}
+
+/** Modalità prova: fa vedere subito una festa dell'anno (addobbi e auguri degli animali). */
+export function provaUnaFesta(id: IdFesta) {
+  app.provaFesta = id;
+  if (app.stato?.feste) app.stato.feste.auguri = app.stato.feste.auguri.filter((k) => !k.startsWith(id + '-'));
+  if (id === 'natale' && app.stato?.feste) delete app.stato.feste.albero; // per rifare l'albero
+  vai('villaggio');
 }
 
 /** Modalità prova: fa vedere subito la festa di compleanno di Giada, senza aspettare il 24 luglio. */

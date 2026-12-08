@@ -25,12 +25,17 @@
   import { leggiMeta, scriviMeta } from '../lib/db';
   import frasi from '../dati/frasi.json';
   import {
-    analizzaTesto, app, cambiaArredo, chiudiMentreEriVia, prendiRitrovamentoQui, rientriQui, dataDiOggi, insegnaQui, prendiConsiglio, raccogliQui, rinominaAnimale, salutaAnimale, segnaBackupFatto, segnaSorpresaVista, soffiaCandeline, vai,
+    alberoFattoQui, auguriFatti, dataDellaProva, analizzaTesto, app, cambiaArredo, chiudiMentreEriVia, prendiRitrovamentoQui, rientriQui, dataDiOggi, insegnaQui, prendiConsiglio, raccogliQui, rinominaAnimale, salutaAnimale, segnaBackupFatto, segnaSorpresaVista, soffiaCandeline, vai,
     type RigaDialogo,
   } from '../lib/app.svelte';
   import {
     auguriDi, CASTAGNE_IN_REGALO, chiHaFattoLaTorta, chiSuona, eVigilia, festaDaFare, festaInRitardo, fraseDiFesta, FRASI_VIGILIA, invitati, ordinale, quantaFesta, villaggioInFesta,
   } from '../lib/festa';
+  import {
+    alberoDaFare, alberoDiQuestAnno, auguriDaFare, auguriDiFesta, DOMANDE_ALBERO, festa as defFesta, festeDelGiorno, fraseDelleFeste, rispostaAlbero, TESTI, CASTAGNE_ALBERO,
+    type DomandaAlbero, type IdFesta,
+  } from '../lib/feste';
+  import type { AlberoScelto, Cappello } from '../scena/feste3d';
   import { giorniTra } from '../lib/date';
   import { allargaCase, arredoDi, sposta } from '../lib/arredo';
   import { giorniAllAlbero } from '../lib/castoro';
@@ -49,7 +54,7 @@
   let scena = $state.raw<Scena | null>(null);
   let s = $derived(app.stato!);
 
-  type DialogoAperto = { righe: RigaDialogo[]; animale?: Animale; tipo?: 'animale' | 'backup' | 'casa' | 'escursione'; chiave?: string };
+  type DialogoAperto = { righe: RigaDialogo[]; animale?: Animale; tipo?: 'animale' | 'backup' | 'casa' | 'escursione' | 'albero'; chiave?: string };
   let dialogo = $state<DialogoAperto | null>(null);
   let chiediNome = $state<Animale | null>(null);
   let insegnaA = $state<Animale | null>(null);
@@ -170,6 +175,25 @@
   let tempo = $state<Meteo>('sole');
   // il compleanno di Giada: il villaggio è addobbato (e, se la festa non c'è ancora stata, la si fa appena entra)
   let inFesta = $derived(app.provaCompleanno > 0 || villaggioInFesta(s, dataDiOggi()));
+  // le feste dell'anno: gli addobbi di oggi (in prova, quelli della festa da provare)
+  const PROVA_INSIEME: Partial<Record<IdFesta, IdFesta[]>> = { capodanno: ['natale', 'capodanno'], befana: ['natale', 'befana'] };
+  let festeOggi = $derived<IdFesta[]>(app.provaFesta ? (PROVA_INSIEME[app.provaFesta] ?? [app.provaFesta]) : festeDelGiorno(dataDiOggi()));
+  let giornoFesta = $derived(app.provaFesta ? dataDellaProva(app.provaFesta) : dataDiOggi());
+  // la festa «più importante» di oggi (Capodanno e Befana prima di Natale)
+  let festaDiOggi = $derived<IdFesta | null>(festeOggi.find((f) => f !== 'natale') ?? festeOggi[0] ?? null);
+  let alberoDaFareOggi = $derived(festeOggi.includes('natale') && alberoDaFare(s, giornoFesta));
+  /** Il cappello che mettono gli animali: il berretto rosso a Natale, quello da strega a Halloween, da giullare a Carnevale. */
+  function cappelloDiOggi(): Cappello {
+    const d = giornoFesta, md = d.slice(5);
+    if (festeOggi.includes('carnevale')) return 'carnevale';
+    if (festeOggi.includes('halloween') && (md === '10-31' || md === '11-01' || app.provaFesta === 'halloween')) return 'halloween';
+    if (festeOggi.includes('natale') && ((md >= '12-24' && md <= '12-26') || md === '12-31' || md === '01-01' || app.provaFesta)) return 'natale';
+    return null;
+  }
+  function addobba() {
+    const a = alberoDiQuestAnno(s, giornoFesta);
+    scena?.impostaFeste(festeOggi, a ? { palline: a.palline, luci: a.luci, puntale: a.puntale, sotto: a.sotto } : null, cappelloDiOggi());
+  }
   let puoCostruire = $derived(REGOLE.costruzioni.some((c) => statoCostruzione(s, c) === 'pronta'));
   const simbolo = (a: Animale) => (a.sesso === 'f' ? '♀' : '♂');
 
@@ -433,6 +457,7 @@
   let timerMeteo: ReturnType<typeof setInterval> | undefined;
   let timerFunghi: ReturnType<typeof setInterval> | undefined;
 
+  let giaInvitatoAllAlbero = false;
   // conforto: se l'ultima pagina era di una giornata triste, qualcuno viene a consolarla
   const giaConfortati = new Set<string>();
   function serveConforto(): RigaDialogo[] | null {
@@ -454,29 +479,88 @@
   }
 
   // ---------- la festa di compleanno di Giada ----------
-  type PassoFesta = { testo: string; chi?: string; bottone: string; soffia?: boolean };
+  type PassoFesta = { testo: string; chi?: string; bottone: string; soffia?: boolean; scelte?: { id: string; nome: string; icona: string }[] };
   let fs = $state<{ passo: PassoFesta | null; pronto: boolean } | null>(null);
-  let avantiFesta: (() => void) | null = null;
+  let titoloFesta = $state('🎂 Buon compleanno, Giada!');
+  let avantiFesta: ((scelta?: string) => void) | null = null;
   /** Mostra un passo dello spettacolo e aspetta che Giada tocchi il bottone. */
   let giro = 0; // cambia uscendo dal villaggio: la festa lasciata a metà non va avanti da sola
-  function passoFesta(p: PassoFesta, attesa = 900): Promise<void> {
+  function passoFesta(p: PassoFesta, attesa = 900): Promise<string | undefined> {
     const g = giro;
     return new Promise((ok) => {
       fs = { passo: null, pronto: false };
       setTimeout(() => {
         if (g !== giro) return;
-        if (!fs) return ok();
+        if (!fs) return ok(undefined);
         fs = { passo: p, pronto: true };
         avantiFesta = ok;
       }, attesa);
     });
   }
-  function toccaFesta() {
+  function toccaFesta(scelta?: string) {
     if (!fs?.pronto) return;
     fs.pronto = false;
     const f = avantiFesta;
     avantiFesta = null;
-    f?.();
+    f?.(scelta);
+  }
+
+  // ---------- le feste dell'anno: gli auguri degli animali ----------
+  async function auguriDellaFesta(id: IdFesta) {
+    if (!scena) return;
+    const t = TESTI[id];
+    const k = Date.now();
+    titoloFesta = t.titolo;
+    const chiFa = invitati(s, 3);
+    scena.inquadraPiazza(false);
+    await passoFesta({ chi: 'Corvo', testo: t.corvo, bottone: 'Avanti' }, 1400);
+    for (const [i, a] of chiFa.entries()) {
+      scena.inquadra({ tipo: 'animale', id: a.id });
+      await passoFesta({ chi: chiDice(a), testo: auguriDiFesta(id, a, k + i), bottone: 'Avanti' }, 1000);
+    }
+    scena.inquadraPiazza(false);
+    scena.festeggia();
+    await auguriFatti(id);
+    await passoFesta({ chi: 'Corvo', testo: t.fine, bottone: defFesta(id).regalo ? 'Grazie!' : 'Che bello!' }, 900);
+    fs = null;
+    scena.fineCinema();
+  }
+
+  // ---------- l'albero di Natale: gli animali chiedono consiglio a Giada ----------
+  async function faiLAlbero() {
+    if (!scena) return;
+    dialogo = null;
+    titoloFesta = '🎄 L\'albero di Natale';
+    const aiutanti = invitati(s, 4);
+    const k = Date.now();
+    const scelte: Partial<Record<DomandaAlbero['id'], string>> = {};
+    scena.alberoDiNatale(null);
+    scena.inquadraPiazza(true);
+    await passoFesta({
+      chi: 'Corvo',
+      testo: aiutanti.length
+        ? 'Cra! Gli animali vogliono fare l\'albero di Natale, ma non si mettono d\'accordo su niente. Chiedono consiglio a te!'
+        : 'Cra! Facciamo l\'albero di Natale? Io tengo le palline col becco, tu mi dici dove metterle!',
+      bottone: 'Facciamolo!',
+    }, 1200);
+    for (const [i, d] of DOMANDE_ALBERO.entries()) {
+      const a = aiutanti.length ? aiutanti[i % aiutanti.length] : null;
+      const scelta = await passoFesta({ chi: a ? chiDice(a) : 'Corvo', testo: d.domande[(k + i) % d.domande.length], bottone: '', scelte: d.scelte }, 700);
+      if (!scelta) return; // uscita dal villaggio a metà
+      scelte[d.id] = scelta;
+      scena.alberoDiNatale(scelte as AlberoScelto);
+      if (a) await passoFesta({ chi: chiDice(a), testo: rispostaAlbero(a, k + i), bottone: 'Avanti' }, 900);
+    }
+    const nuovo = !alberoDiQuestAnno(s, giornoFesta);
+    await alberoFattoQui(scelte as Record<DomandaAlbero['id'], string>);
+    scena.festeggia();
+    await passoFesta({
+      chi: 'Corvo',
+      testo: `Che meraviglia! È l'albero più bello che il bosco abbia mai visto. ${nuovo ? `Gli animali ti regalano ${CASTAGNE_ALBERO} castagne per l'aiuto. ` : ''}La sera, quando fa buio, guarda come si accendono le luci!`,
+      bottone: 'Che bello!',
+    }, 1400);
+    fs = null;
+    scena.fineCinema();
   }
 
   const maiuscola = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -489,6 +573,7 @@
     const chef = chiHaFattoLaTorta(s);
     const musica = chiSuona(s);
     const k = Date.now();
+    titoloFesta = '🎂 Buon compleanno, Giada!';
     scena.impostaFesta(true);
     scena.radunaFesta(true);
     scena.inquadraFesta(false);
@@ -572,6 +657,7 @@
     if (!s.arredo?.caseLarghe) cambiaArredo((st) => { allargaCase(arredoDi(st)); arredoDi(st).caseLarghe = true; });
     const fareFesta = app.provaCompleanno === 1 || festaDaFare(s, dataDiOggi());
     if (inFesta) scena.impostaFesta(true, !fareFesta);
+    addobba();
     aggiornaMeteo();
     timerMeteo = setInterval(aggiornaMeteo, 60_000);
     timerFunghi = setInterval(controllaRientri, 10_000);
@@ -579,7 +665,10 @@
 
     // il giorno del compleanno, prima di tutto la festa; poi il resto
     const g = giro;
+    // nei giorni di festa (Natale, Capodanno, Pasqua…) prima gli auguri degli animali
+    const auguri = fareFesta ? null : app.provaFesta ?? auguriDaFare(s, dataDiOggi());
     if (fareFesta) festaDiCompleanno().then(() => g === giro && accogli(sorprese));
+    else if (auguri && (!app.provaFesta || !s.feste?.auguri.some((x) => x.startsWith(auguri + '-')))) auguriDellaFesta(auguri).then(() => g === giro && accogli(sorprese));
     else accogli(sorprese);
   }
 
@@ -589,6 +678,7 @@
     clearInterval(timerMeteo);
     clearInterval(timerFunghi);
     sp = null; fs = null; poi = null; dopoDialogo = null; avantiFesta = null;
+    app.provaFesta = null; // la festa di prova dura una visita
     dialogo = null; chiediNome = null; insegnaA = null; menu = false; arreda = false; aiuolaDaAprire = null; casaNuova = null;
     casa = null; aiuto = null; pesca = null; acquario = false; museo = false; funghi = false; luogo = null; gita = null; quadroAperto = null;
     faccia = null; consiglioAperto = false; aPiedi = false; inPrimoPiano = null; novitaAperta = false;
@@ -618,6 +708,9 @@
       primo = { righe: conforto };
     } else if (s.numeroVoci === 0) {
       primo = { righe: [corvo('primo_uovo')] };
+    } else if (alberoDaFareOggi && !giaInvitatoAllAlbero) {
+      giaInvitatoAllAlbero = true;
+      primo = { righe: [corvo('', 'Cra! È arrivato dicembre e in piazza c\'è un abete tutto spoglio. Gli animali vogliono fare l\'albero di Natale, ma vogliono il tuo consiglio!')], tipo: 'albero' };
     } else if (s.edifici.length + s.animali.filter((a) => a.mestiere).length >= 2 && !s.arredo?.oggetti?.some((o) => o.tipo === 'cartello')) {
       // il villaggio si allarga: il corvo suggerisce (una volta sola) di mettere dei cartelli
       leggiMeta('consiglioCartelli', false).then((visto) => {
@@ -793,6 +886,8 @@
       const capitolo = STORIA.filter((c) => s.capitoli.includes(c.id)).at(-1);
       const righe = [corvo('', scegli(frasi.animali.consigli, n).replace('a noi animali', 'a noi uccelli'))];
       if (inFesta) righe.unshift(corvo('', 'Buon compleanno, Giada! Cra cra! È la festa più bella dell\'anno.'));
+      else if (alberoDaFareOggi) { dialogo = { righe: [corvo('', 'Cra! L\'abete in piazza aspetta i suoi addobbi. Gli animali vogliono il tuo consiglio: lo facciamo?')], tipo: 'albero' }; return; }
+      else if (festaDiOggi) righe.unshift(corvo('', TESTI[festaDiOggi].corvo));
       else if (eVigilia(dataDiOggi())) righe.unshift(corvo('', scegli(FRASI_VIGILIA, n)));
       if (s.castagneMature >= 3) righe.unshift(corvo('', 'Sotto il castagno ci sono castagne mature. Toccale per raccoglierle!'));
       if (capitolo && n % 3 === 0) righe.unshift(corvo('', `Hai letto l'ultimo capitolo, «${capitolo.titolo}»? Lo trovi nella Storia.`));
@@ -846,6 +941,7 @@
       } else if (!ev.length) {
         let testo: string;
         if (inFesta && !fs && n % 2 === 0) testo = fraseDiFesta(a, n);
+        else if (festaDiOggi && !fs && n % 3 === 0) testo = fraseDelleFeste(festaDiOggi, a, n);
         else if (a.ricordi.length && n % 2 === 0) testo = scegli(frasi.animali.ricordo, n).replace('{ricordo}', scegli(a.ricordi, n).frase);
         else if (a.umore >= 45 && n % 3 !== 0 && scena) testo = fraseCarattere(a, scena.momento(), n); // parla a modo suo
         else testo = scegli(a.umore < 45 ? frasi.animali.richiesta : frasi.animali.saluto, n);
@@ -921,7 +1017,7 @@
   {#if fs}
     <div class="cinema festa">
       <div class="banda">
-        <div class="titolo-cinema">🎂 Buon compleanno, Giada!</div>
+        <div class="titolo-cinema">{titoloFesta}</div>
       </div>
       <div class="sottotitolo-cinema">
         {#if fs.passo}
@@ -931,8 +1027,14 @@
               {fs.passo.testo}
             </p>
           {/key}
-          {#if fs.pronto}
-            <button class={['tondo', 'avanti', fs.passo.soffia && 'soffia']} onclick={toccaFesta}>{fs.passo.bottone}</button>
+          {#if fs.pronto && fs.passo.scelte}
+            <div class="scelte-festa">
+              {#each fs.passo.scelte as c (c.id)}
+                <button class="tondo scelta" onclick={() => toccaFesta(c.id)}><span class="icona-scelta">{c.icona}</span> {c.nome}</button>
+              {/each}
+            </div>
+          {:else if fs.pronto}
+            <button class={['tondo', 'avanti', fs.passo.soffia && 'soffia']} onclick={() => toccaFesta()}>{fs.passo.bottone}</button>
           {/if}
         {/if}
       </div>
@@ -977,7 +1079,7 @@
       <button class="pillola aiuto-gioco" aria-label="Come si gioca" onclick={() => vai('guida')}>?</button>
     </div>
     <div class="destra">
-      <div class="pillola data">{inFesta ? '🎂' : NOME_METEO[tempo].icona} {dataTesto}</div>
+      <div class="pillola data">{inFesta ? '🎂' : `${festaDiOggi ? defFesta(festaDiOggi).icona + ' ' : ''}${NOME_METEO[tempo].icona}`} {dataTesto}</div>
       <div class="pillola castagne">🌰 {s.ghiande ?? 0}</div>
       {#if novita.length && !menu && !arreda}
         <button class="pillola novita" class:aperta={novitaAperta} onclick={() => { dialogo = null; novitaAperta = !novitaAperta; }}>
@@ -1043,6 +1145,9 @@
           {:else if dialogo?.tipo === 'escursione' && gitaPossibile}
             <button class="tondo" onclick={apriGita}>🎒 Andiamo!</button>
             <button class="tondo grigio" onclick={() => (dialogo = null)}>Più tardi</button>
+          {:else if dialogo?.tipo === 'albero'}
+            <button class="tondo" onclick={faiLAlbero}>🎄 Facciamolo!</button>
+            <button class="tondo grigio" onclick={() => (dialogo = null)}>Più tardi</button>
           {:else if dialogo?.tipo === 'backup'}
             <button class="tondo" onclick={() => { dialogo = null; vai('impostazioni'); }}>Salviamo</button>
             <button class="tondo grigio" onclick={() => { dialogo = null; segnaBackupFatto(); }}>Più tardi</button>
@@ -1075,7 +1180,7 @@
         }}
       />
     {:else if !acquario && !museo && !funghi && !luogo && !gita}
-      <div class={['azioni-basso', gitaPossibile && 'affollate']}>
+      <div class={['azioni-basso', (gitaPossibile || alberoDaFareOggi) && 'affollate']}>
         <button class="bottone-diario" onclick={() => vai('diario')}>
           <Icona nome="diario" taglia={30} /> Scrivi nel diario
         </button>
@@ -1091,6 +1196,12 @@
           <span class="tondino funghi"><Icona nome="funghi" taglia={30} />{#if nelBosco}<span class="fuori">{nelBosco}</span>{/if}<span class="punto" class:visibile={haFunghi && !nelBosco}></span></span>
           <span class="etichetta">Funghi</span>
         </button>
+        {#if alberoDaFareOggi}
+          <button class="tasto" onclick={faiLAlbero}>
+            <span class="tondino albero"><span class="emoji-tasto">🎄</span><span class="punto visibile"></span></span>
+            <span class="etichetta">Albero</span>
+          </button>
+        {/if}
         {#if gitaPossibile}
           <button class="tasto" onclick={apriGita}>
             <span class="tondino gita"><Icona nome="gita" taglia={30} /><span class="punto visibile"></span></span>
@@ -1153,6 +1264,7 @@
   .tondino.arreda { background: #dff0d2; }
   .tondino.funghi { background: #fbe0d8; }
   .tondino.gita { background: #fbe9c6; }
+  .tondino.albero { background: #d8efd9; }
   .etichetta {
     font-size: 0.64rem; font-weight: 900; color: #fff; white-space: nowrap;
     background: rgba(59, 38, 22, 0.72); border-radius: 999px; padding: 1px 5px;
@@ -1249,6 +1361,10 @@
   @keyframes appare { from { opacity: 0; } }
   .festa .banda { background: linear-gradient(180deg, rgba(120, 30, 70, 0.92), rgba(90, 20, 60, 0.78)); }
   .festa .titolo-cinema { color: #fff0a8; }
+  .scelte-festa { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; pointer-events: auto; }
+  .scelte-festa .scelta { animation: entra 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  .icona-scelta { font-size: 1.2rem; }
+  .emoji-tasto { font-size: 26px; line-height: 1; }
   .chi-festa { display: block; font-size: 0.85rem; color: #ffe08a; margin-bottom: 4px; letter-spacing: 0.02em; }
   .soffia { font-size: 1.35rem; padding: 14px 30px; background: #e8465f; animation: entra 0.35s cubic-bezier(0.2, 1.5, 0.4, 1) both, respira 1.1s ease-in-out 0.4s infinite; }
   @keyframes scendeBanda { from { transform: translateY(-100%); } }
