@@ -1431,6 +1431,7 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
     corpo.visible = false;
     gruppo.add(muse);
     gruppo.userData.muse = muse;
+    gruppo.userData.museY0 = corpo.position.y;
   }
   return m;
 }
@@ -1514,7 +1515,6 @@ const liscio = (da: number, a: number, k: number) => da + (a - da) * Math.min(1,
  * la coda e le orecchie che arrivano un attimo dopo, il respiro, lo sguardo, le palpebre, le sopracciglia, la bocca.
  */
 export function rifinisci(m: ModelloAnimale, dt: number, t: number) {
-  if (m.gruppo.userData.muse) muoviMuse(m.gruppo, dt, t);
   const v = m.vivo;
   const bip = m.bipede;
   const [bS, bD, gS, gD] = m.zampe.map((z) => z.rotation.x);
@@ -1594,6 +1594,8 @@ export function rifinisci(m: ModelloAnimale, dt: number, t: number) {
     v.sguardoY = fermo ? 0 : (Math.random() * 2 - 1) * 0.14;
   }
   posaViso(m, t, dt);
+  // PROVA (?muse): il modello di Muse copia i movimenti che il gioco ha appena dato al corpo di sempre
+  if (m.gruppo.userData.muse) muoviMuse(m.gruppo, dt, t, m);
 }
 
 function posaViso(m: ModelloAnimale, t: number, dt = 1) {

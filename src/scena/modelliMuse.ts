@@ -12,6 +12,9 @@ interface Indice { animali: Record<string, Voce>; case: Record<string, Voce>; na
 
 const texture = new Map<string, THREE.Texture>();
 
+/** Quello che serve del modello di sempre per copiarne i movimenti. */
+interface Mosso { corpo: THREE.Object3D; zampe: THREE.Object3D[] }
+
 export const MUSE = { attivo: false, pronto: false };
 const pronti = new Map<string, THREE.Object3D>();
 
@@ -91,9 +94,26 @@ export function casaMuse(specie: string): THREE.Object3D | null {
  * I modelli di Muse non hanno ancora le ossa: si muovono tutti interi. Qui il passo: un saltello e un
  * dondolio mentre camminano, un respiro quando stanno fermi. Si chiama a ogni fotogramma.
  */
-export function muoviMuse(gruppo: THREE.Object3D, dt: number, t: number) {
+export function muoviMuse(gruppo: THREE.Object3D, dt: number, t: number, m?: Mosso) {
   const o = gruppo.userData.muse as THREE.Object3D | undefined;
   if (!o) return;
+  const ossaM = ossaDi(o);
+  if (m && ossaM) {
+    // come si sono sempre mossi: il gioco muove il corpo di sempre (nascosto), qui lo si copia sul modello nuovo.
+    // Camminare, lavorare al banco, sedersi, dormire, salutare: tutto arriva da lì, senza riscrivere niente.
+    o.position.y = m.corpo.position.y - (gruppo.userData.museY0 ?? m.corpo.position.y);
+    o.rotation.x = m.corpo.rotation.x; o.rotation.z = m.corpo.rotation.z;
+    const lato = (z: THREE.Object3D) => { let p: THREE.Object3D | null = z; while (p && p !== m.corpo && Math.abs(p.position.x) < 1e-3) p = p.parent; return (p?.position.x ?? 1) >= 0 ? 'Left' : 'Right'; };
+    m.zampe.forEach((z, i) => {
+      const L = lato(z);
+      if (i < 2) {
+        const giu = ossaM.get(L + 'Arm')?.osso.userData.giu ?? 0;
+        // il braccio di sempre si alza anche di lato (rotation.z): qui si toglie dall'abbassamento
+        gira(ossaM, L + 'Arm', ASSE_Z, giu + z.rotation.z, ASSE_X, z.rotation.x);
+      } else gira(ossaM, L + 'UpLeg', ASSE_X, z.rotation.x);
+    });
+    return;
+  }
   const s = gruppo.userData.museStato ?? (gruppo.userData.museStato = { x: gruppo.position.x, z: gruppo.position.z, vel: 0, fase: 0 });
   const d = Math.hypot(gruppo.position.x - s.x, gruppo.position.z - s.z);
   s.x = gruppo.position.x; s.z = gruppo.position.z;
@@ -104,7 +124,7 @@ export function muoviMuse(gruppo: THREE.Object3D, dt: number, t: number) {
   o.position.y = Math.abs(Math.sin(s.fase)) * 0.06 * cammina;
   o.rotation.z = Math.sin(s.fase) * 0.07 * cammina;
   o.rotation.x = 0.06 * cammina;
-  const ossa = ossaDi(o);
+  const ossa = ossaM;
   if (ossa) {
     // con le ossa: niente saltello di tutto il corpo, si muovono braccia e gambe
     o.position.y = Math.abs(Math.sin(s.fase)) * 0.02 * cammina;
