@@ -1,5 +1,6 @@
 // La radura del villaggio in 3D. Gli animali girano liberi, dormono, festeggiano.
 // Il villaggio si allarga quando arrivano nuovi abitanti e nascono nuovi mestieri.
+import { terrenoMuse } from './modelliMuse';
 import { RisoluzioneAdattiva, colDito, preparaAnisotropia } from './qualita';
 import { Cielo } from './cielo';
 import * as THREE from 'three';
@@ -450,6 +451,7 @@ export class Scena {
   private costruisciFissi() {
     // suolo: erba e terra mescolate in coordinate del mondo (niente piastrelle che si ripetono)
     this.matTerreno = materialeTerreno();
+    terrenoMuse(this.matTerreno); // PROVA (?muse): prato e sentieri dipinti da Muse
     // il prato lontano (quadri da 2,5 m) ha un buco in mezzo: lì c'è il terreno che Giada modella con la pala
     // (un vertice ogni mezzo metro), così si possono scavare laghetti e alzare montagnole
     const lontano = new THREE.PlaneGeometry(240, 240, 96, 96);

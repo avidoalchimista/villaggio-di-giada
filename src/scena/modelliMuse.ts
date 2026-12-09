@@ -7,7 +7,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { materiale } from './ps1';
 
 interface Voce { file: string; altezza: number; giro: number }
-interface Indice { animali: Record<string, Voce>; case: Record<string, Voce> }
+interface Indice { animali: Record<string, Voce>; case: Record<string, Voce>; natura?: Record<string, Voce> }
+
+const texture = new Map<string, THREE.Texture>();
 
 export const MUSE = { attivo: false, pronto: false };
 const pronti = new Map<string, THREE.Object3D>();
@@ -40,7 +42,16 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
       pronti.set(chiave, fuori);
     } catch { /* manca il file: resta il modello di sempre */ }
   };
+  const tex = async (nome: string) => {
+    try {
+      const t = await new THREE.TextureLoader().loadAsync(base + '../texture/terreno/' + nome + '.png');
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      texture.set(nome, t);
+    } catch { /* resta il terreno di sempre */ }
+  };
   await Promise.all([
+    ...['erba-lontana', 'terra-battuta', 'sentiero-sassi', 'sentiero-mattoni'].map(tex),
+    ...Object.entries(indice.natura ?? {}).map(([k, v]) => carica('natura:' + k, v)),
     ...Object.entries(indice.animali ?? {}).map(([k, v]) => carica('animale:' + k, v)),
     ...Object.entries(indice.case ?? {}).map(([k, v]) => carica('casa:' + k, v)),
   ]);
@@ -80,4 +91,23 @@ export function muoviMuse(gruppo: THREE.Object3D, dt: number, t: number) {
   o.rotation.x = 0.06 * cammina;
   const respiro = 1 + Math.sin(t * 1.8 + s.x) * 0.012 * (1 - cammina);
   o.scale.set(1 / Math.sqrt(respiro), respiro, 1 / Math.sqrt(respiro));
+}
+
+/** Alberi, pini, cespugli, funghi, sassi, pozzo: il modello di Muse (una copia, già in scala), o null se non c'è ancora. */
+export function naturaMuse(nome: string, scala = 1): THREE.Group | null {
+  if (!MUSE.attivo) return null;
+  const o = pronti.get('natura:' + nome);
+  if (!o) return null;
+  const g = new THREE.Group();
+  const c = o.clone(); c.scale.setScalar(scala); g.add(c);
+  return g;
+}
+
+/** Il prato e i sentieri dipinti da Muse sul terreno del gioco. */
+export function terrenoMuse(mat: THREE.Material) {
+  if (!MUSE.attivo) return;
+  const u = mat.userData.uniform as Record<string, { value: unknown }> | undefined;
+  if (!u) return;
+  const metti = (uniforme: string, nome: string) => { const t = texture.get(nome); if (t && u[uniforme]) u[uniforme].value = t; };
+  metti('tErba', 'erba-lontana'); metti('tTerra', 'terra-battuta'); metti('tSassi', 'sentiero-sassi'); metti('tMattoni', 'sentiero-mattoni');
 }
