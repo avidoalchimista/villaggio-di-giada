@@ -325,72 +325,71 @@ voci.forEach(([icona, nome, iconaMuse], i) => {
   b.appendChild(document.createTextNode(nome));
   barra.appendChild(b);
 });
-if (forte && !q.has('vicino') && !q.has('livelli')) {
-  // ---------- interfaccia RIFATTA (dalla descrizione dei mockup di Muse): un solo bordo, un solo raggio, una sola palette ----------
-  const U = paletteUi, B = `4px solid ${U.contorno}`, tel = W < H, larg = tel ? W - 24 : Math.min(560, W * 0.44);
+// ?ui=muse mette l'interfaccia dei mockup anche sulla scena di oggi (v=prima)
+if ((forte || q.get('ui') === 'muse') && !q.has('vicino') && !q.has('livelli')) {
+  // ---------- interfaccia RIFATTA seguendo i mockup di Muse (concept/ui/mockup-villaggio.png e mockup-diario.png) ----------
+  const U = paletteUi, C = U.contorno, B = `4px solid ${C}`, tel = W < H, larg = tel ? W - 24 : Math.min(560, W * 0.44);
   const crema = U.pulsanti.crema, testo = U.testo;
-  const oggi = new Date(2026, 11, 9).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  const pill = (t: string, extra = '') => `<span style="background:${crema};border:${B};border-radius:999px;padding:5px 16px;font-weight:800;font-size:16px;color:${testo};white-space:nowrap;${extra}">${t}</span>`;
+  const dataBreve = 'Mer 9 Dic';
+  // la barra in basso: legno con le venature, la voce attiva in un riquadro crema
+  const barra = (attiva: number) => `<nav style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;display:flex;
+    background:${U.barraBassa.legno} repeating-linear-gradient(176deg, transparent 0 14px, ${U.barraBassa.legnoScuro}55 14px 16px);border:${B};border-radius:30px;padding:6px">
+    ${voci.map(([, nome, ic], i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:20px;font-size:13px;font-weight:800;
+      color:${i === attiva ? testo : U.barraBassa.attivo};${i === attiva ? `background:${U.barraBassa.attivo};border:3px solid ${C}` : 'border:3px solid transparent'}">
+      <img src="./muse/icone/${ic}.svg" width="26" height="26">${nome}</div>`).join('')}</nav>`;
   ui.innerHTML = `
-  <div style="position:absolute;left:50%;top:12px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;display:flex;align-items:center;gap:10px;
-    background:${crema};border:${B};border-radius:999px;padding:6px 8px 6px 18px;font-weight:800;color:${testo};box-shadow:0 4px 0 ${U.contorno}">
-    <span style="font-size:17px;flex:1">Il villaggio di Giada</span>
-    ${tel ? '' : `<span style="font-size:13px;font-weight:700;color:${U.testoSecondario}">${oggi}</span>`}
-    <span style="display:flex;align-items:center;gap:4px;background:${U.sfondo.cremaScuro};border:3px solid ${U.contorno};border-radius:999px;padding:2px 10px 2px 4px;font-size:15px">
-      <img src="./muse/icone/castagne.svg" width="24" height="24">42</span>
-    <span style="width:30px;height:30px;border-radius:50%;background:${U.accenti.verde};border:3px solid ${U.contorno};color:#fff;display:grid;place-items:center;font-size:16px">?</span>
+  <div style="position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center;${tel ? '' : `left:50%;right:auto;transform:translateX(-50%);width:${larg}px`}">
+    ${pill('Il villaggio di Giada')}
+    <span style="width:36px;height:36px;flex:none;border-radius:50%;background:${crema};border:${B};display:grid;place-items:center;font-weight:800;color:${testo}">?</span>
+    ${pill(dataBreve, 'flex:1;text-align:center')}
   </div>
-  <div style="position:absolute;${tel ? `left:50%;transform:translateX(-50%);width:${larg}px` : 'left:24px;width:400px'};top:${tel ? 92 : 96}px;box-sizing:border-box;background:${U.fumetti.sfondo};
-    border:${B};border-radius:28px;padding:22px 18px 14px;box-shadow:0 5px 0 ${U.contorno}">
-    <span style="position:absolute;top:-17px;left:22px;background:${U.fumetti.targhettaNome};color:#fff;font-weight:800;padding:3px 16px;border-radius:999px;border:3px solid ${U.contorno};font-size:15px">Il corvo</span>
-    <p style="margin:0;font-size:16px;line-height:1.45;font-weight:600;color:${testo}">Guarda chi è passato in piazza stamattina: la volpe, il maialino e il riccio!</p>
+  <div style="position:absolute;${tel ? 'right:12px' : `left:calc(50% + ${larg / 2}px);transform:translateX(-100%)`};top:62px">
+    ${pill(`<img src="./muse/icone/castagne.svg" width="22" style="vertical-align:-5px;margin-right:10px">42`, 'padding:4px 26px 4px 14px')}</div>
+  <div style="position:absolute;left:${tel ? 54 : 49}%;top:${Math.round(H * (tel ? 0.2 : 0.17))}px;max-width:${tel ? 220 : 260}px;background:${U.fumetti.sfondo};border:3px solid ${C};border-radius:22px;padding:16px 14px 10px">
+    <span style="position:absolute;top:-13px;left:12px;background:${U.fumetti.targhettaNome};color:#fff;font-weight:800;padding:1px 12px;border-radius:999px;border:3px solid ${C};font-size:13px">Corvo</span>
+    <p style="margin:0;font-size:15px;line-height:1.4;font-weight:600;color:${testo}">Ciao Giada! Il villaggio ti aspettava.</p>
   </div>
-  <div id="rapide" style="position:absolute;${tel ? `left:50%;bottom:170px;transform:translateX(-50%);width:${larg}px;justify-content:space-around` : 'right:24px;top:110px;flex-direction:column;gap:12px'};display:flex"></div>
-  <div style="position:absolute;left:50%;bottom:${tel ? 100 : 96}px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;text-align:center;background:${U.pulsanti.primario};
-    color:#fff;font-weight:800;font-size:20px;padding:13px 0;border-radius:999px;border:${B};box-shadow:0 5px 0 ${U.contorno}">✎ Scrivi nel diario</div>
-  <nav id="barra2" style="position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;display:flex;background:${U.barraBassa.legno};
-    border:${B};border-radius:32px;box-shadow:0 5px 0 ${U.contorno};padding:5px"></nav>`;
+  <div style="position:absolute;right:12px;top:${Math.round(H * 0.47)}px;background:${crema};border:3px solid ${C};border-radius:22px;padding:10px 16px;font-weight:800;font-size:16px;color:${testo}">A piedi</div>
+  <div style="position:absolute;left:50%;bottom:${tel ? 128 : 124}px;transform:translateX(-50%);width:${larg}px;display:flex;gap:8px;align-items:center">
+    <div style="flex:none;width:${tel ? 128 : 210}px;display:flex;align-items:center;gap:${tel ? 7 : 10}px;background:${U.pulsanti.primario};border:${B};border-radius:26px;padding:10px 12px;color:#fff;font-weight:800;font-size:${tel ? 15 : 19}px;line-height:1.15">
+      <span style="flex:none;width:22px;height:30px;border:3px solid ${crema};border-radius:4px;background:linear-gradient(90deg,transparent 45%,${crema} 45% 55%,transparent 55%)"></span>Scrivi nel diario</div>
+    <div id="rapide" style="flex:1;display:flex;justify-content:space-around"></div>
+  </div>
+  <div style="position:absolute;left:50%;bottom:${tel ? 100 : 98}px;transform:translateX(-50%);width:${larg}px;text-align:center;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 3px #0008">Tocca chi vuoi · 1 dito muove · 2 dita zoom e giro</div>
+  ${barra(0)}`;
   const rapide = document.getElementById('rapide')!;
   for (const [ic, nome] of [['costruisci', 'Costruisci'], ['arreda', 'Arreda'], ['funghi', 'Funghi'], ['gita', 'Gita']]) {
     const d = document.createElement('div');
-    d.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:800;font-size:13px;color:${testo};text-shadow:0 0 6px #fff,0 0 3px #fff`;
+    d.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:3px';
     const tondo = document.createElement('div');
-    tondo.style.cssText = `width:54px;height:54px;border-radius:50%;background:${crema};border:${B};display:grid;place-items:center;box-shadow:0 4px 0 ${U.contorno}`;
-    mount(Icona, { target: tondo, props: { nome: ic as any, taglia: 32 } });
-    d.append(tondo, nome);
+    tondo.style.cssText = `width:${tel ? 40 : 50}px;height:${tel ? 40 : 50}px;border-radius:50%;background:${crema};border:3px solid ${C};display:grid;place-items:center`;
+    mount(Icona, { target: tondo, props: { nome: ic as any, taglia: tel ? 24 : 28 } });
+    const et = document.createElement('span');
+    et.textContent = nome;
+    et.style.cssText = `background:${C};color:#fff;font-weight:800;font-size:${tel ? 10 : 12}px;padding:1px 6px;border-radius:999px`;
+    d.append(tondo, et);
     rapide.appendChild(d);
   }
-  const barra2 = document.getElementById('barra2')!;
-  voci.forEach(([, nome, iconaMuse], i) => {
-    const b = document.createElement('div');
-    b.style.cssText = `flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border-radius:26px;font-size:12px;font-weight:800;
-      color:${i === 0 ? U.barraBassa.attivoTesto : U.barraBassa.inattivo};${i === 0 ? `background:${U.barraBassa.attivo};border:3px solid ${U.contorno}` : 'border:3px solid transparent'}`;
-    const ic = document.createElement('span');
-    ic.style.cssText = `width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:${i === 0 ? 'transparent' : U.barraBassa.inattivo}`;
-    const img = document.createElement('img'); img.src = './muse/icone/' + iconaMuse + '.svg'; img.width = img.height = 28;
-    ic.appendChild(img); b.append(ic, nome); barra2.appendChild(b);
-  });
   if (q.get('schermo') === 'diario') {
-    // il DIARIO rifatto: foglio bianco a righe, chip dei punti di forza, emozione e castagne, logo volpe, bottone "Salva la pagina"
+    const chip = (t: string) => `<span style="background:${U.sfondo.cremaScuro};border:3px solid ${C};border-radius:999px;padding:3px 14px;font-weight:800;font-size:14px;color:${testo}">${t}</span>`;
     ui.innerHTML = `<div style="position:absolute;inset:0;background:${U.sfondo.carta}"></div>
-    <div style="position:absolute;left:50%;top:14px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;display:flex;align-items:center;gap:10px;
-      background:${crema};border:${B};border-radius:999px;padding:6px 18px;font-weight:800;color:${testo};box-shadow:0 4px 0 ${U.contorno}">
-      <img src="./icona.svg" width="34" height="34" style="border-radius:50%"><span style="font-size:18px;flex:1">Il mio diario</span>
-      <span style="font-size:13px;color:${U.testoSecondario}">${oggi}</span></div>
-    <div style="position:absolute;left:50%;top:84px;bottom:${tel ? 200 : 180}px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;background:${U.sfondo.foglioDiario};
-      border:${B};border-radius:28px;padding:18px 22px;box-shadow:0 5px 0 ${U.contorno};
-      background-image:repeating-linear-gradient(transparent 0 33px, ${U.sfondo.rigaDiario} 33px 35px);background-position:0 52px;font-size:17px;line-height:35px;color:${testo};font-weight:600">
-      <div style="font-weight:800;color:${U.testoSecondario};font-size:14px;line-height:22px;margin-bottom:12px">Caro diario,</div>
-      oggi ho aiutato la nonna a portare la spesa su per le scale e poi ho fatto una passeggiata al parco. Avevo un po' paura del cane del vicino ma l'ho salutato lo stesso.
-      Sono contenta per la giornata.</div>
-    <div style="position:absolute;left:50%;bottom:${tel ? 112 : 108}px;transform:translateX(-50%);width:${larg}px;display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        ${['gentilezza', 'coraggio', 'gratitudine'].map((x) => `<span style="background:${U.sfondo.cremaScuro};border:3px solid ${U.contorno};border-radius:999px;padding:3px 12px;font-weight:800;font-size:14px;color:${testo}">✦ ${x}</span>`).join('')}
-        <span style="background:${U.accenti.giallo};border:3px solid ${U.contorno};border-radius:999px;padding:3px 12px;font-weight:800;font-size:14px;color:${testo}">☺ gioia</span>
-        <span style="display:flex;align-items:center;gap:3px;background:${crema};border:3px solid ${U.contorno};border-radius:999px;padding:1px 10px 1px 3px;font-weight:800;font-size:14px;color:${testo}"><img src="./muse/icone/castagne.svg" width="22">+7</span>
-      </div>
+    <div style="position:absolute;left:50%;top:14px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;text-align:center;background:${crema};border:${B};border-radius:26px;padding:10px">
+      <div style="font-weight:800;font-size:24px;color:${testo}">Il mio diario</div>
+      <div style="font-weight:600;font-size:14px;color:${U.testoSecondario}">mercoledì 9 dicembre · sera calma</div></div>
+    <div style="position:absolute;left:50%;top:106px;bottom:${tel ? 290 : 280}px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;background:${U.sfondo.foglioDiario};
+      border:${B};border-radius:24px;padding:10px 20px;background-image:repeating-linear-gradient(transparent 0 31px, ${U.sfondo.rigaDiario} 31px 33px);background-origin:content-box;
+      font-size:16px;line-height:33px;color:${testo};font-weight:600">Oggi ho dato da mangiare ai gatti del cortile e poi ho letto un libro sotto l'albero. Mi sono sentita tranquilla, come se il villaggio respirasse con me…</div>
+    <div style="position:absolute;left:50%;bottom:${tel ? 160 : 156}px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;padding:0 12px;color:${testo}">
+      <div style="font-weight:800;font-size:16px;margin-bottom:6px">Il gioco ha sentito:</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${chip('gentilezza')}${chip('tranquillità')}${chip('gratitudine')}</div>
+      <div style="display:flex;align-items:center;margin-top:12px"><div style="flex:1">
+        <div style="font-weight:800;font-size:16px;margin-bottom:6px">Emozione: gioia</div>${chip('+7 castagne per questa pagina')}</div>
+        <img src="./icona.svg" width="54" height="54" style="border-radius:50%"></div>
     </div>
-    <div style="position:absolute;left:50%;bottom:${tel ? 30 : 30}px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;text-align:center;background:${U.pulsanti.primario};
-      color:#fff;font-weight:800;font-size:20px;padding:11px 0;border-radius:999px;border:${B};box-shadow:0 5px 0 ${U.contorno}">Salva la pagina</div>`;
+    <div style="position:absolute;left:50%;bottom:${tel ? 104 : 102}px;transform:translateX(-50%);width:${larg}px;box-sizing:border-box;text-align:center;background:${U.pulsanti.primario};
+      color:#fff;font-weight:800;font-size:${tel ? 16 : 19}px;padding:11px 0;border-radius:26px;border:${B}">Salva la pagina · nutre il villaggio</div>
+    ${barra(1)}`;
   }
 }
 await Promise.all([...document.images].map((im) => (im.complete ? null : new Promise((ok) => (im.onload = im.onerror = ok)))));
