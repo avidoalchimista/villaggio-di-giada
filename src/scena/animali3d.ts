@@ -1425,7 +1425,7 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   gruppo.userData.id = a.id;
   // PROVA (?muse): se c'è il modello ricavato dal disegno di Muse, si vede quello; il corpo di sempre resta sotto, nascosto,
   // così il resto del gioco (dove guarda, dove tiene gli attrezzi, quanto è alto) continua a funzionare uguale
-  const muse = corvo ? null : animaleMuse(a.specie, a.fase);
+  const muse = corvo ? null : animaleMuse(a.specie, a.fase, divisa);
   if (muse) {
     muse.scale.setScalar(t.taglia);
     corpo.visible = false;

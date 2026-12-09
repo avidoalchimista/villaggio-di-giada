@@ -1,12 +1,90 @@
 {
-  "nota": "natura: albero, pino, cespuglio, fungo, pozzo (altezza in metri a scala 1). Modelli 3D ricavati dai disegni di Muse. chiave animali: <specie>_<fase>; altezza in metri nel gioco; giro = di quanto va girato perché guardi avanti.",
-  "animali": {
-    "volpe_adulto": { "file": "volpe_adulto.glb", "altezza": 1.15, "giro": 0 },
-    "maiale_cucciolo": { "file": "maiale_cucciolo.glb", "altezza": 0.62, "giro": -1.5708 },
-    "riccio_cucciolo": { "file": "riccio_cucciolo.glb", "altezza": 0.5, "giro": 0 }
+ "nota": "Modelli 3D ricavati dai disegni di Muse. animali: <specie>_<fase> (e <specie>_adulto_vestito per la divisa); altezza in metri nel gioco; giro = di quanto va girato perché guardi avanti. natura: albero, pino, cespuglio, fungo, pozzo. postazioni: il nome della postazione in lib/mestieri.ts.",
+ "animali": {
+  "volpe_cucciolo": {
+   "file": "volpe_cucciolo.glb",
+   "altezza": 0.62,
+   "giro": -1.5708
   },
-  "natura": {},
-  "case": {
-    "volpe": { "file": "casa_volpe.glb", "altezza": 4.4, "giro": 4.712 }
+  "volpe_giovane": {
+   "file": "volpe_giovane.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "volpe_adulto": {
+   "file": "volpe_adulto.glb",
+   "altezza": 1.15,
+   "giro": -1.5708
+  },
+  "volpe_adulto_vestito": {
+   "file": "volpe_adulto_vestito.glb",
+   "altezza": 1.25,
+   "giro": -1.5708
+  },
+  "maiale_cucciolo": {
+   "file": "maiale_cucciolo.glb",
+   "altezza": 0.58,
+   "giro": -1.5708
+  },
+  "maiale_giovane": {
+   "file": "maiale_giovane.glb",
+   "altezza": 0.8,
+   "giro": -1.5708
+  },
+  "maiale_adulto": {
+   "file": "maiale_adulto.glb",
+   "altezza": 1.1,
+   "giro": -1.5708
+  },
+  "maiale_adulto_vestito": {
+   "file": "maiale_adulto_vestito.glb",
+   "altezza": 1.1,
+   "giro": -1.5708
+  },
+  "riccio_cucciolo": {
+   "file": "riccio_cucciolo.glb",
+   "altezza": 0.45,
+   "giro": -1.5708
+  },
+  "riccio_giovane": {
+   "file": "riccio_giovane.glb",
+   "altezza": 0.62,
+   "giro": -1.5708
+  },
+  "riccio_adulto": {
+   "file": "riccio_adulto.glb",
+   "altezza": 0.95,
+   "giro": -1.5708
+  },
+  "riccio_adulto_vestito": {
+   "file": "riccio_adulto_vestito.glb",
+   "altezza": 0.98,
+   "giro": -1.5708
   }
+ },
+ "natura": {},
+ "postazioni": {
+  "madia": {
+   "file": "postazione_madia_pane.glb",
+   "altezza": 1.5,
+   "giro": -1.5708
+  },
+  "pentolone": {
+   "file": "postazione_pentolone.glb",
+   "altezza": 0.95,
+   "giro": -1.5708
+  },
+  "banco-falegname": {
+   "file": "postazione_banco_riccio.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  }
+ },
+ "case": {
+  "volpe": {
+   "file": "casa_volpe.glb",
+   "altezza": 4.4,
+   "giro": 4.712
+  }
+ }
 }

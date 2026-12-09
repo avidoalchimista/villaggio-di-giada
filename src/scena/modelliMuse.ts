@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { materiale } from './ps1';
 
 interface Voce { file: string; altezza: number; giro: number }
-interface Indice { animali: Record<string, Voce>; case: Record<string, Voce>; natura?: Record<string, Voce> }
+interface Indice { animali: Record<string, Voce>; case: Record<string, Voce>; natura?: Record<string, Voce>; postazioni?: Record<string, Voce> }
 
 const texture = new Map<string, THREE.Texture>();
 
@@ -52,17 +52,29 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
   await Promise.all([
     ...['erba-lontana', 'terra-battuta', 'sentiero-sassi', 'sentiero-mattoni'].map(tex),
     ...Object.entries(indice.natura ?? {}).map(([k, v]) => carica('natura:' + k, v)),
+    ...Object.entries(indice.postazioni ?? {}).map(([k, v]) => carica('postazione:' + k, v)),
     ...Object.entries(indice.animali ?? {}).map(([k, v]) => carica('animale:' + k, v)),
     ...Object.entries(indice.case ?? {}).map(([k, v]) => carica('casa:' + k, v)),
   ]);
   MUSE.pronto = true;
 }
 
-/** Il modello di Muse per questo animale (una copia), o null se non c'è. Maestro e giovane ripiegano sull'adulto. */
-export function animaleMuse(specie: string, fase: string): THREE.Object3D | null {
+/**
+ * Il modello di Muse per questo animale (una copia), o null se non c'è. Il giovane usa il suo modello, e se manca
+ * quello dell'adulto; il maestro quello dell'adulto. Con la divisa da lavoro, se c'è, quello già vestito.
+ */
+export function animaleMuse(specie: string, fase: string, divisa = false): THREE.Object3D | null {
   if (!MUSE.attivo) return null;
   const f = fase === 'maestro' ? 'adulto' : fase;
-  const o = pronti.get(`animale:${specie}_${f}`) ?? (f === 'giovane' ? pronti.get(`animale:${specie}_adulto`) : undefined);
+  const o = (divisa && f === 'adulto' ? pronti.get(`animale:${specie}_adulto_vestito`) : undefined)
+    ?? pronti.get(`animale:${specie}_${f}`) ?? (f === 'giovane' ? pronti.get(`animale:${specie}_adulto`) : undefined);
+  return o ? o.clone() : null;
+}
+
+/** La postazione di lavoro (madia, pentolone, banco...) ricavata dal disegno di Muse, o null. */
+export function postazioneMuse(id: string): THREE.Object3D | null {
+  if (!MUSE.attivo) return null;
+  const o = pronti.get('postazione:' + id);
   return o ? o.clone() : null;
 }
 
