@@ -340,6 +340,7 @@ export function fraseDelleFeste(id: IdFesta, a: Animale, k: number): string {
       'Mancano pochi giorni a Natale… o sono già passati? Con tutte queste lucine perdo il conto!',
       'Ho scritto una letterina. Non ti dico cosa c\'è scritto, ma c\'entri anche tu.',
       'Quando nevica il villaggio fa silenzio. Mi piace tanto.',
+      'L\'albero in piazza l\'hai addobbato tu? È la prima cosa che guardo la mattina.',
     ];
     return accorda(l[Math.abs(k) % l.length], a);
   }
@@ -349,7 +350,13 @@ export function fraseDelleFeste(id: IdFesta, a: Animale, k: number): string {
 // ---------- l'albero di Natale, fatto con i consigli di Giada ----------
 
 export interface SceltaAlbero { id: string; nome: string; icona: string }
-export interface DomandaAlbero { id: 'puntale' | 'palline' | 'luci' | 'sotto'; domande: string[]; scelte: SceltaAlbero[] }
+export interface DomandaAlbero {
+  id: 'puntale' | 'palline' | 'luci' | 'sotto';
+  domande: string[];
+  /** Come lo chiede il corvo quando nel villaggio non c'è ancora nessuno (Giada addobba da sola, lui l'aiuta). */
+  daSola: string;
+  scelte: SceltaAlbero[];
+}
 
 export const DOMANDE_ALBERO: DomandaAlbero[] = [
   {
@@ -358,6 +365,7 @@ export const DOMANDE_ALBERO: DomandaAlbero[] = [
       'Giada, aiutaci tu! Di che colore mettiamo le palline?',
       'Abbiamo una scatola piena di palline… ma di che colore le vuoi?',
     ],
+    daSola: 'Ho aperto lo scatolone degli addobbi: è pieno di palline! Di che colore le mettiamo?',
     scelte: [
       { id: 'rosso', nome: 'Rosse e oro', icona: '🔴' },
       { id: 'blu', nome: 'Blu e argento', icona: '🔵' },
@@ -370,6 +378,7 @@ export const DOMANDE_ALBERO: DomandaAlbero[] = [
       'E le lucine? Io non so decidermi!',
       'Adesso le luci! Che luci mettiamo?',
     ],
+    daSola: 'Io tengo il filo col becco e tu lo giri intorno ai rami. Che luci scegli?',
     scelte: [
       { id: 'calde', nome: 'Gialle e calde', icona: '✨' },
       { id: 'colorate', nome: 'Colorate', icona: '🎨' },
@@ -382,6 +391,7 @@ export const DOMANDE_ALBERO: DomandaAlbero[] = [
       'Manca la cosa più importante: cosa mettiamo in cima?',
       'In cima all\'albero ci arrivo solo io, salendo sulla scala. Cosa ci metto?',
     ],
+    daSola: 'In cima ci volo io, tranquilla. Cosa ci porto?',
     scelte: [
       { id: 'stella', nome: 'Una stella', icona: '⭐' },
       { id: 'cometa', nome: 'La cometa', icona: '☄️' },
@@ -394,6 +404,7 @@ export const DOMANDE_ALBERO: DomandaAlbero[] = [
       'Ultima cosa: cosa mettiamo sotto l\'albero?',
       'E sotto l\'albero? Non può restare vuoto!',
     ],
+    daSola: 'Ultima cosa: sotto l\'albero cosa mettiamo, per quando arriveranno gli animali?',
     scelte: [
       { id: 'regali', nome: 'I pacchetti dei regali', icona: '🎁' },
       { id: 'trenino', nome: 'Un trenino', icona: '🚂' },
@@ -413,6 +424,14 @@ const RISPOSTE: Record<string, string[]> = {
   curioso: ['Ooh! E perché proprio questo? Non importa, mi piace!', 'Interessante! Chissà come verrà!'],
   premuroso: ['Che bella idea, Giada. Lo facciamo con cura, per te.', 'Sì, così ogni sera ti ricorda di noi.'],
 };
+/** Cosa dice il corvo a ogni scelta, quando Giada addobba da sola. */
+export const RISPOSTE_CORVO = [
+  'Cra! Bellissime. Le appendo una per ramo, con il becco.',
+  'Ecco fatto! Si vede già da lontano, anche dal nido.',
+  'Ci sono! Che vista da quassù, Giada!',
+  'Perfetto. Quando arriveranno gli animali, la prima cosa che vedranno sarà questo albero.',
+];
+
 export function rispostaAlbero(a: Animale, k: number): string {
   const l = a.fase === 'cucciolo' ? ['Sìì! Posso aiutare anch\'io?', 'Bello bello bello!'] : (RISPOSTE[a.carattere ?? ''] ?? RISPOSTE.allegro);
   return accorda(l[Math.abs(k) % l.length], a);
@@ -431,6 +450,11 @@ export function alberoDaFare(s: StatoGioco, data: string): boolean {
   return festa('natale').addobbi(data) && !alberoDiQuestAnno(s, data);
 }
 
+/** Nel villaggio non è ancora nato nessuno: l'albero lo fa Giada, con il corvo. */
+export function villaggioVuoto(s: StatoGioco): boolean {
+  return !s.animali.some((a) => a.fase !== 'uovo');
+}
+
 /** Castagne di grazie per aver aiutato a fare l'albero. */
 export const CASTAGNE_ALBERO = 10;
 
@@ -441,6 +465,8 @@ export function alberoFatto(s: StatoGioco, data: string, scelte: Record<DomandaA
   if (nuovo) {
     s.ghiande += CASTAGNE_ALBERO;
     for (const a of s.animali) if (a.fase !== 'uovo') a.ricordi.push({ data, frase: 'Abbiamo fatto l\'albero di Natale con i consigli di Giada.' });
+    // chi è ancora nell'uovo, quando nasce, troverà l'albero che ha fatto Giada
+    for (const a of s.animali) if (a.fase === 'uovo') a.ricordi.push({ data, frase: accorda('Quando sono nat{o} c\'era già l\'albero di Natale che aveva fatto Giada.', a) });
   }
   const e: Evento = { data, tipo: 'festa', testo: `🎄 L'albero di Natale è fatto${nuovo ? `: ${CASTAGNE_ALBERO} castagne di grazie` : ''}` };
   s.eventi.push(e);
