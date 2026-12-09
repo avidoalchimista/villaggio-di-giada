@@ -4,6 +4,7 @@
 //   i cuccioli restano a quattro zampe;
 // - occhi "da persona": bianco, iride, pupilla, palpebre e sopracciglia che mostrano come si sentono;
 // - tutto l'animale (occhi e orecchie compresi) si disegna in un colpo solo: più leggero di prima.
+import { animaleMuse, muoviMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { hash, rng } from '../lib/caso';
 import type { Animale, Specie } from '../lib/tipi';
@@ -1422,6 +1423,15 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   rifinisci(m, 0, 0);
   aggiornaMestiere(m, a.mestiere);
   gruppo.userData.id = a.id;
+  // PROVA (?muse): se c'è il modello ricavato dal disegno di Muse, si vede quello; il corpo di sempre resta sotto, nascosto,
+  // così il resto del gioco (dove guarda, dove tiene gli attrezzi, quanto è alto) continua a funzionare uguale
+  const muse = corvo ? null : animaleMuse(a.specie, a.fase);
+  if (muse) {
+    muse.scale.setScalar(t.taglia);
+    corpo.visible = false;
+    gruppo.add(muse);
+    gruppo.userData.muse = muse;
+  }
   return m;
 }
 
@@ -1504,6 +1514,7 @@ const liscio = (da: number, a: number, k: number) => da + (a - da) * Math.min(1,
  * la coda e le orecchie che arrivano un attimo dopo, il respiro, lo sguardo, le palpebre, le sopracciglia, la bocca.
  */
 export function rifinisci(m: ModelloAnimale, dt: number, t: number) {
+  if (m.gruppo.userData.muse) muoviMuse(m.gruppo, dt, t);
   const v = m.vivo;
   const bip = m.bipede;
   const [bS, bD, gS, gD] = m.zampe.map((z) => z.rotation.x);

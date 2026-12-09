@@ -1,0 +1,11 @@
+{
+  "nota": "Modelli 3D ricavati dai disegni di Muse. chiave animali: <specie>_<fase>; altezza in metri nel gioco; giro = di quanto va girato perché guardi avanti.",
+  "animali": {
+    "volpe_adulto": { "file": "volpe_adulto.glb", "altezza": 1.15, "giro": 0 },
+    "maiale_cucciolo": { "file": "maiale_cucciolo.glb", "altezza": 0.62, "giro": -1.5708 },
+    "riccio_cucciolo": { "file": "riccio_cucciolo.glb", "altezza": 0.5, "giro": 0 }
+  },
+  "case": {
+    "volpe": { "file": "casa_volpe.glb", "altezza": 4.4, "giro": 4.712 }
+  }
+}

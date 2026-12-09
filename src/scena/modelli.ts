@@ -1,6 +1,7 @@
 // Modelli costruiti in codice, stile "libro illustrato" morbido.
 // Cuccioli secondo lo schema infantile (Lorenz): testa più grande del corpo, fronte alta,
 // occhi grandi e bassi, guance piene, naso e bocca piccoli, zampe corte e tozze.
+import { casaMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash, rng } from '../lib/caso';
@@ -1193,6 +1194,16 @@ export function creaCasaAnimale(specie: Specie, emozione: Emozione, fase: Fase, 
   dettagliCasa(g, { vetro, porta, tetto, colore: c.tetto, muro: c.muro });
 
   // insegna del mestiere sopra la porta, con la scritta; davanti il bancone e gli attrezzi del mestiere
+  // PROVA (?muse): la casa ricavata dal disegno di Muse al posto di quella di sempre (insegna, attrezzi e giardino restano)
+  const casaM = casaMuse(specie);
+  if (casaM) {
+    g.clear();
+    g.add(ombra(1.9));
+    casaM.scale.setScalar(0.62 + Math.min(4, livelloCasa) * 0.05);
+    g.add(casaM);
+    fronte = new THREE.Box3().setFromObject(casaM).max.z;
+    altPorta = 0;
+  }
   if (mestiere) {
     const ins = creaInsegnaMestiere(mestiere);
     // sopra la porta; dove il tetto sporge (riccio, lepre) appoggiata sul tetto, sullo scoiattolo appesa sotto la piattaforma
@@ -1213,7 +1224,7 @@ export function creaCasaAnimale(specie: Specie, emozione: Emozione, fase: Fase, 
   void fase;
   g.add(creaGiardinetto(emozione, c, fronte));
   if (ampliamenti.length) creaAmpliamenti(g, specie, ampliamenti, c, fronte);
-  if (livelloCasa >= 2) miglioraCasa(g, specie, c, livelloCasa, fronte, altPorta);
+  if (livelloCasa >= 2 && !casaM) miglioraCasa(g, specie, c, livelloCasa, fronte, altPorta);
   unisciPezzi(g); // tutti i dettagli in pochi pezzi: la casa è ricca ma leggera da disegnare
   return contorno(g);
 }

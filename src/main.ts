@@ -11,4 +11,13 @@ preparaInstallazione();
 // solo in sviluppo: accesso alle funzioni dalla console per le prove
 if (import.meta.env.DEV) import('./lib/app.svelte').then((m) => ((window as unknown as Record<string, unknown>).villaggio = m));
 
-export default mount(App, { target: document.getElementById('app')! });
+// PROVA della grafica di Muse (spenta di suo): con ?muse nell'indirizzo il gioco usa i modelli 3D ricavati dai suoi disegni
+async function parti() {
+  if (new URLSearchParams(location.search).has('muse')) {
+    const { MUSE, caricaModelliMuse } = await import('./scena/modelliMuse');
+    MUSE.attivo = true;
+    await caricaModelliMuse();
+  }
+  mount(App, { target: document.getElementById('app')! });
+}
+void parti();
