@@ -162,7 +162,7 @@ if (T_CASA) T_CASA.insegna.colorSpace = THREE.SRGBColorSpace;
 // la casa rifatta (forma nuova) usa i colori del tetto di Muse: tegole rosse come nei disegni, muri chiari, porta di legno
 const COLORI_MUSE = { muro: '#fff1dc', tetto: '#c8563a', porta: '#a8784c' };
 const casaGlb = modelli ? await modello('casa_volpe', 4.4) : null;
-if (casaGlb) casaGlb.rotation.y = +(q.get('rc') ?? 3.45);
+if (casaGlb) casaGlb.rotation.y = +(q.get('rc') ?? 4.45);
 const casa = casaGlb ?? (forte ? creaCasaMuse(LIVELLO, COLORI_MUSE, T_CASA!) : creaCasaAnimale('volpe', EMOZIONE, 'adulto', null, LIVELLO));
 casa.position.set(0, 0, forte ? -4.3 : -3.6);
 sc.add(casa);
@@ -286,10 +286,11 @@ const animali: { specie: Specie; fase: 'cucciolo' | 'adulto'; x: number; z: numb
   { specie: 'riccio', fase: 'cucciolo', x: 1.5, z: 1.15, rot: -0.7 },
 ];
 const GLB_ANIMALI: Record<string, [string, number]> = { volpe: ['volpe_adulto', 1.25], maiale: ['maiale_cucciolo', 0.7], riccio: ['riccio_cucciolo', 0.55] };
+const GIRO = [0, -Math.PI / 2, 0]; // verso in cui guarda ogni modello appena generato
 const glbAnimali = modelli ? await Promise.all(animali.map((d) => modello(...GLB_ANIMALI[d.specie]))) : [];
 if (!q.has('livelli')) animali.forEach((d, i) => {
   const g = glbAnimali[i];
-  if (g) { g.position.set(d.x * 1.25 + 0.2, 0, q.has('vicino') ? d.z - 0.6 : d.z - 2.2); g.rotation.y = q.has('vicino') ? [0.5, -0.5, -0.7][i] : d.rot * 0.6; sc.add(g); return; }
+  if (g) { g.position.set(d.x * 1.25 + 0.2, 0, q.has('vicino') ? d.z - 0.6 : d.z - 2.2); g.rotation.y = (q.has('vicino') ? [0.5, -0.5, -0.7][i] : d.rot * 0.6) + GIRO[i]; sc.add(g); return; }
   const a: any = { vestiti: [], xp: 0, id: 'muse' + i, nome: '', specie: d.specie, sesso: i % 2 ? 'm' : 'f', fase: d.fase, mestiere: null,
     aspetto: { manto: 0, tratto: '-', forma: forte ? 0.5 : 0, occhi: 0.5, orecchie: forte ? 0.9 : 0.5, taglia: 1, lato: 1 } };
   const m = creaAnimale(a);
@@ -311,7 +312,7 @@ else if (modelli && q.has('solo')) {
   // un soggetto alla volta, inquadrato come nel disegno (per il confronto disegno / gioco)
   const i = ['volpe', 'maiale', 'riccio'].indexOf(q.get('solo')!);
   if (i < 0) { cam.position.set(1.6, 2.6, 5.2); cam.lookAt(0, 2.1, -4.3); }
-  else { const g = glbAnimali[i]!; const h = [1.25, 0.7, 0.55][i]; g.rotation.y = [0.35, -0.5, -0.6][i];
+  else { const g = glbAnimali[i]!; const h = [1.25, 0.7, 0.55][i]; g.rotation.y = [0.35, -0.5, -0.6][i] + GIRO[i];
     cam.position.set(g.position.x + 0.3, h * 0.75, g.position.z + h * 3.1); cam.lookAt(g.position.x, h * 0.5, g.position.z); }
   ui.style.display = 'none';
 }
