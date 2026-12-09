@@ -16,9 +16,9 @@ import { Assemblaggio, distGoccia, goccia, Scultura, type Goccia, type PelleFatt
 
 type V = [number, number, number];
 
-interface Mantello { corpo: string; pancia: string; muso: string; zampe: string; extra: string; occhi: string }
+export interface Mantello { corpo: string; pancia: string; muso: string; zampe: string; extra: string; occhi: string }
 // quattro mantelli per specie, ben diversi tra loro (come le varietà vere: volpe rossa, argentata...)
-const MANTI: Record<Specie, Mantello[]> = {
+export const MANTI: Record<Specie, Mantello[]> = {
   volpe: [
     { corpo: '#e8803e', pancia: '#fff3e0', muso: '#fff3e0', zampe: '#6a3f2a', extra: '#fff3e0', occhi: '#3a2214' },
     { corpo: '#e6b04e', pancia: '#fff8e6', muso: '#fff8e6', zampe: '#8a5a2a', extra: '#fffaf0', occhi: '#4a2c10' },
@@ -166,7 +166,7 @@ interface Forma {
   // --- da grande, in piedi ---
   P: { gamba: number; gR: number; torso: V; braccio: number; bR: number; collo: number; testa: number; testaA: number; piedeL: number; muso: number };
 }
-const FORME: Record<Specie, Forma> = {
+export const FORME: Record<Specie, Forma> = {
   volpe: { taglia: 0.92, L: 0.8, H: 0.36, W: 0.34, gamba: 0.3, gR: 0.045, collo: 0.1, colloA: 0.75, testa: 0.5, testaA: 0.05, cranio: [0.98, 0.86, 0.95], muso: { l: 0.36, r: 0.2, punta: 0.075, y: -0.13 }, occhiLato: 0.1, guance: 0.2, piede: 'zampa', alza: 1.25,
     P: { gamba: 0.27, gR: 0.052, torso: [0.2, 0.25, 0.17], braccio: 0.3, bR: 0.048, collo: 0.02, testa: 0.6, testaA: 0.06, piedeL: 0.1, muso: 0.82 } },
   daino: { taglia: 1.08, L: 0.86, H: 0.4, W: 0.34, gamba: 0.5, gR: 0.04, collo: 0.3, colloA: 0.45, testa: 0.54, testaA: 0.2, cranio: [0.92, 0.94, 1], muso: { l: 0.38, r: 0.21, punta: 0.12, y: -0.13 }, occhiLato: 0.4, guance: 0.12, piede: 'zoccolo', alza: 1.2,
