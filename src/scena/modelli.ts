@@ -241,7 +241,7 @@ let _corteccia: THREE.MeshToonMaterial | null = null;
 export const corteccia = () => (_corteccia ??= mat('#ffffff', { map: texture(64, macchie(['#8a5a36', '#6d4428', '#a06a40'], 1, 11)) }));
 
 export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Group {
-  const muse = naturaMuse('albero', scala);
+  const muse = (tinta % 3 === 1 ? naturaMuse('alberello', scala) : null) ?? naturaMuse('albero', scala);
   if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.16, 0.24, 1.2, 8), corteccia(), 0, 0.6, 0));

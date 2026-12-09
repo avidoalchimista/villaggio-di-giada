@@ -68,7 +68,33 @@
    "arti": true
   }
  },
- "natura": {},
+ "natura": {
+  "albero": {
+   "file": "natura_albero.glb",
+   "altezza": 2.9,
+   "giro": -1.5708
+  },
+  "alberello": {
+   "file": "natura_alberello.glb",
+   "altezza": 2.1,
+   "giro": -1.5708
+  },
+  "pino": {
+   "file": "natura_pino.glb",
+   "altezza": 2.7,
+   "giro": -1.5708
+  },
+  "cespuglio": {
+   "file": "natura_cespuglio.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "fungo": {
+   "file": "natura_fungo.glb",
+   "altezza": 0.32,
+   "giro": -1.5708
+  }
+ },
  "postazioni": {
   "madia": {
    "file": "postazione_madia_pane.glb",

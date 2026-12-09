@@ -16,7 +16,7 @@ const sc = new THREE.Scene(); sc.background = new THREE.Color('#fff8e7');
 sc.add(new THREE.HemisphereLight('#ffffff', '#c9a27a', 1.2));
 const sole = new THREE.DirectionalLight('#ffe9c8', 2.2); sole.position.set(3, 6, 5); sc.add(sole);
 const N = 6, fase = q.get('fase') ?? 'adulto';
-const a: any = { id: 'x', nome: 'x', specie: q.get('s') ?? 'maiale', sesso: 'f', fase, mestiere: q.has('divisa') ? (q.get('m') ?? 'cuoco') : null, vestiti: [], aspetto: { manto: 0, tratto: '', lato: 1, taglia: 1 }, addormentato: false, umore: 60 };
+const a: any = { id: 'x', nome: 'x', specie: q.get('s') ?? 'maiale', sesso: 'f', fase, mestiere: q.has('divisa') ? (q.get('m') ?? 'cuoco') : null, vestiti: [], aspetto: { manto: 0, tratto: 'lentiggini', forma: 0, occhi: 0.5, orecchie: 0.5, lato: 1, taglia: 1 }, addormentato: false, umore: 60 };
 for (let riga = 0; riga < 2; riga++) {
   MUSE.attivo = riga === 0;
   for (let i = 0; i < N; i++) {
