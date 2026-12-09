@@ -14,12 +14,14 @@
   "volpe_adulto": {
    "file": "volpe_adulto.glb",
    "altezza": 1.15,
-   "giro": -1.5708
+   "giro": -1.5708,
+   "arti": true
   },
   "volpe_adulto_vestito": {
    "file": "volpe_adulto_vestito.glb",
    "altezza": 1.25,
-   "giro": -1.5708
+   "giro": -1.5708,
+   "arti": true
   },
   "maiale_cucciolo": {
    "file": "maiale_cucciolo.glb",
@@ -34,12 +36,14 @@
   "maiale_adulto": {
    "file": "maiale_adulto.glb",
    "altezza": 1.1,
-   "giro": -1.5708
+   "giro": -1.5708,
+   "arti": true
   },
   "maiale_adulto_vestito": {
    "file": "maiale_adulto_vestito.glb",
    "altezza": 1.1,
-   "giro": -1.5708
+   "giro": -1.5708,
+   "arti": true
   },
   "riccio_cucciolo": {
    "file": "riccio_cucciolo.glb",
@@ -54,12 +58,14 @@
   "riccio_adulto": {
    "file": "riccio_adulto.glb",
    "altezza": 0.95,
-   "giro": -1.5708
+   "giro": -1.5708,
+   "arti": true
   },
   "riccio_adulto_vestito": {
    "file": "riccio_adulto_vestito.glb",
    "altezza": 0.98,
-   "giro": -1.5708
+   "giro": -1.5708,
+   "arti": true
   }
  },
  "natura": {},
