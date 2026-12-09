@@ -16,6 +16,7 @@ async function parti() {
   if (new URLSearchParams(location.search).has('muse')) {
     const { MUSE, caricaModelliMuse } = await import('./scena/modelliMuse');
     MUSE.attivo = true;
+    MUSE.animali = new URLSearchParams(location.search).get('muse') === 'animali'; // gli animali nuovi solo con ?muse=animali
     await caricaModelliMuse();
   }
   mount(App, { target: document.getElementById('app')! });

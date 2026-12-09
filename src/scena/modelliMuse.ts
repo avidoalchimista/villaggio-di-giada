@@ -15,7 +15,8 @@ const texture = new Map<string, THREE.Texture>();
 /** Quello che serve del modello di sempre per copiarne i movimenti. */
 interface Mosso { corpo: THREE.Object3D; zampe: THREE.Object3D[] }
 
-export const MUSE = { attivo: false, pronto: false };
+/** animali: spento di suo. Deciso con Avido (2026-12-09): mondo nuovo di Muse, animali di sempre finché i nuovi non si muovono altrettanto bene. */
+export const MUSE = { attivo: false, pronto: false, animali: false };
 const pronti = new Map<string, THREE.Object3D>();
 
 /** Carica tutti i modelli dell'indice (una volta sola, all'avvio, solo se la prova è accesa). */
@@ -43,6 +44,7 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
       const b2 = new THREE.Box3().setFromObject(dentro), c = b2.getCenter(new THREE.Vector3());
       dentro.position.set(-c.x, -b2.min.y, -c.z);
       const fuori = new THREE.Group(); fuori.add(dentro);
+      if (chiave.startsWith('animale:')) grezzi.set(chiave.slice(8), grezzo(fuori)); // la forma nuda, per legarla allo scheletro di sempre
       if (v.arti) mettiArti(fuori, v.altezza); // adulti in piedi a braccia aperte: braccia e gambe che si muovono
       pronti.set(chiave, fuori);
     } catch { /* manca il file: resta il modello di sempre */ }
@@ -69,12 +71,148 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
  * quello dell'adulto; il maestro quello dell'adulto. Con la divisa da lavoro, se c'è, quello già vestito.
  */
 export function animaleMuse(specie: string, fase: string, divisa = false): THREE.Object3D | null {
-  if (!MUSE.attivo) return null;
+  if (!MUSE.attivo || !MUSE.animali) return null;
   const f = fase === 'maestro' ? 'adulto' : fase;
   const o = (divisa && f === 'adulto' ? pronti.get(`animale:${specie}_adulto_vestito`) : undefined)
     ?? pronti.get(`animale:${specie}_${f}`) ?? (f === 'giovane' ? pronti.get(`animale:${specie}_adulto`) : undefined);
   if (!o) return null;
   return clonaConOssa(o); // copia anche le ossa, se ci sono
+}
+
+// ---------- il modello di Muse legato allo scheletro di sempre ----------
+interface Grezzo { P: Float32Array; uv: Float32Array | null; indice: THREE.BufferAttribute | null; mat: THREE.Material | THREE.Material[] }
+const grezzi = new Map<string, Grezzo[]>();
+function grezzo(fuori: THREE.Object3D): Grezzo[] {
+  fuori.updateWorldMatrix(true, true);
+  const esce: Grezzo[] = [], v = new THREE.Vector3();
+  fuori.traverse((o) => {
+    const me = o as THREE.Mesh;
+    if (!me.isMesh) return;
+    const pos = me.geometry.attributes.position, n = pos.count, P = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(me.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; }
+    const u0 = me.geometry.attributes.uv; let uv: Float32Array | null = null;
+    if (u0) { uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = u0.getX(i); uv[i * 2 + 1] = u0.getY(i); } }
+    esce.push({ P, uv, indice: me.geometry.index ? me.geometry.index.clone() : null, mat: me.material });
+  });
+  return esce;
+}
+
+/** Quello che serve dell'animale di sempre per vestirlo con la forma di Muse. */
+interface Legabile { gruppo: THREE.Object3D; corpo: THREE.Object3D; zampe: THREE.Object3D[]; mani: THREE.Object3D[]; bipede: boolean; vivo: { gomiti: THREE.Object3D[] } }
+
+/**
+ * Veste lo scheletro di sempre con la forma disegnata da Muse: ogni punto del modello nuovo prende le ossa del punto
+ * più vicino del corpo di sempre (messo prima nella stessa posa del disegno). Così tutte le giunture (schiena, collo,
+ * testa, gomiti, ginocchia, coda, orecchie) e tutti i movimenti del gioco valgono anche per il modello nuovo.
+ * Va chiamata appena fatto l'animale, quando è ancora fermo all'origine. Dice se c'è riuscita.
+ */
+export function legaMuse(m: Legabile, pelle: THREE.SkinnedMesh, specie: string, fase: string, divisa: boolean): boolean {
+  if (!MUSE.attivo || !MUSE.animali) return false;
+  const f = fase === 'cucciolo' ? 'cucciolo' : 'adulto';
+  if ((f === 'cucciolo') === m.bipede) return false; // il disegno è a quattro zampe e l'animale in piedi, o viceversa
+  const pezzi = (divisa && fase !== 'cucciolo' ? grezzi.get(`${specie}_adulto_vestito`) : undefined) ?? grezzi.get(`${specie}_${f}`);
+  if (!pezzi) return false;
+  const sk = pelle.skeleton, nO = sk.bones.length, g0 = pelle.geometry;
+  const pos0 = g0.attributes.position, si = g0.attributes.skinIndex, sw = g0.attributes.skinWeight, n0 = pos0.count;
+  const M = new Float32Array(nO * 16), tmp = new THREE.Matrix4();
+  const aggiorna = () => {
+    m.gruppo.updateMatrixWorld(true);
+    for (let b = 0; b < nO; b++) { tmp.multiplyMatrices(sk.bones[b].matrixWorld, sk.boneInverses[b]); M.set(tmp.elements, b * 16); }
+  };
+  const V = new Float32Array(n0 * 3);
+  const posati = () => {
+    for (let i = 0; i < n0; i++) {
+      const x = pos0.getX(i), y = pos0.getY(i), z = pos0.getZ(i); let X = 0, Y = 0, Z = 0, W = 0;
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(i, k); if (!w) continue;
+        const e = si.getComponent(i, k) * 16;
+        X += w * (M[e] * x + M[e + 4] * y + M[e + 8] * z + M[e + 12]); Y += w * (M[e + 1] * x + M[e + 5] * y + M[e + 9] * z + M[e + 13]); Z += w * (M[e + 2] * x + M[e + 6] * y + M[e + 10] * z + M[e + 14]); W += w;
+      }
+      if (W > 0) { X /= W; Y /= W; Z /= W; }
+      V[i * 3] = X; V[i * 3 + 1] = Y; V[i * 3 + 2] = Z;
+    }
+  };
+  const scatola = (P: Float32Array) => { const b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < P.length; i += 3) b.expandByPoint(v.set(P[i], P[i + 1], P[i + 2])); return b; };
+  /** Il punto più avanti della pancia (la coda sta dietro e cambia troppo da un disegno all'altro). */
+  const pancia = (P: Float32Array, b: THREE.Box3) => { const H = b.max.y - b.min.y; let z = -Infinity; for (let i = 0; i < P.length; i += 3) { const y = (P[i + 1] - b.min.y) / H; if (y > 0.25 && y < 0.5 && Math.abs(P[i]) < H * 0.08 && P[i + 2] > z) z = P[i + 2]; } return z; };
+  // la posa di adesso, per sapere quanto è alto; poi il modello di Muse portato alla stessa misura e nello stesso posto
+  const prima = [...m.zampe, ...m.vivo.gomiti].map((o) => o.rotation.clone());
+  m.vivo.gomiti.forEach((o) => o.rotation.set(0, 0, 0));
+  aggiorna(); posati();
+  let bV = scatola(V);
+  const tutti = new Float32Array(pezzi.reduce((a, p) => a + p.P.length, 0));
+  { let k = 0; for (const p of pezzi) { tutti.set(p.P, k); k += p.P.length; } }
+  const bM = scatola(tutti);
+  const s = (bV.max.y - bV.min.y) / (bM.max.y - bM.min.y);
+  const dz = m.bipede ? pancia(V, bV) - pancia(tutti, bM) * s : (bV.max.z + bV.min.z) / 2 - (bM.max.z + bM.min.z) / 2 * s;
+  const metti = (P: Float32Array) => { const Q = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { Q[i] = P[i] * s; Q[i + 1] = (P[i + 1] - bM.min.y) * s + bV.min.y; Q[i + 2] = P[i + 2] * s + (isFinite(dz) ? dz : 0); } return Q; };
+  const messi = pezzi.map((p) => metti(p.P));
+  if (m.bipede) {
+    // le braccia di sempre aperte come nel disegno: per ogni lato si cerca l'angolo che punta la mano dove sta quella di Muse
+    const a = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let l = 0; l < 2; l++) {
+      const z = m.zampe[l]; z.rotation.set(0, 0, 0); m.gruppo.updateMatrixWorld(true);
+      z.getWorldPosition(a);
+      const lato = a.x >= 0 ? 1 : -1; let mx = 0, my = a.y;
+      for (const Q of messi) for (let i = 0; i < Q.length; i += 3) if (Q[i] * lato > mx && Q[i + 1] > bV.min.y + (bV.max.y - bV.min.y) * 0.3) { mx = Q[i] * lato; my = Q[i + 1]; }
+      const ora = Math.atan2(my - a.y, Math.max(0.01, mx - Math.abs(a.x)));
+      const voluto = new THREE.Vector3(lato * Math.cos(ora), Math.sin(ora), 0);
+      let meglio = -2, ang = 0;
+      for (let k = -32; k <= 32; k++) { z.rotation.z = (k / 32) * Math.PI; z.updateWorldMatrix(false, true); const d = m.mani[l].getWorldPosition(c).sub(a).normalize().dot(voluto); if (d > meglio) { meglio = d; ang = z.rotation.z; } }
+      z.rotation.z = ang;
+    }
+    aggiorna(); posati();
+  }
+  // un campione dei punti del corpo di sempre, in una griglia per trovarli in fretta
+  const passo = Math.max(1, Math.floor(n0 / 9000)), cella = 0.06, griglia = new Map<number, number[]>();
+  const ch = (x: number, y: number, z: number) => ((Math.floor(x / cella) + 512) * 1024 + Math.floor(y / cella) + 512) * 1024 + Math.floor(z / cella) + 512;
+  for (let i = 0; i < n0; i += passo) { const k = ch(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); const l = griglia.get(k); if (l) l.push(i); else griglia.set(k, [i]); }
+  const fatte: THREE.SkinnedMesh[] = [];
+  const peso = new Float32Array(nO), usati: number[] = [], e = new Float32Array(16), mm = new THREE.Matrix4(), v = new THREE.Vector3();
+  pezzi.forEach((p, ip) => {
+    const Q = messi[ip], n = Q.length / 3, I = new Uint16Array(n * 4), K = new Float32Array(n * 4), R = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const x = Q[i * 3], y = Q[i * 3 + 1], z = Q[i * 3 + 2];
+      // i tre più vicini (si allarga il giro finché se ne trovano)
+      const vic: [number, number][] = [];
+      for (let giro = 1; giro <= 8 && vic.length < 3; giro++) {
+        vic.length = 0;
+        const cx = Math.floor(x / cella), cy = Math.floor(y / cella), cz = Math.floor(z / cella);
+        for (let ax = -giro; ax <= giro; ax++) for (let ay = -giro; ay <= giro; ay++) for (let az = -giro; az <= giro; az++) {
+          const l = griglia.get(((cx + ax + 512) * 1024 + cy + ay + 512) * 1024 + cz + az + 512); if (!l) continue;
+          for (const j of l) { const d = (V[j * 3] - x) ** 2 + (V[j * 3 + 1] - y) ** 2 + (V[j * 3 + 2] - z) ** 2; vic.push([d, j]); }
+        }
+      }
+      vic.sort((p1, p2) => p1[0] - p2[0]); vic.length = Math.min(vic.length, 4);
+      for (const b of usati) peso[b] = 0; usati.length = 0;
+      for (const [d, j] of vic) { const w = 1 / (d + 1e-4); for (let k = 0; k < 4; k++) { const q = sw.getComponent(j, k); if (!q) continue; const b = si.getComponent(j, k); if (!peso[b]) usati.push(b); peso[b] += w * q; } }
+      if (!usati.length) { usati.push(0); peso[0] = 1; }
+      usati.sort((b1, b2) => peso[b2] - peso[b1]);
+      let tot = 0; for (let k = 0; k < Math.min(4, usati.length); k++) tot += peso[usati[k]];
+      e.fill(0);
+      for (let k = 0; k < Math.min(4, usati.length); k++) { const b = usati[k], w = peso[b] / tot; I[i * 4 + k] = b; K[i * 4 + k] = w; for (let q = 0; q < 16; q++) e[q] += w * M[b * 16 + q]; }
+      // dove sta quel punto quando lo scheletro è a riposo (il contrario della posa del disegno)
+      mm.fromArray(e).invert(); v.set(x, y, z).applyMatrix4(mm);
+      R[i * 3] = v.x; R[i * 3 + 1] = v.y; R[i * 3 + 2] = v.z;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(R, 3));
+    if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
+    if (p.indice) g.setIndex(p.indice);
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(K, 4));
+    g.computeVertexNormals();
+    const nuova = new THREE.SkinnedMesh(g, p.mat);
+    nuova.name = 'pelleMuse'; nuova.castShadow = true; nuova.frustumCulled = false;
+    nuova.bind(sk, new THREE.Matrix4());
+    fatte.push(nuova);
+  });
+  [...m.zampe, ...m.vivo.gomiti].forEach((o, i) => o.rotation.copy(prima[i]));
+  m.corpo.visible = false; // il corpo di sempre resta sotto, nascosto: muove le ossa, e il modello nuovo le segue
+  fatte.forEach((x) => m.gruppo.add(x));
+  m.gruppo.userData.museLegato = true;
+  m.gruppo.updateMatrixWorld(true);
+  return true;
 }
 
 /** La postazione di lavoro (madia, pentolone, banco...) ricavata dal disegno di Muse, o null. */
@@ -96,7 +234,7 @@ export function casaMuse(specie: string): THREE.Object3D | null {
  */
 export function muoviMuse(gruppo: THREE.Object3D, dt: number, t: number, m?: Mosso) {
   const o = gruppo.userData.muse as THREE.Object3D | undefined;
-  if (!o) return;
+  if (!o || gruppo.userData.museLegato) return;
   const ossaM = ossaDi(o);
   if (m && ossaM) {
     // come si sono sempre mossi: il gioco muove il corpo di sempre (nascosto), qui lo si copia sul modello nuovo.

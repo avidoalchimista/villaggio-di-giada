@@ -6,7 +6,7 @@ import { MUSE, caricaModelliMuse, animaleMuse, muoviMuse } from './src/scena/mod
 
 CURVA.valore = 0;
 const q = new URLSearchParams(location.search);
-MUSE.attivo = true;
+MUSE.attivo = true; MUSE.animali = true;
 await caricaModelliMuse();
 const W = innerWidth, H = innerHeight;
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true });

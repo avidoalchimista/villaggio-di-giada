@@ -4,7 +4,7 @@
 //   i cuccioli restano a quattro zampe;
 // - occhi "da persona": bianco, iride, pupilla, palpebre e sopracciglia che mostrano come si sentono;
 // - tutto l'animale (occhi e orecchie compresi) si disegna in un colpo solo: più leggero di prima.
-import { animaleMuse, muoviMuse } from './modelliMuse';
+import { animaleMuse, legaMuse, muoviMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { hash, rng } from '../lib/caso';
 import type { Animale, Specie } from '../lib/tipi';
@@ -1425,7 +1425,9 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   gruppo.userData.id = a.id;
   // PROVA (?muse): se c'è il modello ricavato dal disegno di Muse, si vede quello; il corpo di sempre resta sotto, nascosto,
   // così il resto del gioco (dove guarda, dove tiene gli attrezzi, quanto è alto) continua a funzionare uguale
-  const muse = corvo ? null : animaleMuse(a.specie, a.fase, divisa);
+  const legato = !corvo && legaMuse(m, pelleM, a.specie, a.fase, divisa);
+  if (legato) { posa(m, 0); rifinisci(m, 0, 0); }
+  const muse = corvo || legato ? null : animaleMuse(a.specie, a.fase, divisa);
   if (muse) {
     muse.scale.setScalar(t.taglia);
     corpo.visible = false;
