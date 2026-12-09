@@ -32,7 +32,7 @@
     auguriDi, CASTAGNE_IN_REGALO, chiHaFattoLaTorta, chiSuona, eVigilia, festaDaFare, festaInRitardo, fraseDiFesta, FRASI_VIGILIA, invitati, ordinale, quantaFesta, villaggioInFesta,
   } from '../lib/festa';
   import {
-    alberoDaFare, alberoDiQuestAnno, auguriDaFare, auguriDiFesta, DOMANDE_ALBERO, festa as defFesta, festeDelGiorno, fraseDelleFeste, rispostaAlbero, TESTI, CASTAGNE_ALBERO,
+    alberoDaFare, alberoDiQuestAnno, auguriDaFare, auguriDiFesta, DOMANDE_ALBERO, RISPOSTE_CORVO, villaggioVuoto, festa as defFesta, festeDelGiorno, fraseDelleFeste, rispostaAlbero, TESTI, CASTAGNE_ALBERO,
     type DomandaAlbero, type IdFesta,
   } from '../lib/feste';
   import type { AlberoScelto, Cappello } from '../scena/feste3d';
@@ -540,23 +540,33 @@
       chi: 'Corvo',
       testo: aiutanti.length
         ? 'Cra! Gli animali vogliono fare l\'albero di Natale, ma non si mettono d\'accordo su niente. Chiedono consiglio a te!'
-        : 'Cra! Facciamo l\'albero di Natale? Io tengo le palline col becco, tu mi dici dove metterle!',
+        : 'Cra! Gli animali non sono ancora nati, quindi l\'albero lo addobbi tu, e io ti aiuto. Così quando arriveranno lo troveranno già pronto!',
       bottone: 'Facciamolo!',
     }, 1200);
     for (const [i, d] of DOMANDE_ALBERO.entries()) {
       const a = aiutanti.length ? aiutanti[i % aiutanti.length] : null;
-      const scelta = await passoFesta({ chi: a ? chiDice(a) : 'Corvo', testo: d.domande[(k + i) % d.domande.length], bottone: '', scelte: d.scelte }, 700);
+      const scelta = await passoFesta({ chi: a ? chiDice(a) : 'Corvo', testo: a ? d.domande[(k + i) % d.domande.length] : d.daSola, bottone: '', scelte: d.scelte }, 700);
       if (!scelta) return; // uscita dal villaggio a metà
       scelte[d.id] = scelta;
       scena.alberoDiNatale(scelte as AlberoScelto);
-      if (a) await passoFesta({ chi: chiDice(a), testo: rispostaAlbero(a, k + i), bottone: 'Avanti' }, 900);
+      await passoFesta(a ? { chi: chiDice(a), testo: rispostaAlbero(a, k + i), bottone: 'Avanti' } : { chi: 'Corvo', testo: RISPOSTE_CORVO[i % RISPOSTE_CORVO.length], bottone: 'Avanti' }, 900);
     }
     const nuovo = !alberoDiQuestAnno(s, giornoFesta);
+    if (!aiutanti.length) {
+      await passoFesta({
+        chi: 'Corvo',
+        testo: 'Lo sai, Giada? Adesso qui ci siamo solo io, il nido e questo albero. Ma un giorno, intorno a questa piazza, ci sarà un bel villaggio pieno di case e di amici. Nasceranno dalle pagine del tuo diario: ogni giornata che mi racconti lo fa crescere un pochino.',
+        bottone: 'Avanti',
+      }, 1400);
+      await passoFesta({ chi: 'Corvo', testo: 'Se continuerai a scrivere, anche poche righe ogni tanto, il villaggio crescerà con te. E ogni Natale faremo l\'albero insieme, con tutti quanti.', bottone: 'Avanti' }, 600);
+    }
     await alberoFattoQui(scelte as Record<DomandaAlbero['id'], string>);
     scena.festeggia();
     await passoFesta({
       chi: 'Corvo',
-      testo: `Che meraviglia! È l'albero più bello che il bosco abbia mai visto. ${nuovo ? `Gli animali ti regalano ${CASTAGNE_ALBERO} castagne per l'aiuto. ` : ''}La sera, quando fa buio, guarda come si accendono le luci!`,
+      testo: aiutanti.length
+        ? `Che meraviglia! È l'albero più bello che il bosco abbia mai visto. ${nuovo ? `Gli animali ti regalano ${CASTAGNE_ALBERO} castagne per l'aiuto. ` : ''}La sera, quando fa buio, guarda come si accendono le luci!`
+        : `Che meraviglia! Il villaggio è ancora vuoto, ma adesso c'è già aria di festa. ${nuovo ? `Ecco ${CASTAGNE_ALBERO} castagne per il tuo lavoro. ` : ''}La sera guarda come si accendono le luci!`,
       bottone: 'Che bello!',
     }, 1400);
     fs = null;
@@ -706,11 +716,17 @@
       chiudiMentreEriVia();
     } else if (conforto) {
       primo = { righe: conforto };
+    } else if (s.numeroVoci === 0 && alberoDaFareOggi && !giaInvitatoAllAlbero) {
+      // Giada è appena arrivata sotto Natale: c'è il primo uovo e, intanto, un albero da addobbare
+      giaInvitatoAllAlbero = true;
+      primo = { righe: [corvo('primo_uovo'), corvo('', 'E sai cosa? È quasi Natale! In piazza c\'è un abete tutto spoglio. Gli animali non sono ancora nati… lo addobbiamo noi due, così quando arrivano trovano la festa?')], tipo: 'albero' };
     } else if (s.numeroVoci === 0) {
       primo = { righe: [corvo('primo_uovo')] };
     } else if (alberoDaFareOggi && !giaInvitatoAllAlbero) {
       giaInvitatoAllAlbero = true;
-      primo = { righe: [corvo('', 'Cra! È arrivato dicembre e in piazza c\'è un abete tutto spoglio. Gli animali vogliono fare l\'albero di Natale, ma vogliono il tuo consiglio!')], tipo: 'albero' };
+      primo = { righe: [corvo('', villaggioVuoto(s)
+        ? 'Cra! In piazza c\'è un abete tutto spoglio. Gli animali non sono ancora nati: lo addobbiamo noi due, così quando arrivano trovano la festa?'
+        : 'Cra! È arrivato dicembre e in piazza c\'è un abete tutto spoglio. Gli animali vogliono fare l\'albero di Natale, ma vogliono il tuo consiglio!')], tipo: 'albero' };
     } else if (s.edifici.length + s.animali.filter((a) => a.mestiere).length >= 2 && !s.arredo?.oggetti?.some((o) => o.tipo === 'cartello')) {
       // il villaggio si allarga: il corvo suggerisce (una volta sola) di mettere dei cartelli
       leggiMeta('consiglioCartelli', false).then((visto) => {
@@ -886,7 +902,7 @@
       const capitolo = STORIA.filter((c) => s.capitoli.includes(c.id)).at(-1);
       const righe = [corvo('', scegli(frasi.animali.consigli, n).replace('a noi animali', 'a noi uccelli'))];
       if (inFesta) righe.unshift(corvo('', 'Buon compleanno, Giada! Cra cra! È la festa più bella dell\'anno.'));
-      else if (alberoDaFareOggi) { dialogo = { righe: [corvo('', 'Cra! L\'abete in piazza aspetta i suoi addobbi. Gli animali vogliono il tuo consiglio: lo facciamo?')], tipo: 'albero' }; return; }
+      else if (alberoDaFareOggi) { dialogo = { righe: [corvo('', villaggioVuoto(s) ? 'Cra! L\'abete in piazza aspetta i suoi addobbi. Lo facciamo noi due, aspettando gli animali?' : 'Cra! L\'abete in piazza aspetta i suoi addobbi. Gli animali vogliono il tuo consiglio: lo facciamo?')], tipo: 'albero' }; return; }
       else if (festaDiOggi) righe.unshift(corvo('', TESTI[festaDiOggi].corvo));
       else if (eVigilia(dataDiOggi())) righe.unshift(corvo('', scegli(FRASI_VIGILIA, n)));
       if (s.castagneMature >= 3) righe.unshift(corvo('', 'Sotto il castagno ci sono castagne mature. Toccale per raccoglierle!'));

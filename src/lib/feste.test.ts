@@ -84,3 +84,16 @@ describe('le feste dell\'anno', () => {
     expect(neve('12')).toBeGreaterThan(neve('02') * 1.3);
   });
 });
+
+describe('l\'albero col villaggio ancora vuoto', () => {
+  it('Giada appena arrivata a Natale: niente animali, l\'albero si fa lo stesso', async () => {
+    const { villaggioVuoto } = await import('./feste');
+    const s = nuovoStato('2026-12-25', zeriForze(), 'Prova', 99);
+    expect(villaggioVuoto(s)).toBe(true);
+    expect(alberoDaFare(s, '2026-12-25')).toBe(true);
+    alberoFatto(s, '2026-12-25', { palline: 'blu', luci: 'calde', puntale: 'fiocco', sotto: 'pupazzo' });
+    expect(alberoDiQuestAnno(s, '2026-12-28')?.puntale).toBe('fiocco');
+    // chi è ancora nell'uovo se lo ricorderà da grande
+    for (const a of s.animali) expect(a.ricordi.at(-1)?.frase).toMatch(/c'era già l'albero/);
+  });
+});
