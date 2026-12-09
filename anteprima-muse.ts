@@ -3,6 +3,7 @@
 // Il gioco vero non cambia: qui si sostituiscono colori e texture solo su questi pochi modelli.
 import '@fontsource-variable/nunito/wght.css';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mount } from 'svelte';
 import Icona from './src/componenti/Icona.svelte';
 import { creaAnimale, creaCasaAnimale, creaAlbero, creaCespuglio, creaFiore, creaFungo, creaPino, creaPozzo, creaSasso, posa, rifinisci } from './src/scena/modelli';
@@ -15,13 +16,31 @@ import type { Emozione, Specie } from './src/lib/tipi';
 void CURVA;
 const q = new URLSearchParams(location.search);
 // v=prima (com'è oggi), v=dopo (palette e texture di Muse), v=forte (in più: animali rifatti come le schede, contorni e luce più decisi)
-const forte = q.get('v') === 'forte';
+// v=modelli: come "forte", ma animali e casa sono modelli 3D ricavati direttamente dai disegni di Muse
+const modelli = q.get('v') === 'modelli';
+const forte = q.get('v') === 'forte' || modelli;
 const dopo = q.get('v') === 'dopo' || forte;
-document.getElementById(forte ? 'aForte' : dopo ? 'aDopo' : 'aPrima')!.classList.add('attivo');
+document.getElementById(modelli ? 'aModelli' : forte ? 'aForte' : dopo ? 'aDopo' : 'aPrima')!.classList.add('attivo');
 if (q.has('foto')) document.getElementById('scelta')!.style.display = 'none';
 
 const palette = await (await fetch('./muse/palette.json')).json();
 const paletteUi = (await (await fetch('./muse/palette-ui.json')).json()).ui;
+
+// ---------- modelli 3D ricavati dai disegni (solo ?v=modelli) ----------
+const gltf = new GLTFLoader();
+/** carica public/muse/modelli/<nome>.glb, lo appoggia a terra e lo porta all'altezza voluta; null se manca */
+async function modello(nome: string, altezza: number): Promise<THREE.Object3D | null> {
+  try {
+    const g = (await gltf.loadAsync(`./muse/modelli/${nome}.glb`)).scene;
+    const b = new THREE.Box3().setFromObject(g); const dim = b.getSize(new THREE.Vector3());
+    const k = altezza / dim.y; g.scale.setScalar(k);
+    const b2 = new THREE.Box3().setFromObject(g); const c = b2.getCenter(new THREE.Vector3());
+    g.position.set(-c.x, -b2.min.y, -c.z);
+    // stessa luce a bande del gioco, con la texture del modello
+    g.traverse((o: any) => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); const m = o.material; o.material = materiale({ color: '#ffffff', map: m.map ?? null, rim: 0.25 }); if (m.map) m.map.colorSpace = THREE.SRGBColorSpace; o.castShadow = true; } });
+    const h = new THREE.Group(); h.add(g); return h;
+  } catch { return null; }
+}
 
 // ---------- texture di Muse ----------
 const caricatore = new THREE.TextureLoader();
@@ -142,7 +161,9 @@ const T_CASA = forte ? {
 if (T_CASA) T_CASA.insegna.colorSpace = THREE.SRGBColorSpace;
 // la casa rifatta (forma nuova) usa i colori del tetto di Muse: tegole rosse come nei disegni, muri chiari, porta di legno
 const COLORI_MUSE = { muro: '#fff1dc', tetto: '#c8563a', porta: '#a8784c' };
-const casa = forte ? creaCasaMuse(LIVELLO, COLORI_MUSE, T_CASA!) : creaCasaAnimale('volpe', EMOZIONE, 'adulto', null, LIVELLO);
+const casaGlb = modelli ? await modello('casa_volpe', 4.4) : null;
+if (casaGlb) casaGlb.rotation.y = +(q.get('rc') ?? 3.45);
+const casa = casaGlb ?? (forte ? creaCasaMuse(LIVELLO, COLORI_MUSE, T_CASA!) : creaCasaAnimale('volpe', EMOZIONE, 'adulto', null, LIVELLO));
 casa.position.set(0, 0, forte ? -4.3 : -3.6);
 sc.add(casa);
 if (dopo && !forte) await vestiCasa(casa, palette.case[EMOZIONE]);
@@ -264,7 +285,11 @@ const animali: { specie: Specie; fase: 'cucciolo' | 'adulto'; x: number; z: numb
   { specie: 'maiale', fase: 'cucciolo', x: 0.3, z: 1.35, rot: -0.25 },
   { specie: 'riccio', fase: 'cucciolo', x: 1.5, z: 1.15, rot: -0.7 },
 ];
+const GLB_ANIMALI: Record<string, [string, number]> = { volpe: ['volpe_adulto', 1.25], maiale: ['maiale_cucciolo', 0.7], riccio: ['riccio_cucciolo', 0.55] };
+const glbAnimali = modelli ? await Promise.all(animali.map((d) => modello(...GLB_ANIMALI[d.specie]))) : [];
 if (!q.has('livelli')) animali.forEach((d, i) => {
+  const g = glbAnimali[i];
+  if (g) { g.position.set(d.x * 1.25 + 0.2, 0, q.has('vicino') ? d.z - 0.6 : d.z - 2.2); g.rotation.y = q.has('vicino') ? [0.5, -0.5, -0.7][i] : d.rot * 0.6; sc.add(g); return; }
   const a: any = { vestiti: [], xp: 0, id: 'muse' + i, nome: '', specie: d.specie, sesso: i % 2 ? 'm' : 'f', fase: d.fase, mestiere: null,
     aspetto: { manto: 0, tratto: '-', forma: forte ? 0.5 : 0, occhi: 0.5, orecchie: forte ? 0.9 : 0.5, taglia: 1, lato: 1 } };
   const m = creaAnimale(a);
@@ -276,11 +301,22 @@ if (!q.has('livelli')) animali.forEach((d, i) => {
 });
 
 // ---------- telecamera ----------
+const ui = document.getElementById('ui')!;
 const cam = new THREE.PerspectiveCamera(W < H ? 52 : 34, W / H, 0.1, 100);
 if (q.has('livelli')) {
   for (const o of [...sc.children]) if (!(o instanceof THREE.Light) && o !== prato && !o.userData.livello) o.visible = false;
   cam.position.set(0, 4.6, 16.5); cam.lookAt(0, 1.4, -1.5);
 }
+else if (modelli && q.has('solo')) {
+  // un soggetto alla volta, inquadrato come nel disegno (per il confronto disegno / gioco)
+  const i = ['volpe', 'maiale', 'riccio'].indexOf(q.get('solo')!);
+  if (i < 0) { cam.position.set(1.6, 2.6, 5.2); cam.lookAt(0, 2.1, -4.3); }
+  else { const g = glbAnimali[i]!; const h = [1.25, 0.7, 0.55][i]; g.rotation.y = [0.35, -0.5, -0.6][i];
+    cam.position.set(g.position.x + 0.3, h * 0.75, g.position.z + h * 3.1); cam.lookAt(g.position.x, h * 0.5, g.position.z); }
+  ui.style.display = 'none';
+}
+else if (q.has('vicino') && modelli) { cam.position.set(0.2, 1.9, 6.4); cam.lookAt(0.2, 1.55, -2); }
+else if (modelli) { cam.position.set(0, 4.6, 10.5); cam.lookAt(0, 0.2, -1.2); }
 else if (q.has('vicino')) { cam.position.set(0.2, 1.7, 4.6); cam.lookAt(0.2, 0.45, 1.1); }
 else { cam.position.set(0, 4.4, 9.0); cam.lookAt(0, 0.7, -0.6); }
 cam.updateMatrixWorld();
@@ -290,7 +326,6 @@ document.getElementById('cielo')!.style.background = `linear-gradient(${cielo.al
 r.render(sc, cam);
 
 // ---------- 5. interfaccia: fumetto del corvo e barra in basso ----------
-const ui = document.getElementById('ui')!;
 if (q.has('vicino') || q.has('livelli')) ui.style.display = 'none';
 const P = dopo
   ? { carta: paletteUi.fumetti.sfondo, bordo: paletteUi.fumetti.bordo, bordoL: '4px', raggio: '26px', targa: paletteUi.fumetti.targhettaNome, testo: paletteUi.testo,
