@@ -16,6 +16,7 @@ async function parti() {
   if (new URLSearchParams(location.search).has('muse')) {
     const { MUSE, caricaModelliMuse } = await import('./scena/modelliMuse');
     MUSE.attivo = true;
+    { const q = new URLSearchParams(location.search).get('stagione'), m = new Date().getMonth(); MUSE.stagione = q === 'autunno' || q === 'inverno' ? q : q ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''; }
     MUSE.animali = new URLSearchParams(location.search).get('muse') === 'animali'; // gli animali nuovi solo con ?muse=animali
     await caricaModelliMuse();
   }

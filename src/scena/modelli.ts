@@ -1,7 +1,7 @@
 // Modelli costruiti in codice, stile "libro illustrato" morbido.
 // Cuccioli secondo lo schema infantile (Lorenz): testa più grande del corpo, fronte alta,
 // occhi grandi e bassi, guance piene, naso e bocca piccoli, zampe corte e tozze.
-import { casaMuse, naturaMuse } from './modelliMuse';
+import { MUSE, casaMuse, naturaMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash, rng } from '../lib/caso';
@@ -241,7 +241,7 @@ let _corteccia: THREE.MeshToonMaterial | null = null;
 export const corteccia = () => (_corteccia ??= mat('#ffffff', { map: texture(64, macchie(['#8a5a36', '#6d4428', '#a06a40'], 1, 11)) }));
 
 export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Group {
-  const muse = (tinta % 3 === 1 ? naturaMuse('alberello', scala) : null) ?? naturaMuse('albero', scala);
+  const muse = naturaMuse(['albero', 'alberello', 'albero', 'albero_cavo', 'alberello', 'albero'][Math.abs(tinta) % 6], scala) ?? naturaMuse('albero', scala);
   if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.16, 0.24, 1.2, 8), corteccia(), 0, 0.6, 0));
@@ -255,7 +255,7 @@ export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Grou
 }
 
 export function creaPino(scala = 1, conContorno = true): THREE.Group {
-  const muse = naturaMuse('pino', scala);
+  const muse = (MUSE.stagione === 'inverno' ? naturaMuse('pino_neve', scala) : null) ?? (scala < 0.9 ? naturaMuse('pino_basso', scala * 1.3) : null) ?? naturaMuse('pino', scala);
   if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.12, 0.16, 0.6, 8), corteccia(), 0, 0.3, 0));
@@ -281,6 +281,8 @@ export function creaFiore(colore: string): THREE.Group {
 // ---------- castagno e castagne ----------
 
 export function creaCastagno(): THREE.Group {
+  const museC = naturaMuse('castagno', 1);
+  if (museC) return museC;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.28, 0.42, 1.8, 10), corteccia(), 0, 0.9, 0));
   for (const [x, y, z, r] of [[0, 2.5, 0, 1.2], [0.8, 2.1, 0.3, 0.85], [-0.85, 2.2, -0.1, 0.9], [0.2, 3.1, -0.2, 0.85], [-0.3, 2.0, 0.75, 0.75], [0.4, 2.2, -0.8, 0.8]])
@@ -314,7 +316,7 @@ export function creaCanna(): THREE.Group {
 // ---------- natura selvatica della radura ----------
 
 export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
-  const muse = naturaMuse('cespuglio', scala);
+  const muse = naturaMuse(['cespuglio', 'cespuglio_bacche', 'cespuglio_fiorito'][Math.abs(tinta) % 3], scala) ?? naturaMuse('cespuglio', scala);
   if (muse) return muse;
   const g = new THREE.Group();
   for (const [x, y, z, r] of [[0, 0.35, 0, 0.45], [0.35, 0.28, 0.1, 0.33], [-0.32, 0.27, 0.05, 0.35], [0.05, 0.3, 0.32, 0.3]])
@@ -330,8 +332,9 @@ export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
   return g;
 }
 
+let contaFunghi = 0;
 export function creaFungo(scala = 1): THREE.Group {
-  const muse = naturaMuse('fungo', scala);
+  const muse = naturaMuse(contaFunghi++ % 3 === 2 ? 'fungo_amanita' : 'fungo', scala) ?? naturaMuse('fungo', scala);
   if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.05, 0.07, 0.2, 8), mat('#f4ead8'), 0, 0.1, 0));
@@ -349,6 +352,8 @@ export function creaFungo(scala = 1): THREE.Group {
 }
 
 export function creaTronco(): THREE.Group {
+  const museT = naturaMuse('tronco', 1);
+  if (museT) return museT;
   const g = new THREE.Group();
   const t = mesh(geo.cil(0.22, 0.25, 1.6, 10), corteccia(), 0, 0.22, 0);
   t.rotation.z = Math.PI / 2;
@@ -379,7 +384,9 @@ export function creaCiuffo(scala = 1): THREE.Group {
   return g;
 }
 
-export function creaSasso(scala = 1): THREE.Mesh {
+export function creaSasso(scala = 1): THREE.Object3D {
+  const museS = naturaMuse('masso', scala * 0.8);
+  if (museS) return museS;
   const s = mesh(new THREE.DodecahedronGeometry(0.4, 1), mat('#b4aea4', { rim: 0.3 }));
   s.scale.set(scala * 1.2, scala * 0.7, scala);
   s.position.y = 0.15 * scala;

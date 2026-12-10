@@ -16,7 +16,7 @@ const texture = new Map<string, THREE.Texture>();
 interface Mosso { corpo: THREE.Object3D; zampe: THREE.Object3D[] }
 
 /** animali: spento di suo. Deciso con Avido (2026-12-09): mondo nuovo di Muse, animali di sempre finché i nuovi non si muovono altrettanto bene. */
-export const MUSE = { attivo: false, pronto: false, animali: false };
+export const MUSE = { attivo: false, pronto: false, animali: false, stagione: '' as '' | 'autunno' | 'inverno' };
 const pronti = new Map<string, THREE.Object3D>();
 
 /** Carica tutti i modelli dell'indice (una volta sola, all'avvio, solo se la prova è accesa). */
@@ -326,7 +326,8 @@ export function muoviMuse(gruppo: THREE.Object3D, dt: number, t: number, m?: Mos
 /** Alberi, pini, cespugli, funghi, sassi, pozzo: il modello di Muse (una copia, già in scala), o null se non c'è ancora. */
 export function naturaMuse(nome: string, scala = 1): THREE.Group | null {
   if (!MUSE.attivo) return null;
-  const o = pronti.get('natura:' + nome);
+  // d'autunno e d'inverno, se Muse ha disegnato la versione di stagione, si usa quella
+  const o = (MUSE.stagione ? pronti.get(`natura:${nome}_${MUSE.stagione}`) : undefined) ?? pronti.get('natura:' + nome);
   if (!o) return null;
   const g = new THREE.Group();
   const c = o.clone(); c.scale.setScalar(scala); g.add(c);

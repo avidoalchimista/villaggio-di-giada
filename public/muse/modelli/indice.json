@@ -93,6 +93,86 @@
    "file": "natura_fungo.glb",
    "altezza": 0.32,
    "giro": -1.5708
+  },
+  "castagno": {
+   "file": "natura_castagno.glb",
+   "altezza": 3.9,
+   "giro": -1.5708
+  },
+  "albero_cavo": {
+   "file": "natura_albero_cavo.glb",
+   "altezza": 3.0,
+   "giro": -1.5708
+  },
+  "albero_autunno": {
+   "file": "natura_albero_autunno.glb",
+   "altezza": 2.9,
+   "giro": -1.5708
+  },
+  "albero_inverno": {
+   "file": "natura_albero_inverno.glb",
+   "altezza": 2.9,
+   "giro": -1.5708
+  },
+  "alberello_autunno": {
+   "file": "natura_alberello_autunno.glb",
+   "altezza": 2.1,
+   "giro": -1.5708
+  },
+  "alberello_inverno": {
+   "file": "natura_alberello_inverno.glb",
+   "altezza": 2.1,
+   "giro": -1.5708
+  },
+  "pino_basso": {
+   "file": "natura_pino_basso.glb",
+   "altezza": 1.9,
+   "giro": -1.5708
+  },
+  "pino_neve": {
+   "file": "natura_pino_neve.glb",
+   "altezza": 2.7,
+   "giro": -1.5708
+  },
+  "cespuglio_bacche": {
+   "file": "natura_cespuglio_bacche.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "cespuglio_fiorito": {
+   "file": "natura_cespuglio_fiorito.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "tronco": {
+   "file": "natura_tronco.glb",
+   "altezza": 0.55,
+   "giro": -1.5708
+  },
+  "ceppo": {
+   "file": "natura_ceppo.glb",
+   "altezza": 0.5,
+   "giro": -1.5708
+  },
+  "catasta": {
+   "file": "natura_catasta.glb",
+   "altezza": 0.9,
+   "giro": -1.5708
+  },
+  "masso": {
+   "file": "natura_masso.glb",
+   "altezza": 0.75,
+   "giro": -1.5708
+  },
+  "fungo_amanita": {
+   "file": "natura_fungo_amanita.glb",
+   "altezza": 0.32,
+   "giro": -1.5708
+  },
+  "ninfea": {
+   "file": "natura_ninfea.glb",
+   "altezza": 0.12,
+   "giro": -1.5708
   }
  },
  "postazioni": {
@@ -116,6 +196,61 @@
   "volpe": {
    "file": "casa_volpe.glb",
    "altezza": 4.4,
+   "giro": 4.712
+  },
+  "tasso": {
+   "file": "casa_tasso.glb",
+   "altezza": 2.6,
+   "giro": 4.712
+  },
+  "riccio": {
+   "file": "casa_riccio.glb",
+   "altezza": 2.6,
+   "giro": 4.712
+  },
+  "lepre": {
+   "file": "casa_lepre.glb",
+   "altezza": 3.2,
+   "giro": 4.712
+  },
+  "scoiattolo": {
+   "file": "casa_scoiattolo.glb",
+   "altezza": 4.6,
+   "giro": 4.712
+  },
+  "maiale": {
+   "file": "casa_maiale.glb",
+   "altezza": 3.2,
+   "giro": 4.712
+  },
+  "asino": {
+   "file": "casa_asino.glb",
+   "altezza": 3.2,
+   "giro": 4.712
+  },
+  "cavallo": {
+   "file": "casa_cavallo.glb",
+   "altezza": 3.4,
+   "giro": 4.712
+  },
+  "daino": {
+   "file": "casa_daino.glb",
+   "altezza": 4.4,
+   "giro": 4.712
+  },
+  "mucca": {
+   "file": "casa_mucca.glb",
+   "altezza": 3.4,
+   "giro": 4.712
+  },
+  "papera": {
+   "file": "casa_papera.glb",
+   "altezza": 3.4,
+   "giro": 4.712
+  },
+  "uccellino": {
+   "file": "casa_uccellino.glb",
+   "altezza": 4.0,
    "giro": 4.712
   }
  }
