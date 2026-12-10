@@ -372,6 +372,7 @@ export function creaTronco(): THREE.Group {
 
 /** Ciuffi d'erba alta: tanti fili sottili che spuntano dal prato. */
 export function creaCiuffo(scala = 1): THREE.Group {
+  if (MUSE.attivo) return ciuffoMuse(scala);
   const g = new THREE.Group();
   const m = mat('#5f9a44', { rim: 0.2, side: THREE.DoubleSide });
   for (let i = 0; i < 7; i++) {
@@ -381,6 +382,46 @@ export function creaCiuffo(scala = 1): THREE.Group {
   }
   unisciPezzi(g);
   g.scale.setScalar(scala);
+  return g;
+}
+
+// PROVA (?muse): ciuffo come nei disegni di Muse, foglie larghe e piegate, scure sotto e chiare in punta
+let _foglia: THREE.BufferGeometry | null = null;
+function foglia(): THREE.BufferGeometry {
+  if (_foglia) return _foglia;
+  const P: number[] = [], I: number[] = [], N = 5;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, l = 0.034 * (1 - t * t) + 0.003, y = t * 0.5, z = t * t * 0.22;
+    P.push(-l, y, z, l, y, z);
+    if (i < N) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex(I); g.computeVertexNormals();
+  return (_foglia = g);
+}
+let contaCiuffi = 0;
+function ciuffoMuse(scala: number): THREE.Group {
+  const g = new THREE.Group();
+  const k = contaCiuffi++;
+  const tinte = ['#3f7a34', '#5c9a40', '#86b84e', '#a9c95c'];
+  const n = 9 + (k % 4);
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.39996 + k, fuori = 0.25 + (i / n) * 0.75; // al centro dritte e alte, fuori basse e aperte
+    const f = mesh(foglia(), mat(tinte[(i + k) % 4], { rim: 0.15, side: THREE.DoubleSide }), Math.sin(a) * 0.05 * fuori, 0, Math.cos(a) * 0.05 * fuori);
+    f.rotation.set(0.15 + fuori * 0.55, a, 0, 'YXZ');
+    f.scale.set(0.8 + (i % 3) * 0.25, 1.15 - fuori * 0.5 + (i % 2) * 0.15, 1);
+    g.add(f);
+  }
+  // un ciuffo su tre ha due o tre margheritine, come nel prato dipinto
+  if (k % 3 === 0) for (let i = 0; i < 2 + (k % 2); i++) {
+    const a = i * 2.1 + k, d = 0.16 + i * 0.05;
+    g.add(mesh(geo.cil(0.008, 0.008, 0.2, 4), mat('#5c9a40', { rim: 0 }), Math.cos(a) * d, 0.1, Math.sin(a) * d));
+    const corolla = mesh(geo.cil(0.045, 0.03, 0.012, 7), mat('#fbf8ec', { rim: 0 }), Math.cos(a) * d, 0.2, Math.sin(a) * d);
+    g.add(corolla, mesh(geo.palla(0.018, 6), mat('#f2c53d', { rim: 0 }), Math.cos(a) * d, 0.208, Math.sin(a) * d));
+  }
+  unisciPezzi(g);
+  g.scale.setScalar(scala * 0.62);
   return g;
 }
 

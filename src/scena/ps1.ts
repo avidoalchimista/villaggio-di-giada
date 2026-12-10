@@ -319,6 +319,8 @@ export function materialeTerreno(): THREE.MeshLambertMaterial {
     // sentiero disegnato da Giada: una maschera 128x128 (celle da mezzo metro), un canale per materiale
     tSentiero: { value: mascheraSentiero() },
     tSassi: { value: texSassi() }, tMattoni: { value: texMattoni() },
+    // PROVA (?muse): il prato dipinto da Muse (ciuffi e fiorellini); spento resta tutto com'era
+    tPrato: { value: erba as THREE.Texture }, uPrato: { value: 0 },
   };
   m.userData.uniform = uniform;
   m.onBeforeCompile = (shader) => {
@@ -336,6 +338,7 @@ export function materialeTerreno(): THREE.MeshLambertMaterial {
         uniform sampler2D tErba; uniform sampler2D tTerra; uniform sampler2D tMacchie;
         uniform float uConsumato; uniform float uSentiero; uniform float uNeve;
         uniform sampler2D tSentiero; uniform sampler2D tSassi; uniform sampler2D tMattoni;
+        uniform sampler2D tPrato; uniform float uPrato;
         varying vec2 vMondo; varying float vAlt;
         ` + OMBRA_PARS_GLSL,
       )
@@ -346,6 +349,17 @@ export function materialeTerreno(): THREE.MeshLambertMaterial {
         vec3 eLontana = texture2D(tErba, vMondo * 0.061 + 0.37).rgb;
         float mac = texture2D(tMacchie, vMondo * 0.025).r;
         vec3 erbaCol = mix(eVicina, eLontana, 0.45) * (0.82 + mac * 0.36);
+        if (uPrato > 0.5) {
+          // due passate del prato dipinto, girate e a scale diverse, scelte a macchie: la ripetizione non si vede
+          vec3 p1 = texture2D(tPrato, vMondo * 0.3).rgb;
+          vec2 girato = vec2(vMondo.x * 0.8 - vMondo.y * 0.6, vMondo.x * 0.6 + vMondo.y * 0.8);
+          vec3 p2 = texture2D(tPrato, girato * 0.2 + 0.41).rgb;
+          float quale = smoothstep(0.42, 0.58, texture2D(tMacchie, vMondo * 0.05 + 0.17).r);
+          vec3 prato = mix(p1, p2, quale);
+          // dove l'erba è più folta resta il verde pieno di fondo, altrove i ciuffi e i fiorellini
+          float folta = smoothstep(0.5, 0.75, texture2D(tMacchie, vMondo * 0.019 + 0.77).r);
+          erbaCol = mix(prato, eLontana * 0.94, folta * 0.55) * (0.96 + mac * 0.2);
+        }
         // prato più vivo: ondate di luce e d'ombra larghe (come nuvole che passano) e chiazze più calde
         float onde = texture2D(tMacchie, vMondo * 0.011 + 0.21).r;
         erbaCol *= 0.9 + onde * 0.2;

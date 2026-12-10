@@ -57,7 +57,7 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
     } catch { /* resta il terreno di sempre */ }
   };
   await Promise.all([
-    ...['erba-lontana', 'terra-battuta', 'sentiero-sassi', 'sentiero-mattoni'].map(tex),
+    ...['erba-lontana', 'erba-prato', 'terra-battuta', 'sentiero-sassi', 'sentiero-mattoni'].map(tex),
     ...Object.entries(indice.natura ?? {}).map(([k, v]) => carica('natura:' + k, v)),
     ...Object.entries(indice.postazioni ?? {}).map(([k, v]) => carica('postazione:' + k, v)),
     ...Object.entries(indice.animali ?? {}).map(([k, v]) => carica('animale:' + k, v)),
@@ -340,7 +340,7 @@ export function terrenoMuse(mat: THREE.Material) {
   const u = mat.userData.uniform as Record<string, { value: unknown }> | undefined;
   if (!u) return;
   const metti = (uniforme: string, nome: string) => { const t = texture.get(nome); if (t && u[uniforme]) u[uniforme].value = t; };
-  metti('tErba', 'erba-lontana'); metti('tTerra', 'terra-battuta'); metti('tSassi', 'sentiero-sassi'); metti('tMattoni', 'sentiero-mattoni');
+  metti('tErba', 'erba-lontana'); metti('tPrato', 'erba-prato'); if (texture.get('erba-prato') && u.uPrato) u.uPrato.value = 1; metti('tTerra', 'terra-battuta'); metti('tSassi', 'sentiero-sassi'); metti('tMattoni', 'sentiero-mattoni');
 }
 
 // ---------- le ossa (i modelli passati dal "rigging": scheletro con testa, schiena, braccia, gambe) ----------

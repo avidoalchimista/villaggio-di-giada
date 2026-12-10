@@ -1,6 +1,6 @@
 // La radura del villaggio in 3D. Gli animali girano liberi, dormono, festeggiano.
 // Il villaggio si allarga quando arrivano nuovi abitanti e nascono nuovi mestieri.
-import { terrenoMuse } from './modelliMuse';
+import { MUSE, terrenoMuse } from './modelliMuse';
 import { RisoluzioneAdattiva, colDito, preparaAnisotropia } from './qualita';
 import { Cielo } from './cielo';
 import * as THREE from 'three';
@@ -708,7 +708,7 @@ export class Scena {
     };
     // (prima era tutto troppo fitto: meno fiori e ciuffi sparsi, così c'è spazio per arredare)
     metti(Math.round(area * 0.11), (i) => { const f = creaFiore(colori[i % colori.length]); f.scale.setScalar(1 + (i % 3) * 0.2); return f; }, 1);
-    metti(Math.round(area * 0.06), (i) => creaCiuffo(0.9 + (i % 4) * 0.2), 2);
+    metti(Math.round(area * (MUSE.attivo ? 0.2 : 0.06)), (i) => creaCiuffo(0.9 + (i % 4) * 0.2), 2); // nella prova di Muse il prato è più folto
     metti(Math.round(area * 0.025), (i) => creaCespuglio(0.8 + (i % 3) * 0.25, i), 3, 5);
     metti(Math.round(area * 0.02), (i) => creaFungo(1 + (i % 3) * 0.4), 4, 4);
     metti(Math.round(area * 0.012), () => creaTronco(), 5, 6);
