@@ -147,7 +147,19 @@ export function legaMuse(m: Legabile, pelle: THREE.SkinnedMesh, specie: string, 
   const dz = m.bipede ? pancia(V, bV) - pancia(tutti, bM) * s : (bV.max.z + bV.min.z) / 2 - (bM.max.z + bM.min.z) / 2 * s;
   const metti = (P: Float32Array) => { const Q = new Float32Array(P.length); for (let i = 0; i < P.length; i += 3) { Q[i] = P[i] * s; Q[i + 1] = (P[i + 1] - bM.min.y) * s + bV.min.y; Q[i + 2] = P[i + 2] * s + (isFinite(dz) ? dz : 0); } return Q; };
   const messi = pezzi.map((p) => metti(p.P));
+  // le braccia: dove sono nel disegno (spalla, mano), per legarle a forma invece che al punto più vicino
+  const Hh = bV.max.y - bV.min.y;
+  const braccia: { lato: number; sp: THREE.Vector3; mx: number; my: number; su: number; giu: number; gom: number; dir: THREE.Vector3; ossa: Set<number> }[] = [];
+  let mezzo = 0;
   if (m.bipede) {
+    // mezza larghezza del busto: a fette di |x|, il busto è alto (arriva alla testa), il braccio è basso
+    const fette = 40; let larg = 0;
+    for (const Q of messi) for (let i = 0; i < Q.length; i += 3) larg = Math.max(larg, Math.abs(Q[i]));
+    const lo = new Array(fette).fill(Infinity), hi = new Array(fette).fill(-Infinity);
+    for (const Q of messi) for (let i = 0; i < Q.length; i += 3) { const y = Q[i + 1] - bV.min.y; if (y < Hh * 0.45) continue; const f = Math.min(fette - 1, Math.floor(Math.abs(Q[i]) / larg * fette)); lo[f] = Math.min(lo[f], y); hi[f] = Math.max(hi[f], y); }
+    let fb = fette - 1;
+    for (let f = 2; f < fette; f++) if (hi[f] - lo[f] < Hh * 0.26) { fb = f; break; }
+    mezzo = (fb / fette) * larg;
     // le braccia di sempre aperte come nel disegno: per ogni lato si cerca l'angolo che punta la mano dove sta quella di Muse
     const a = new THREE.Vector3(), c = new THREE.Vector3();
     for (let l = 0; l < 2; l++) {
@@ -160,6 +172,10 @@ export function legaMuse(m: Legabile, pelle: THREE.SkinnedMesh, specie: string, 
       let meglio = -2, ang = 0;
       for (let k = -32; k <= 32; k++) { z.rotation.z = (k / 32) * Math.PI; z.updateWorldMatrix(false, true); const d = m.mani[l].getWorldPosition(c).sub(a).normalize().dot(voluto); if (d > meglio) { meglio = d; ang = z.rotation.z; } }
       z.rotation.z = ang;
+      m.gruppo.updateMatrixWorld(true);
+      const gomito = m.vivo.gomiti[l], su = sk.bones.indexOf(z as THREE.Bone), giu = gomito ? sk.bones.indexOf(gomito as THREE.Bone) : -1;
+      const ossaB = new Set<number>(); z.traverse((o) => { const k = sk.bones.indexOf(o as THREE.Bone); if (k >= 0) ossaB.add(k); });
+      if (su >= 0) braccia.push({ lato, sp: a.clone(), mx, my, su, giu: giu >= 0 ? giu : su, gom: gomito ? gomito.getWorldPosition(c).distanceTo(a) : 1, dir: voluto.clone(), ossa: ossaB });
     }
     aggiorna(); posati();
   }
@@ -167,6 +183,9 @@ export function legaMuse(m: Legabile, pelle: THREE.SkinnedMesh, specie: string, 
   const passo = Math.max(1, Math.floor(n0 / 9000)), cella = 0.06, griglia = new Map<number, number[]>();
   const ch = (x: number, y: number, z: number) => ((Math.floor(x / cella) + 512) * 1024 + Math.floor(y / cella) + 512) * 1024 + Math.floor(z / cella) + 512;
   for (let i = 0; i < n0; i += passo) { const k = ch(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); const l = griglia.get(k); if (l) l.push(i); else griglia.set(k, [i]); }
+  // lo scheletro del modello nuovo: le stesse ossa (quindi gli stessi movimenti), ma con la posa del disegno come riposo.
+  // Così i punti non vanno "riportati indietro" (mescolando rotazioni grandi si storcevano: braccia a mantello).
+  const sk2 = new THREE.Skeleton(sk.bones, sk.bones.map((b) => b.matrixWorld.clone().invert()));
   const fatte: THREE.SkinnedMesh[] = [];
   const peso = new Float32Array(nO), usati: number[] = [], e = new Float32Array(16), mm = new THREE.Matrix4(), v = new THREE.Vector3();
   pezzi.forEach((p, ip) => {
@@ -187,12 +206,31 @@ export function legaMuse(m: Legabile, pelle: THREE.SkinnedMesh, specie: string, 
       for (const b of usati) peso[b] = 0; usati.length = 0;
       for (const [d, j] of vic) { const w = 1 / (d + 1e-4); for (let k = 0; k < 4; k++) { const q = sw.getComponent(j, k); if (!q) continue; const b = si.getComponent(j, k); if (!peso[b]) usati.push(b); peso[b] += w * q; } }
       if (!usati.length) { usati.push(0); peso[0] = 1; }
+      // le braccia: chi sta fuori dal busto, lungo la linea spalla-mano, segue il braccio (e oltre il gomito l'avambraccio);
+      // tutto il resto non deve seguire le braccia per niente (se no restano lembi tirati tra braccio e fianco)
+      for (const B of braccia) {
+        const ax = x * B.lato; let quota = 0;
+        if (ax > 0) {
+          const lungo = (ax - mezzo) / Math.max(0.01, B.mx - mezzo), yB = B.sp.y + (B.my - B.sp.y) * lungo;
+          if (ax > mezzo * 0.85 && y > yB - Hh * 0.14 && y < yB + Hh * 0.14 && y > bV.min.y + Hh * 0.3 && z > B.sp.z - Hh * 0.2) { const q = Math.min(1, Math.max(0, (ax - mezzo * 0.85) / (mezzo * 0.4))); quota = q * q * (3 - 2 * q); }
+        }
+        let somma = 0; for (const b of usati) { if (B.ossa.has(b)) peso[b] = 0; somma += peso[b]; }
+        if (quota > 0) {
+          if (somma <= 0) quota = 1;
+          const d = (x - B.sp.x) * B.dir.x + (y - B.sp.y) * B.dir.y, q = Math.min(1, Math.max(0, (d - B.gom * 0.8) / (B.gom * 0.4))), sotto = q * q * (3 - 2 * q);
+          const tot2 = somma > 0 ? somma * quota / Math.max(1e-6, 1 - quota) : 1; // così il braccio pesa "quota" sul totale
+          const w2 = quota >= 1 ? 1 : tot2;
+          if (quota >= 1) for (const b of usati) peso[b] = 0;
+          for (const [b, w] of [[B.su, w2 * (1 - sotto)], [B.giu, w2 * sotto]] as [number, number][]) { if (w <= 0) continue; if (!usati.includes(b)) usati.push(b); peso[b] += w; }
+        }
+      }
+      if (!usati.some((b) => peso[b] > 0)) peso[usati[0]] = 1;
       usati.sort((b1, b2) => peso[b2] - peso[b1]);
       let tot = 0; for (let k = 0; k < Math.min(4, usati.length); k++) tot += peso[usati[k]];
       e.fill(0);
       for (let k = 0; k < Math.min(4, usati.length); k++) { const b = usati[k], w = peso[b] / tot; I[i * 4 + k] = b; K[i * 4 + k] = w; for (let q = 0; q < 16; q++) e[q] += w * M[b * 16 + q]; }
       // dove sta quel punto quando lo scheletro è a riposo (il contrario della posa del disegno)
-      mm.fromArray(e).invert(); v.set(x, y, z).applyMatrix4(mm);
+      v.set(x, y, z); // resta com'è nel disegno: lo scheletro del modello nuovo ha come riposo proprio questa posa
       R[i * 3] = v.x; R[i * 3 + 1] = v.y; R[i * 3 + 2] = v.z;
     }
     const g = new THREE.BufferGeometry();
@@ -204,7 +242,7 @@ export function legaMuse(m: Legabile, pelle: THREE.SkinnedMesh, specie: string, 
     g.computeVertexNormals();
     const nuova = new THREE.SkinnedMesh(g, p.mat);
     nuova.name = 'pelleMuse'; nuova.castShadow = true; nuova.frustumCulled = false;
-    nuova.bind(sk, new THREE.Matrix4());
+    nuova.bind(sk2, new THREE.Matrix4());
     fatte.push(nuova);
   });
   [...m.zampe, ...m.vivo.gomiti].forEach((o, i) => o.rotation.copy(prima[i]));
