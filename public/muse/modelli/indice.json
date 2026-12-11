@@ -1,0 +1,257 @@
+{
+ "nota": "Modelli 3D ricavati dai disegni di Muse. animali: <specie>_<fase> (e <specie>_adulto_vestito per la divisa); altezza in metri nel gioco; giro = di quanto va girato perché guardi avanti. natura: albero, pino, cespuglio, fungo, pozzo. postazioni: il nome della postazione in lib/mestieri.ts.",
+ "animali": {
+  "volpe_cucciolo": {
+   "file": "volpe_cucciolo.glb",
+   "altezza": 0.62,
+   "giro": -1.5708
+  },
+  "volpe_giovane": {
+   "file": "volpe_giovane.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "volpe_adulto": {
+   "file": "volpe_adulto.glb",
+   "altezza": 1.15,
+   "giro": -1.5708,
+   "arti": true
+  },
+  "volpe_adulto_vestito": {
+   "file": "volpe_adulto_vestito.glb",
+   "altezza": 1.25,
+   "giro": -1.5708,
+   "arti": true
+  },
+  "maiale_cucciolo": {
+   "file": "maiale_cucciolo.glb",
+   "altezza": 0.58,
+   "giro": -1.5708
+  },
+  "maiale_giovane": {
+   "file": "maiale_giovane.glb",
+   "altezza": 0.8,
+   "giro": -1.5708
+  },
+  "maiale_adulto": {
+   "file": "maiale_adulto.glb",
+   "altezza": 1.1,
+   "giro": -1.5708,
+   "arti": true
+  },
+  "maiale_adulto_vestito": {
+   "file": "maiale_adulto_vestito.glb",
+   "altezza": 1.1,
+   "giro": -1.5708,
+   "arti": true
+  },
+  "riccio_cucciolo": {
+   "file": "riccio_cucciolo.glb",
+   "altezza": 0.45,
+   "giro": -1.5708
+  },
+  "riccio_giovane": {
+   "file": "riccio_giovane.glb",
+   "altezza": 0.62,
+   "giro": -1.5708
+  },
+  "riccio_adulto": {
+   "file": "riccio_adulto.glb",
+   "altezza": 0.95,
+   "giro": -1.5708,
+   "arti": true
+  },
+  "riccio_adulto_vestito": {
+   "file": "riccio_adulto_vestito.glb",
+   "altezza": 0.98,
+   "giro": -1.5708,
+   "arti": true
+  }
+ },
+ "natura": {
+  "albero": {
+   "file": "natura_albero.glb",
+   "altezza": 2.9,
+   "giro": -1.5708
+  },
+  "alberello": {
+   "file": "natura_alberello.glb",
+   "altezza": 2.1,
+   "giro": -1.5708
+  },
+  "pino": {
+   "file": "natura_pino.glb",
+   "altezza": 2.7,
+   "giro": -1.5708
+  },
+  "cespuglio": {
+   "file": "natura_cespuglio.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "fungo": {
+   "file": "natura_fungo.glb",
+   "altezza": 0.32,
+   "giro": -1.5708
+  },
+  "castagno": {
+   "file": "natura_castagno.glb",
+   "altezza": 3.9,
+   "giro": -1.5708
+  },
+  "albero_cavo": {
+   "file": "natura_albero_cavo.glb",
+   "altezza": 3.0,
+   "giro": -1.5708
+  },
+  "albero_autunno": {
+   "file": "natura_albero_autunno.glb",
+   "altezza": 2.9,
+   "giro": -1.5708
+  },
+  "albero_inverno": {
+   "file": "natura_albero_inverno.glb",
+   "altezza": 2.9,
+   "giro": -1.5708
+  },
+  "alberello_autunno": {
+   "file": "natura_alberello_autunno.glb",
+   "altezza": 2.1,
+   "giro": -1.5708
+  },
+  "alberello_inverno": {
+   "file": "natura_alberello_inverno.glb",
+   "altezza": 2.1,
+   "giro": -1.5708
+  },
+  "pino_basso": {
+   "file": "natura_pino_basso.glb",
+   "altezza": 1.9,
+   "giro": -1.5708
+  },
+  "pino_neve": {
+   "file": "natura_pino_neve.glb",
+   "altezza": 2.7,
+   "giro": -1.5708
+  },
+  "cespuglio_bacche": {
+   "file": "natura_cespuglio_bacche.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "cespuglio_fiorito": {
+   "file": "natura_cespuglio_fiorito.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  },
+  "tronco": {
+   "file": "natura_tronco.glb",
+   "altezza": 0.55,
+   "giro": -1.5708
+  },
+  "ceppo": {
+   "file": "natura_ceppo.glb",
+   "altezza": 0.5,
+   "giro": -1.5708
+  },
+  "catasta": {
+   "file": "natura_catasta.glb",
+   "altezza": 0.9,
+   "giro": -1.5708
+  },
+  "masso": {
+   "file": "natura_masso.glb",
+   "altezza": 0.75,
+   "giro": -1.5708
+  },
+  "fungo_amanita": {
+   "file": "natura_fungo_amanita.glb",
+   "altezza": 0.32,
+   "giro": -1.5708
+  },
+  "ninfea": {
+   "file": "natura_ninfea.glb",
+   "altezza": 0.12,
+   "giro": -1.5708
+  }
+ },
+ "postazioni": {
+  "madia": {
+   "file": "postazione_madia_pane.glb",
+   "altezza": 1.5,
+   "giro": -1.5708
+  },
+  "pentolone": {
+   "file": "postazione_pentolone.glb",
+   "altezza": 0.95,
+   "giro": -1.5708
+  },
+  "banco-falegname": {
+   "file": "postazione_banco_riccio.glb",
+   "altezza": 0.85,
+   "giro": -1.5708
+  }
+ },
+ "case": {
+  "volpe": {
+   "file": "casa_volpe.glb",
+   "altezza": 4.4,
+   "giro": 4.712
+  },
+  "tasso": {
+   "file": "casa_tasso.glb",
+   "altezza": 2.6,
+   "giro": 4.712
+  },
+  "riccio": {
+   "file": "casa_riccio.glb",
+   "altezza": 2.6,
+   "giro": 4.712
+  },
+  "lepre": {
+   "file": "casa_lepre.glb",
+   "altezza": 3.2,
+   "giro": 4.712
+  },
+  "scoiattolo": {
+   "file": "casa_scoiattolo.glb",
+   "altezza": 4.6,
+   "giro": 4.712
+  },
+  "maiale": {
+   "file": "casa_maiale.glb",
+   "altezza": 3.2,
+   "giro": 4.712
+  },
+  "asino": {
+   "file": "casa_asino.glb",
+   "altezza": 3.2,
+   "giro": 4.712
+  },
+  "cavallo": {
+   "file": "casa_cavallo.glb",
+   "altezza": 3.4,
+   "giro": 4.712
+  },
+  "daino": {
+   "file": "casa_daino.glb",
+   "altezza": 4.4,
+   "giro": 4.712
+  },
+  "mucca": {
+   "file": "casa_mucca.glb",
+   "altezza": 3.4,
+   "giro": 4.712
+  },
+  "papera": {
+   "file": "casa_papera.glb",
+   "altezza": 3.4,
+   "giro": 4.712
+  },
+  "uccellino": {
+   "file": "casa_uccellino.glb",
+   "altezza": 4.0,
+   "giro": 4.712
+  }
+ }
+}

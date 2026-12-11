@@ -4,6 +4,7 @@
 //   i cuccioli restano a quattro zampe;
 // - occhi "da persona": bianco, iride, pupilla, palpebre e sopracciglia che mostrano come si sentono;
 // - tutto l'animale (occhi e orecchie compresi) si disegna in un colpo solo: più leggero di prima.
+import { animaleMuse, legaMuse, muoviMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { hash, rng } from '../lib/caso';
 import type { Animale, Specie } from '../lib/tipi';
@@ -16,9 +17,9 @@ import { Assemblaggio, distGoccia, goccia, Scultura, type Goccia, type PelleFatt
 
 type V = [number, number, number];
 
-interface Mantello { corpo: string; pancia: string; muso: string; zampe: string; extra: string; occhi: string }
+export interface Mantello { corpo: string; pancia: string; muso: string; zampe: string; extra: string; occhi: string }
 // quattro mantelli per specie, ben diversi tra loro (come le varietà vere: volpe rossa, argentata...)
-const MANTI: Record<Specie, Mantello[]> = {
+export const MANTI: Record<Specie, Mantello[]> = {
   volpe: [
     { corpo: '#e8803e', pancia: '#fff3e0', muso: '#fff3e0', zampe: '#6a3f2a', extra: '#fff3e0', occhi: '#3a2214' },
     { corpo: '#e6b04e', pancia: '#fff8e6', muso: '#fff8e6', zampe: '#8a5a2a', extra: '#fffaf0', occhi: '#4a2c10' },
@@ -166,7 +167,7 @@ interface Forma {
   // --- da grande, in piedi ---
   P: { gamba: number; gR: number; torso: V; braccio: number; bR: number; collo: number; testa: number; testaA: number; piedeL: number; muso: number };
 }
-const FORME: Record<Specie, Forma> = {
+export const FORME: Record<Specie, Forma> = {
   volpe: { taglia: 0.92, L: 0.8, H: 0.36, W: 0.34, gamba: 0.3, gR: 0.045, collo: 0.1, colloA: 0.75, testa: 0.5, testaA: 0.05, cranio: [0.98, 0.86, 0.95], muso: { l: 0.36, r: 0.2, punta: 0.075, y: -0.13 }, occhiLato: 0.1, guance: 0.2, piede: 'zampa', alza: 1.25,
     P: { gamba: 0.27, gR: 0.052, torso: [0.2, 0.25, 0.17], braccio: 0.3, bR: 0.048, collo: 0.02, testa: 0.6, testaA: 0.06, piedeL: 0.1, muso: 0.82 } },
   daino: { taglia: 1.08, L: 0.86, H: 0.4, W: 0.34, gamba: 0.5, gR: 0.04, collo: 0.3, colloA: 0.45, testa: 0.54, testaA: 0.2, cranio: [0.92, 0.94, 1], muso: { l: 0.38, r: 0.21, punta: 0.12, y: -0.13 }, occhiLato: 0.4, guance: 0.12, piede: 'zoccolo', alza: 1.2,
@@ -278,6 +279,9 @@ function M(gen: THREE.Matrix4, p: V, s: V | number = 1, r?: V) {
   return gen.clone().multiply(_m.compose(new THREE.Vector3(...p), _q, sc));
 }
 
+/** Proporzioni dei cuccioli (testa grande, muso corto, occhioni). Le cambia solo la pagina di prova anteprima-muse. */
+export const PROPORZIONI = { testaCucciolo: 1.3, musoCucciolo: 0.68, occhiCucciolo: 1.18, corpoCucciolo: 0.82, occhiAdulto: 1, anatomia: false };
+
 /** Il corvo narratore: fatto come gli uccellini del villaggio, ma più grande, nero-blu e col becco lungo. */
 const MANTO_CORVO: Mantello = { corpo: '#2e3142', pancia: '#4a4f6a', muso: '#454a63', zampe: '#e0a040', extra: '#23252f', occhi: '#8a5a20' };
 
@@ -297,9 +301,9 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   // corporatura: rotondetto, normale o slanciato (tre forme per specie: la pelle si prepara una volta sola per ognuna)
   const formaQ = asp.forma < -0.33 ? -0.7 : asp.forma > 0.33 ? 0.7 : 0;
   const folta = t.segno === 'codaM extra folta';
-  const kTesta = piccolo ? (uccello ? 1.12 : 1.3) : a.fase === 'giovane' ? 1.06 : 1;
-  const kMuso = (piccolo ? 0.68 : a.fase === 'giovane' ? 0.9 : 1) * (bipede ? P.muso : 1);
-  const kOcchi = piccolo ? 1.18 : 1;
+  const kTesta = piccolo ? (uccello ? 1.12 : PROPORZIONI.testaCucciolo) : a.fase === 'giovane' ? 1.06 : 1;
+  const kMuso = (piccolo ? PROPORZIONI.musoCucciolo : a.fase === 'giovane' ? 0.9 : 1) * (bipede ? P.muso : 1);
+  const kOcchi = piccolo ? PROPORZIONI.occhiCucciolo : PROPORZIONI.occhiAdulto;
 
   const gruppo = new THREE.Group();
   const corpo = new THREE.Group();
@@ -324,7 +328,7 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
 
   // misure
   const tw = P.torso[0] * (1 - formaQ * 0.07), th = P.torso[1] * (1 + formaQ * 0.03), td = P.torso[2] * (1 - formaQ * 0.07);
-  const kC = piccolo ? 0.82 : 1;
+  const kC = piccolo ? PROPORZIONI.corpoCucciolo : 1;
   const L = F.L * kC * (1 + formaQ * 0.05), H = F.H * kC * (1 - formaQ * 0.05), W = F.W * kC * (1 - formaQ * 0.07);
   const gambaQ = F.gamba * (piccolo ? (zoccoli ? 0.92 : 0.82) : 1);
   const yB = gambaQ + H * 0.42; // (cucciolo) altezza del centro del corpo
@@ -409,6 +413,8 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
       const lz = yB - H * 0.1;
       S = [s * W * 0.3, lz, L * 0.26]; E = [s * W * 0.3, lz * 0.5, L * 0.27]; Wp = [s * W * 0.3, gR, L * 0.26];
       A = [s * W * 0.3, lz, -L * 0.24]; G = [s * W * 0.31, lz * 0.5, -L * 0.22]; Cv = [s * W * 0.31, gR, -L * 0.25];
+      // anatomia vera (prova di Muse): il ginocchio dietro va in avanti, il garretto indietro
+      if (PROPORZIONI.anatomia) { G = [s * W * 0.31, lz * 0.55, -L * 0.13]; Cv = [s * W * 0.31, gR, -L * 0.27]; }
     }
     arti.push({ s, S, E, Wp, A, G, Cv });
   }
@@ -480,6 +486,32 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
       sc.uovo([(S[0] + E[0]) / 2, (S[1] + E[1]) / 2, (S[2] + E[2]) / 2 - 0.02], [0.04, th * 0.34, td * 0.42], I(zampe[i]), C_ALI, 0.03, new THREE.Euler(-0.5, 0, s * 0.12));
       sc.uovo([(Wp[0] + E[0]) / 2, (Wp[1] + E[1]) / 2, (Wp[2] + E[2]) / 2], [0.034, th * 0.3, td * 0.34], I(gomiti[i]), C_ALI, 0.03, new THREE.Euler(-0.75, 0, s * 0.1));
     }
+  } else if (bipede && PROPORZIONI.anatomia) {
+    // anatomia "cartonato-realistica" (prova di Muse): torace, vita, bacino; braccia e gambe con articolazioni, dita
+    sc.uovo([0, cY + th * 0.18, 0.012], [tw * 1.0, th * 0.66, td * 0.98], I(petto), C_CORPO, 0.05);
+    sc.uovo([0, cY - th * 0.42, 0.0], [tw * 0.78, th * 0.46, td * 0.84], I(petto), C_CORPO, 0.06);
+    sc.uovo([0, hipY + th * 0.3, -0.005], [tw * 0.92, th * 0.42, td * 0.95], I(bacino), C_CORPO, 0.06);
+    const rc = Math.min(tw * 0.5, sT * 0.26);
+    sc.cono(colloBase, [pernoP[0], pernoP[1] + lCollo * 0.6, pernoP[2]], rc * 1.25, rc * 0.92, I(perno), C_CORPO, 0.07);
+    for (const { s, S, E, Wp, A, G, Cv } of arti) {
+      const i = s < 0 ? 0 : 1;
+      sc.cono(S, E, bR * 1.3, bR * 0.82, I(zampe[i]), C_CORPO, 0.035);
+      sc.palla(E, bR * 0.86, I(gomiti[i]), C_CORPO, 0.02);
+      sc.cono(E, Wp, bR * 0.92, bR * 0.66, I(gomiti[i]), colArto, 0.025);
+      const man: V = [Wp[0] + s * 0.004, Wp[1] - bR * 0.45, Wp[2] + 0.012];
+      sc.uovo(man, [bR * 0.95, bR * 1.05, bR * 0.8], I(gomiti[i]), zoccoli ? C_ZOCCOLO : colArto, 0.02);
+      if (!zoccoli) for (const d of [-1, 0, 1]) sc.palla([man[0] + d * bR * 0.45, man[1] - bR * 0.85, man[2] + bR * 0.25], bR * 0.34, I(gomiti[i]), colArto, 0.012);
+      // coscia piena, ginocchio, polpaccio che si assottiglia, caviglia sottile
+      const Gk: V = [G[0], G[1], G[2] + 0.03];
+      sc.cono(A, Gk, gR * 1.7, gR * 0.95, I(zampe[2 + i]), C_CORPO, 0.04);
+      sc.palla(Gk, gR * 0.98, I(ginocchia[i]), colArto, 0.02);
+      sc.cono(Gk, [Cv[0], Cv[1] + gR * 0.6, Cv[2] - 0.02], gR * 1.08, gR * 0.62, I(ginocchia[i]), colArto, 0.025);
+      if (zoccoli) sc.cono([Cv[0], gR * 0.9, 0.0], [Cv[0], gR * 0.88, P.piedeL], gR * 1.1, gR * 1.02, I(ginocchia[i]), C_ZOCCOLO, 0.02);
+      else {
+        sc.cono([Cv[0], gR * 0.8, -0.01], [Cv[0] + s * 0.01, gR * 0.7, P.piedeL * 0.85], gR * 0.95, gR * 0.85, I(ginocchia[i]), colArto, 0.02);
+        for (const d of [-1, 0, 1]) sc.palla([Cv[0] + s * 0.01 + d * gR * 0.55, gR * 0.5, P.piedeL * 0.85 + gR * 0.55], gR * 0.38, I(ginocchia[i]), colArto, 0.012);
+      }
+    }
   } else if (bipede) {
     // il busto a pera: è la stessa forma su cui si appoggiano i vestiti
     sc.uovo([0, cY, 0], [tw, th, td], I(petto), C_CORPO, 0.05);
@@ -495,6 +527,33 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
       sc.cono(G, Cv, gR * 1.04, gR * 0.98, I(ginocchia[i]), colArto, 0.03);
       if (zoccoli) sc.cono([Cv[0], gR * 0.9, 0.0], [Cv[0], gR * 0.88, P.piedeL], gR * 1.16, gR * 1.08, I(ginocchia[i]), C_ZOCCOLO, 0.02);
       else sc.cono([Cv[0], gR * 0.95, 0.0], [Cv[0] + s * 0.012, gR * 0.82, P.piedeL], gR * 1.1, gR * 1.02, I(ginocchia[i]), colArto, 0.03);
+    }
+  } else if (PROPORZIONI.anatomia) {
+    // cucciolo "cartonato-realistico" (prova di Muse): torace profondo, pancia raccolta, groppa; zampe con gomito, ginocchio, garretto e dita
+    sc.uovo([0, yB + H * 0.06, L * 0.2], [W * 0.5, H * 0.56, L * 0.3], I(petto), C_CORPO, 0.06);
+    sc.uovo([0, yB + H * 0.02, -L * 0.02], [W * 0.44, H * 0.42, L * 0.32], I(tronco), C_CORPO, 0.07);
+    sc.uovo([0, yB + H * 0.06, -L * 0.27], [W * 0.47, H * 0.48, L * 0.25], I(bacino), C_CORPO, 0.06);
+    const rc = Math.min(W * 0.36, sT * 0.28);
+    sc.cono(colloBase, pernoP, rc * 1.3, rc * 0.95, I(perno), C_CORPO, 0.07);
+    for (const { s, S, E, Wp, A, G, Cv } of arti) {
+      const i = s < 0 ? 0 : 1;
+      // davanti: spalla larga, gomito, avambraccio sottile
+      sc.cono([S[0], S[1] + 0.02, S[2]], E, gR * 1.7, gR * 0.95, I(zampe[i]), C_CORPO, 0.045);
+      sc.palla(E, gR * 0.95, I(gomiti[i]), colArto, 0.02);
+      sc.cono(E, Wp, gR * 0.95, gR * 0.72, I(gomiti[i]), colArto, 0.025);
+      // dietro: coscia piena fino al ginocchio, poi stinco indietro fino al garretto e giù al piede
+      const Hk: V = [Cv[0], gR + (G[1] - gR) * 0.42, Cv[2] - L * 0.03];
+      sc.cono([A[0], A[1] + 0.02, A[2]], G, gR * 2.0, gR * 1.0, I(zampe[2 + i]), C_CORPO, 0.05);
+      sc.cono(G, Hk, gR * 1.0, gR * 0.72, I(ginocchia[i]), colArto, 0.025);
+      sc.cono(Hk, [Cv[0], gR, Cv[2]], gR * 0.72, gR * 0.66, I(ginocchia[i]), colArto, 0.02);
+      for (const [P0, osso] of [[Wp, gomiti[i]], [Cv, ginocchia[i]]] as [V, THREE.Object3D][]) {
+        if (zoccoli) {
+          for (const d of [-1, 1]) sc.uovo([P0[0] + d * gR * 0.38, gR * 0.62, P0[2] + gR * 0.35], [gR * 0.42, gR * 0.62, gR * 0.62], I(osso), C_ZOCCOLO, 0.015);
+        } else {
+          sc.uovo([P0[0], gR * 0.62, P0[2] + gR * 0.4], [gR * 0.95, gR * 0.62, gR * 1.05], I(osso), colArto, 0.02);
+          for (const d of [-1, 0, 1]) sc.palla([P0[0] + d * gR * 0.55, gR * 0.4, P0[2] + gR * 1.2], gR * 0.36, I(osso), colArto, 0.012);
+        }
+      }
     }
   } else {
     // cucciolo a quattro zampe: un corpo morbido, il sedere tondo, le zampe corte e cicciotte
@@ -553,7 +612,7 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   if (a.specie === 'volpe') for (const s of [-1, 1]) sc.cono(hu(s * 0.22, -0.16, 0.1), hu(s * 0.44, -0.24, 0.02), rT(0.16), rT(0.05), iT, C_TESTA, 0.05);
 
   // ---------- la pelle: si prepara una volta per forma, poi si colora per ogni animale ----------
-  const chiave = [corvo ? 'corvo' : a.specie, piccolo ? 'c' : a.fase === 'giovane' ? 'g' : 'a', formaQ, folta ? 'f' : ''].join('|');
+  const chiave = [corvo ? 'corvo' : a.specie, piccolo ? 'c' : a.fase === 'giovane' ? 'g' : 'a', formaQ, folta ? 'f' : '', PROPORZIONI.anatomia ? 'an' : ''].join('|');
   let pelle = PELLI.get(chiave);
   if (!pelle) PELLI.set(chiave, (pelle = sc.costruisci(CELLA)));
 
@@ -867,7 +926,7 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
     case 'cavallo': orecchio(s, [s * 0.2, 0.34, -0.14], { l: 0.28, w: 0.09, e: 0.6, fuori: cFuori, dentro: col('#f0c8b8') }, [0, s * 0.2, -s * 0.12]); break;
     case 'asino': orecchio(s, [s * 0.2, 0.32, -0.14], { l: piccolo ? 0.5 : 0.66, w: 0.12, e: 0.85, fuori: cFuori, dentro: col('#f2e4dc'), punta: col(p.extra), quantaPunta: 0.18 }, [-0.1, s * 0.25, -s * 0.34]); floscio = 0.7; break;
     case 'mucca': orecchio(s, [s * 0.38, 0.14, -0.1], { l: 0.3, w: 0.11, e: 0.9, fuori: cFuori, dentro: col('#f4b0b8') }, [0, s * 0.3, -s * 1.5]); floscio = 0.5; break;
-    case 'maiale': orecchio(s, [s * 0.28, 0.3, -0.02], { l: 0.3, w: 0.17, e: 0.55, fuori: cFuori, dentro: col(varia(p.muso, 0, 0.05)) }, [0.7, s * 0.2, -s * 0.5]); floscio = 0.6; break;
+    case 'maiale': if (PROPORZIONI.anatomia) { orecchio(s, [s * 0.3, 0.28, 0.02], { l: 0.42, w: 0.27, e: 0.5, fuori: cFuori, dentro: col(varia(p.muso, 0, 0.05)) }, [1.25, s * 0.35, -s * 0.85]); floscio = 0.9; break; } orecchio(s, [s * 0.28, 0.3, -0.02], { l: 0.3, w: 0.17, e: 0.55, fuori: cFuori, dentro: col(varia(p.muso, 0, 0.05)) }, [0.7, s * 0.2, -s * 0.5]); floscio = 0.6; break;
   }
 
   // ---------- pezzi fatti a parte che fanno comunque parte del corpo (entrano nella stessa forma) ----------
@@ -1364,6 +1423,18 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   rifinisci(m, 0, 0);
   aggiornaMestiere(m, a.mestiere);
   gruppo.userData.id = a.id;
+  // PROVA (?muse): se c'è il modello ricavato dal disegno di Muse, si vede quello; il corpo di sempre resta sotto, nascosto,
+  // così il resto del gioco (dove guarda, dove tiene gli attrezzi, quanto è alto) continua a funzionare uguale
+  const legato = !corvo && legaMuse(m, pelleM, a.specie, a.fase, divisa);
+  if (legato) { posa(m, 0); rifinisci(m, 0, 0); }
+  const muse = corvo || legato ? null : animaleMuse(a.specie, a.fase, divisa);
+  if (muse) {
+    muse.scale.setScalar(t.taglia);
+    corpo.visible = false;
+    gruppo.add(muse);
+    gruppo.userData.muse = muse;
+    gruppo.userData.museY0 = corpo.position.y;
+  }
   return m;
 }
 
@@ -1525,6 +1596,8 @@ export function rifinisci(m: ModelloAnimale, dt: number, t: number) {
     v.sguardoY = fermo ? 0 : (Math.random() * 2 - 1) * 0.14;
   }
   posaViso(m, t, dt);
+  // PROVA (?muse): il modello di Muse copia i movimenti che il gioco ha appena dato al corpo di sempre
+  if (m.gruppo.userData.muse) muoviMuse(m.gruppo, dt, t, m);
 }
 
 function posaViso(m: ModelloAnimale, t: number, dt = 1) {

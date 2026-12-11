@@ -1,6 +1,7 @@
 // Modelli costruiti in codice, stile "libro illustrato" morbido.
 // Cuccioli secondo lo schema infantile (Lorenz): testa più grande del corpo, fronte alta,
 // occhi grandi e bassi, guance piene, naso e bocca piccoli, zampe corte e tozze.
+import { MUSE, casaMuse, naturaMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash, rng } from '../lib/caso';
@@ -240,6 +241,8 @@ let _corteccia: THREE.MeshToonMaterial | null = null;
 export const corteccia = () => (_corteccia ??= mat('#ffffff', { map: texture(64, macchie(['#8a5a36', '#6d4428', '#a06a40'], 1, 11)) }));
 
 export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Group {
+  const muse = naturaMuse(['albero', 'alberello', 'albero', 'albero_cavo', 'alberello', 'albero'][Math.abs(tinta) % 6], scala) ?? naturaMuse('albero', scala);
+  if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.16, 0.24, 1.2, 8), corteccia(), 0, 0.6, 0));
   // chioma a nuvola: tante palle morbide
@@ -252,6 +255,8 @@ export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Grou
 }
 
 export function creaPino(scala = 1, conContorno = true): THREE.Group {
+  const muse = (MUSE.stagione === 'inverno' ? naturaMuse('pino_neve', scala) : null) ?? (scala < 0.9 ? naturaMuse('pino_basso', scala * 1.3) : null) ?? naturaMuse('pino', scala);
+  if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.12, 0.16, 0.6, 8), corteccia(), 0, 0.3, 0));
   for (const [y, r, h] of [[0.9, 0.85, 1.1], [1.5, 0.65, 0.95], [2.0, 0.42, 0.8]]) g.add(mesh(geo.cono(r, h, 10), mat('#3d7550', { rim: 0.2 }), 0, y, 0));
@@ -276,6 +281,8 @@ export function creaFiore(colore: string): THREE.Group {
 // ---------- castagno e castagne ----------
 
 export function creaCastagno(): THREE.Group {
+  const museC = naturaMuse('castagno', 1);
+  if (museC) return museC;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.28, 0.42, 1.8, 10), corteccia(), 0, 0.9, 0));
   for (const [x, y, z, r] of [[0, 2.5, 0, 1.2], [0.8, 2.1, 0.3, 0.85], [-0.85, 2.2, -0.1, 0.9], [0.2, 3.1, -0.2, 0.85], [-0.3, 2.0, 0.75, 0.75], [0.4, 2.2, -0.8, 0.8]])
@@ -309,6 +316,8 @@ export function creaCanna(): THREE.Group {
 // ---------- natura selvatica della radura ----------
 
 export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
+  const muse = naturaMuse(['cespuglio', 'cespuglio_bacche', 'cespuglio_fiorito'][Math.abs(tinta) % 3], scala) ?? naturaMuse('cespuglio', scala);
+  if (muse) return muse;
   const g = new THREE.Group();
   for (const [x, y, z, r] of [[0, 0.35, 0, 0.45], [0.35, 0.28, 0.1, 0.33], [-0.32, 0.27, 0.05, 0.35], [0.05, 0.3, 0.32, 0.3]])
     g.add(mesh(geo.palla(r, 10), chioma(tinta + 1), x, y, z));
@@ -323,7 +332,10 @@ export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
   return g;
 }
 
+let contaFunghi = 0;
 export function creaFungo(scala = 1): THREE.Group {
+  const muse = naturaMuse(contaFunghi++ % 3 === 2 ? 'fungo_amanita' : 'fungo', scala) ?? naturaMuse('fungo', scala);
+  if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.05, 0.07, 0.2, 8), mat('#f4ead8'), 0, 0.1, 0));
   const cappello = mesh(geo.palla(0.14, 10), mat('#c8402e', { rim: 0.3 }), 0, 0.2, 0);
@@ -340,6 +352,8 @@ export function creaFungo(scala = 1): THREE.Group {
 }
 
 export function creaTronco(): THREE.Group {
+  const museT = naturaMuse('tronco', 1);
+  if (museT) return museT;
   const g = new THREE.Group();
   const t = mesh(geo.cil(0.22, 0.25, 1.6, 10), corteccia(), 0, 0.22, 0);
   t.rotation.z = Math.PI / 2;
@@ -358,6 +372,7 @@ export function creaTronco(): THREE.Group {
 
 /** Ciuffi d'erba alta: tanti fili sottili che spuntano dal prato. */
 export function creaCiuffo(scala = 1): THREE.Group {
+  if (MUSE.attivo) return ciuffoMuse(scala);
   const g = new THREE.Group();
   const m = mat('#5f9a44', { rim: 0.2, side: THREE.DoubleSide });
   for (let i = 0; i < 7; i++) {
@@ -370,7 +385,49 @@ export function creaCiuffo(scala = 1): THREE.Group {
   return g;
 }
 
-export function creaSasso(scala = 1): THREE.Mesh {
+// PROVA (?muse): ciuffo come nei disegni di Muse, foglie larghe e piegate, scure sotto e chiare in punta
+let _foglia: THREE.BufferGeometry | null = null;
+function foglia(): THREE.BufferGeometry {
+  if (_foglia) return _foglia;
+  const P: number[] = [], I: number[] = [], N = 5;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, l = 0.034 * (1 - t * t) + 0.003, y = t * 0.5, z = t * t * 0.22;
+    P.push(-l, y, z, l, y, z);
+    if (i < N) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex(I); g.computeVertexNormals();
+  return (_foglia = g);
+}
+let contaCiuffi = 0;
+function ciuffoMuse(scala: number): THREE.Group {
+  const g = new THREE.Group();
+  const k = contaCiuffi++;
+  const tinte = ['#3f7a34', '#5c9a40', '#86b84e', '#a9c95c'];
+  const n = 9 + (k % 4);
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.39996 + k, fuori = 0.25 + (i / n) * 0.75; // al centro dritte e alte, fuori basse e aperte
+    const f = mesh(foglia(), mat(tinte[(i + k) % 4], { rim: 0.15, side: THREE.DoubleSide }), Math.sin(a) * 0.05 * fuori, 0, Math.cos(a) * 0.05 * fuori);
+    f.rotation.set(0.15 + fuori * 0.55, a, 0, 'YXZ');
+    f.scale.set(0.8 + (i % 3) * 0.25, 1.15 - fuori * 0.5 + (i % 2) * 0.15, 1);
+    g.add(f);
+  }
+  // un ciuffo su tre ha due o tre margheritine, come nel prato dipinto
+  if (k % 3 === 0) for (let i = 0; i < 2 + (k % 2); i++) {
+    const a = i * 2.1 + k, d = 0.16 + i * 0.05;
+    g.add(mesh(geo.cil(0.008, 0.008, 0.2, 4), mat('#5c9a40', { rim: 0 }), Math.cos(a) * d, 0.1, Math.sin(a) * d));
+    const corolla = mesh(geo.cil(0.045, 0.03, 0.012, 7), mat('#fbf8ec', { rim: 0 }), Math.cos(a) * d, 0.2, Math.sin(a) * d);
+    g.add(corolla, mesh(geo.palla(0.018, 6), mat('#f2c53d', { rim: 0 }), Math.cos(a) * d, 0.208, Math.sin(a) * d));
+  }
+  unisciPezzi(g);
+  g.scale.setScalar(scala * 0.62);
+  return g;
+}
+
+export function creaSasso(scala = 1): THREE.Object3D {
+  const museS = naturaMuse('masso', scala * 0.8);
+  if (museS) return museS;
   const s = mesh(new THREE.DodecahedronGeometry(0.4, 1), mat('#b4aea4', { rim: 0.3 }));
   s.scale.set(scala * 1.2, scala * 0.7, scala);
   s.position.y = 0.15 * scala;
@@ -686,6 +743,8 @@ export function creaPonticello(): THREE.Group {
 }
 
 export function creaPozzo(): THREE.Group {
+  const muse = naturaMuse('pozzo', 1);
+  if (muse) return muse;
   const g = new THREE.Group();
   g.add(ombra(1));
   const muro = mesh(geo.cil(0.6, 0.65, 0.7, 16), pietra(), 0, 0.35, 0);
@@ -1193,6 +1252,16 @@ export function creaCasaAnimale(specie: Specie, emozione: Emozione, fase: Fase, 
   dettagliCasa(g, { vetro, porta, tetto, colore: c.tetto, muro: c.muro });
 
   // insegna del mestiere sopra la porta, con la scritta; davanti il bancone e gli attrezzi del mestiere
+  // PROVA (?muse): la casa ricavata dal disegno di Muse al posto di quella di sempre (insegna, attrezzi e giardino restano)
+  const casaM = casaMuse(specie);
+  if (casaM) {
+    g.clear();
+    g.add(ombra(1.9));
+    casaM.scale.setScalar(0.62 + Math.min(4, livelloCasa) * 0.05);
+    g.add(casaM);
+    fronte = new THREE.Box3().setFromObject(casaM).max.z;
+    altPorta = 0;
+  }
   if (mestiere) {
     const ins = creaInsegnaMestiere(mestiere);
     // sopra la porta; dove il tetto sporge (riccio, lepre) appoggiata sul tetto, sullo scoiattolo appesa sotto la piattaforma
@@ -1213,7 +1282,7 @@ export function creaCasaAnimale(specie: Specie, emozione: Emozione, fase: Fase, 
   void fase;
   g.add(creaGiardinetto(emozione, c, fronte));
   if (ampliamenti.length) creaAmpliamenti(g, specie, ampliamenti, c, fronte);
-  if (livelloCasa >= 2) miglioraCasa(g, specie, c, livelloCasa, fronte, altPorta);
+  if (livelloCasa >= 2 && !casaM) miglioraCasa(g, specie, c, livelloCasa, fronte, altPorta);
   unisciPezzi(g); // tutti i dettagli in pochi pezzi: la casa è ricca ma leggera da disegnare
   return contorno(g);
 }

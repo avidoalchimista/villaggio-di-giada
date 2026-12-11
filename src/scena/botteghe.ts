@@ -1,6 +1,7 @@
 // Le botteghe dei mestieri: l'insegna con la scritta sopra la porta, il bancone col tendone a strisce
 // (per chi vende qualcosa) e gli attrezzi del mestiere fuori dalla porta. Si aggiungono alla casa
 // dell'animale (creaCasaAnimale in modelli.ts), che ha la forma della sua specie.
+import { postazioneMuse } from './modelliMuse';
 import * as THREE from 'three';
 import { defMestiere, type DefMestiere } from '../lib/mestieri';
 import { creaFiore, creaLanterna, creaPino, geo, mat, mesh, unisciPezzi, varia } from './modelli';
@@ -597,6 +598,8 @@ function tavolo(g: THREE.Group, w = 1.15, h = 0.7, p = 0.55, piano?: THREE.Mater
 export function creaPostazione(id: string, d: DefMestiere): THREE.Group {
   const g = new THREE.Group();
   g.add(ombra(0.7));
+  const muse = postazioneMuse(id); // PROVA (?muse): la postazione ricavata dal disegno di Muse
+  if (muse) { g.add(muse); return g; }
   const h = 0.7;
   const sopra = (o: THREE.Object3D, x = 0, z = 0, y = h) => add(g, o, x, y, z);
   switch (id) {
