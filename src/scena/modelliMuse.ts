@@ -60,7 +60,7 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
     ...['erba-lontana', 'erba-prato', 'terra-battuta', 'sentiero-sassi', 'sentiero-mattoni'].map(tex),
     ...Object.entries(indice.natura ?? {}).map(([k, v]) => carica('natura:' + k, v)),
     ...Object.entries(indice.postazioni ?? {}).map(([k, v]) => carica('postazione:' + k, v)),
-    ...Object.entries(indice.animali ?? {}).map(([k, v]) => carica('animale:' + k, v)),
+    ...(MUSE.animali ? Object.entries(indice.animali ?? {}).map(([k, v]) => carica('animale:' + k, v)) : []), // solo per la vecchia prova
     ...Object.entries(indice.case ?? {}).map(([k, v]) => carica('casa:' + k, v)),
   ]);
   MUSE.pronto = true;

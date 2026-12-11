@@ -172,6 +172,7 @@ interface Abitante {
   percorsoPer?: THREE.Vector3; // la meta per cui è stato pensato il percorso
   prossimaStrada?: number; // secondi prima di poter ripensare la strada
   notteFermo?: number; // di notte: quante volte è rimasto bloccato tornando a casa
+  inCasa?: THREE.Sprite[]; // dorme dentro la sua casa: lui non si vede, sopra il tetto salgono le «z»
   dormeQui?: { qui: THREE.Vector3; casa: THREE.Vector3 }; // non è riuscito ad arrivare alla porta: dorme qui vicino
   tentativi?: number; // quante volte è rimasto bloccato andando alla stessa meta
   stradaFineNo?: number; // fino a quando non riprova a cercare la strada a quadretti piccoli
@@ -1257,6 +1258,7 @@ export class Scena {
   private togliAbitante(id: string) {
     const ab = this.abitanti.get(id);
     if (!ab) return;
+    this.esceDiCasa(ab);
     this.scene.remove(ab.m.gruppo);
     this.abitanti.delete(id);
   }
@@ -1288,6 +1290,36 @@ export class Scena {
       ab.z.forEach((z) => ab.m.gruppo.remove(z));
       ab.z = [];
     }
+  }
+
+  /**
+   * Chi ha una casa dorme dentro (Avido: «devono dormire nelle case», non per terra davanti alla porta):
+   * l'animale sparisce dal prato e sopra il tetto salgono le «z». Dice se è andata così.
+   */
+  private dormeInCasa(ab: Abitante, t: number): boolean {
+    const b = this.botteghe.get(ab.dati.id);
+    if (!b) return false;
+    if (!ab.inCasa) {
+      ab.inCasa = [0, 1, 2].map((i) => { const z = spriteTesto('z', '#ffffff'); z.scale.setScalar(0.4 + i * 0.12); this.scene.add(z); return z; });
+      if (ab.attivita) this.fineAttivita(ab);
+      if (ab.amico) { const c = this.abitanti.get(ab.amico); if (c) c.amico = null; ab.amico = null; }
+      b.userData.tetto ??= new THREE.Box3().setFromObject(b).max.y - b.position.y;
+    }
+    ab.m.gruppo.visible = false;
+    const alto = b.position.y + ((b.userData.tetto as number) || 3) * 0.8;
+    ab.inCasa.forEach((z, i) => {
+      const f = (t * 0.35 + i / 3) % 1;
+      z.position.set(b.position.x + 0.3 + f * 0.5, alto + f * 1.4, b.position.z);
+      z.material.opacity = Math.min(1, f * 6) * (1 - f);
+    });
+    return true;
+  }
+
+  private esceDiCasa(ab: Abitante) {
+    if (!ab.inCasa) return;
+    ab.inCasa.forEach((z) => this.scene.remove(z));
+    ab.inCasa = undefined;
+    ab.m.gruppo.visible = true;
   }
 
   private dormi(ab: Abitante, dt: number, t: number) {
@@ -2773,12 +2805,14 @@ export class Scena {
     const chiusi = ab.ammicca < 0.12 && ab.ammicca > 0;
     if (ab.ammicca <= 0) ab.ammicca = 2 + Math.random() * 4;
     for (const o of ab.m.occhi) o.scale.y = ab.dati.addormentato ? 0.12 : chiusi ? 0.15 : 1;
+    if (ab.inCasa && (this.pescata?.id === ab.dati.id || this.gita?.id === ab.dati.id || this.aFunghi.has(ab.dati.id))) this.esceDiCasa(ab);
     if (this.pescata?.id === ab.dati.id) return; // pesca: lo muove pesca3d.ts
     if (this.gita?.id === ab.dati.id) { g.visible = false; return; } // è via in escursione (vedi gita3d.ts)
     if (this.aFunghi.has(ab.dati.id)) { this.vaNelBosco(ab, dt); return; } // è a cercare funghi
 
     if (ab.dati.addormentato) {
-      this.dormi(ab, dt, t);
+      if (!ab.inCasa && this.botteghe.has(ab.dati.id)) g.position.copy(this.casa(ab)); // quando si sveglierà uscirà dalla porta
+      if (!this.dormeInCasa(ab, t)) this.dormi(ab, dt, t);
       return;
     }
     // ---- la divisa: si mette per le ore di lavoro, si toglie per pranzo e la sera ----
@@ -2791,18 +2825,20 @@ export class Scena {
       // (chi proprio non riesce ad arrivare alla porta si addormenta lì vicino, invece di spingere tutta la notte)
       if (ab.dormeQui && (ab.dormeQui.casa.distanceTo(casa) > 0.5 || ab.dormeQui.qui.distanceTo(g.position) > 0.6)) ab.dormeQui = undefined;
       if (g.position.distanceTo(casa) < 0.25 || ab.dormeQui) {
+        if (this.dormeInCasa(ab, t)) return;
         if (!ab.z.length) this.zeta(ab, true);
         for (const o of ab.m.occhi) o.scale.y = 0.12;
         this.dormi(ab, dt, t);
         return;
       }
+      this.esceDiCasa(ab);
       // (se Giada ha spostato la casa mentre dormiva: si sveglia e la raggiunge)
       if (ab.z.length) this.zeta(ab, false);
       if (ab.amico) { const b = this.abitanti.get(ab.amico); if (b) b.amico = null; ab.amico = null; }
       if (ab.attivita) this.fineAttivita(ab);
       ab.meta = casa;
       ab.pausa = 0;
-    } else { if (ab.z.length) this.zeta(ab, false); ab.dormeQui = undefined; ab.notteFermo = 0; }
+    } else { this.esceDiCasa(ab); if (ab.z.length) this.zeta(ab, false); ab.dormeQui = undefined; ab.notteFermo = 0; }
     ab.m.corpo.rotation.z = THREE.MathUtils.lerp(ab.m.corpo.rotation.z, 0, dt * 4);
     if (!ab.attivita) ab.m.corpo.rotation.x = THREE.MathUtils.lerp(ab.m.corpo.rotation.x, 0, dt * 4);
 

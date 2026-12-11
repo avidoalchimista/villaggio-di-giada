@@ -11,15 +11,20 @@ preparaInstallazione();
 // solo in sviluppo: accesso alle funzioni dalla console per le prove
 if (import.meta.env.DEV) import('./lib/app.svelte').then((m) => ((window as unknown as Record<string, unknown>).villaggio = m));
 
-// PROVA della grafica di Muse (spenta di suo): con ?muse nell'indirizzo il gioco usa i modelli 3D ricavati dai suoi disegni
+// Il mondo dai disegni di Muse (alberi, cespugli, sassi, case, prato): approvato da Avido l'11 dicembre 2026.
+// Gli animali restano quelli di sempre. Con ?muse=no si rivede il mondo di prima; ?muse=animali è la vecchia prova degli animali nuovi.
 async function parti() {
-  if (new URLSearchParams(location.search).has('muse')) {
-    const { MUSE, caricaModelliMuse } = await import('./scena/modelliMuse');
-    MUSE.attivo = true;
-    { const q = new URLSearchParams(location.search).get('stagione'), m = new Date().getMonth(); MUSE.stagione = q === 'autunno' || q === 'inverno' ? q : q ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''; }
-    MUSE.animali = new URLSearchParams(location.search).get('muse') === 'animali'; // gli animali nuovi solo con ?muse=animali
-    await caricaModelliMuse();
+  const q = new URLSearchParams(location.search);
+  if (q.get('muse') !== 'no') {
+    try {
+      const { MUSE, caricaModelliMuse } = await import('./scena/modelliMuse');
+      MUSE.attivo = true;
+      { const st = q.get('stagione'), m = new Date().getMonth(); MUSE.stagione = st === 'autunno' || st === 'inverno' ? st : st ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''; }
+      MUSE.animali = q.get('muse') === 'animali';
+      await caricaModelliMuse();
+    } catch { /* senza rete e senza copia in memoria: resta il mondo di prima */ }
   }
+  document.getElementById('attesa')?.remove();
   mount(App, { target: document.getElementById('app')! });
 }
 void parti();
