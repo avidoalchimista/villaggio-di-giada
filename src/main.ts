@@ -5,7 +5,17 @@ import { preparaInstallazione } from './lib/telefono';
 import '@fontsource-variable/nunito';
 import './stile.css';
 
-registerSW({ immediate: true });
+// L'app installata sul telefono resta aperta in sottofondo per giorni: così non si accorgeva delle versioni nuove.
+// Ogni volta che Giada torna sul gioco si controlla se ce n'è una, e appena è scaricata la pagina si ricarica da sola.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, r) {
+    if (!r) return;
+    const controlla = () => { if (navigator.onLine) void r.update().catch(() => {}); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') controlla(); });
+    window.addEventListener('online', controlla);
+  },
+});
 preparaInstallazione();
 
 // solo in sviluppo: accesso alle funzioni dalla console per le prove
