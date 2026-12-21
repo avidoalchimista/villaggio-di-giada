@@ -42,8 +42,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             mkdir -p prova
-            adb install -r public/villaggio-di-giada.apk || adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            adb shell dumpsys package it.villaggiodigiada.app | grep -E "versionCode|versionName" | head -2
+            adb install -r public/villaggio-di-giada.apk
+            adb shell dumpsys package it.villaggiodigiada.app | grep -E "versionCode|versionName" | head -2 | tee prova/versione.txt
             sleep 20
             adb shell ping -c 2 avidoalchimista.github.io || true
             adb logcat -c
