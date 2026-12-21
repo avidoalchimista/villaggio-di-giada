@@ -15,6 +15,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,webp,json,mp3,m4a,woff2,glb}'],
         // della cartella di Muse si tiene in memoria solo quello che il gioco usa davvero (mondo e case, non le prove)
         globIgnores: ['muse/modelli/{volpe,maiale,riccio}_*.glb', 'muse/texture/{case,motivi}/**', 'muse/texture/terreno/{suolo,sabbia,neve,maschera,terra-posto,sentiero-ghiaia}*', 'muse/{decorazioni,icone}/**', 'muse/palette*.json'],
+        // il file dell'app Android si scarica davvero, non apre il gioco
+        navigateFallbackDenylist: [/\.apk$/],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },
       manifest: {

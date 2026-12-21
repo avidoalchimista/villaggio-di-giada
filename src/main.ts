@@ -18,6 +18,12 @@ registerSW({
 });
 preparaInstallazione();
 
+// App Android: il browser interno non fa vibrare il telefono, lo fa l'app
+{
+  const app = (window as unknown as { VillaggioApp?: { vibra(p: string): void } }).VillaggioApp;
+  if (app) navigator.vibrate = (p: VibratePattern) => (app.vibra(JSON.stringify(p)), true);
+}
+
 // solo in sviluppo: accesso alle funzioni dalla console per le prove
 if (import.meta.env.DEV) import('./lib/app.svelte').then((m) => ((window as unknown as Record<string, unknown>).villaggio = m));
 

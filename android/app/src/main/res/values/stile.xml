@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notte">#2b3468</color>
+    <style name="Tema" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/notte</item>
+        <item name="android:statusBarColor">@color/notte</item>
+        <item name="android:navigationBarColor">@color/notte</item>
+        <item name="android:colorPrimary">@color/notte</item>
+        <item name="android:colorPrimaryDark">@color/notte</item>
+    </style>
+</resources>

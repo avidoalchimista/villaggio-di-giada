@@ -12,6 +12,8 @@ describe('da dove è aperto il villaggio', () => {
   });
   it('browser dentro WhatsApp, Instagram, Telegram', () => {
     expect(doveSiamo('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0')).toBe('dentro-app');
+    // l'app Android del villaggio usa un browser interno, ma i dati restano: conta come app
+    expect(doveSiamo('Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36 VillaggioDiGiadaApp/1')).toBe('app');
     expect(doveSiamo('Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Version/4.0 Chrome/130.0 Mobile Safari/537.36 WhatsApp/2.24')).toBe('dentro-app');
   });
 });
