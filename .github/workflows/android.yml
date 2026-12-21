@@ -5,7 +5,7 @@ name: App Android
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'public/villaggio-di-giada.apk', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -43,12 +43,17 @@ jobs:
           script: |
             mkdir -p prova
             adb install -r public/villaggio-di-giada.apk || adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell dumpsys package it.villaggiodigiada.app | grep -E "versionCode|versionName" | head -2
+            sleep 20
+            adb shell ping -c 2 avidoalchimista.github.io || true
+            adb logcat -c
             adb shell am start -n it.villaggiodigiada.app/.MainActivity
             sleep 45
             adb exec-out screencap -p > prova/1-apertura.png
             sleep 45
             adb exec-out screencap -p > prova/2-dopo-un-po.png
-            adb shell dumpsys activity activities | grep -i villaggio | head -5 || true
+            adb logcat -d | grep -iE "Villaggio|chromium|cr_" | tail -80 > prova/registro.txt || true
+            cat prova/registro.txt
       - name: Metti l'apk e le schermate nella pagina "app-android" del repo
         if: always()
         env:
@@ -56,4 +61,4 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release-unsigned.apk villaggio-non-firmata.apk
           gh release view app-android >/dev/null 2>&1 || gh release create app-android --prerelease --title "App Android (da firmare)" --notes "Apk costruita in automatico, ancora da firmare. Quella da installare è sul sito: https://avidoalchimista.github.io/villaggio-di-giada/villaggio-di-giada.apk"
-          gh release upload app-android villaggio-non-firmata.apk prova/*.png --clobber
+          gh release upload app-android villaggio-non-firmata.apk prova/* --clobber

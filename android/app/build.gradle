@@ -13,8 +13,8 @@ android {
         minSdk 24
         // 34: niente disegno sotto le barre di sistema forzato da Android 15
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
 
     buildTypes {
