@@ -1,0 +1,31 @@
+// L'app Android del villaggio: una finestra a tutto schermo che apre il gioco pubblicato.
+// Il gioco si aggiorna da solo dal sito; l'app va rifatta solo se cambia questa cartella.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'it.villaggiodigiada.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'it.villaggiodigiada.app'
+        minSdk 24
+        // 34: niente disegno sotto le barre di sistema forzato da Android 15
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            // la firma si mette dopo, con la chiave che non sta nel repo (vedi android/LEGGIMI.md)
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

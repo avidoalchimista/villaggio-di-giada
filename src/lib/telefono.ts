@@ -48,9 +48,13 @@ export async function installaConUnTocco(): Promise<boolean> {
   return outcome === 'accepted';
 }
 
+/** Segno che l'app Android del villaggio aggiunge al proprio browser interno. */
+export const SEGNO_APP_ANDROID = 'VillaggioDiGiadaApp';
+
 export function apertoDallIcona(): boolean {
   if (typeof window === 'undefined') return false;
   return (
+    navigator.userAgent.includes(SEGNO_APP_ANDROID) ||
     window.matchMedia?.('(display-mode: standalone)').matches ||
     window.matchMedia?.('(display-mode: fullscreen)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -58,7 +62,8 @@ export function apertoDallIcona(): boolean {
 }
 
 export function doveSiamo(ua = navigator.userAgent, touch = navigator.maxTouchPoints ?? 0): Dove {
-  if (apertoDallIcona()) return 'app';
+  // l'app Android è un browser interno (wv), ma è la nostra: i dati restano
+  if (ua.includes(SEGNO_APP_ANDROID) || apertoDallIcona()) return 'app';
   if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|Telegram|WhatsApp|Snapchat|TikTok|musical_ly|; wv\)|GSA\//i.test(ua)) return 'dentro-app';
   // iPad recenti si presentano come Mac, ma hanno lo schermo touch
   if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touch > 1)) return 'iphone';

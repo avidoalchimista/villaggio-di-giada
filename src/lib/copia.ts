@@ -26,6 +26,12 @@ export function migra(f: FileCopia): FileCopia {
 }
 
 export function scaricaFile(nome: string, contenuto: string) {
+  // nell'app Android il browser interno non scarica i file: lo salva l'app, chiedendo dove
+  const app = (window as unknown as { VillaggioApp?: { salva(n: string, t: string): void } }).VillaggioApp;
+  if (app) {
+    app.salva(nome, contenuto);
+    return;
+  }
   const blob = new Blob([contenuto], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
