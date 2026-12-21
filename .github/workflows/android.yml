@@ -24,6 +24,10 @@ jobs:
         with:
           gradle-version: '8.14.3'
       - run: gradle -p android --no-daemon assembleRelease assembleDebug
+      - name: Controlla la firma dell'apk sul sito
+        run: |
+          [ -f public/villaggio-di-giada.apk ] || exit 0
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose --print-certs public/villaggio-di-giada.apk
       - name: Abilita KVM per il telefono finto
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -38,7 +42,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             mkdir -p prova
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r public/villaggio-di-giada.apk || adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb shell am start -n it.villaggiodigiada.app/.MainActivity
             sleep 45
             adb exec-out screencap -p > prova/1-apertura.png
