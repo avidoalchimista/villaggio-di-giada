@@ -77,12 +77,16 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (!r.isForMainFrame()) return;
-                // succede solo se il gioco non è mai stato aperto con internet
+                // succede solo se il gioco non è mai stato aperto con internet: riprova da solo
+                String perche = e.getErrorCode() + " " + e.getDescription();
+                android.util.Log.w("Villaggio", "pagina non caricata: " + perche);
                 v.loadDataWithBaseURL(null,
                         "<html><body style='margin:0;height:100vh;display:flex;align-items:center;justify-content:center;"
                                 + "background:#2b3468;color:#fff;font:20px sans-serif;text-align:center;padding:24px;box-sizing:border-box'>"
                                 + "<div>La prima volta il villaggio ha bisogno di internet.<br><br>"
-                                + "<a style='color:#ffd77a' href='" + SITO + "'>Riprova</a></div></body></html>",
+                                + "<a style='color:#ffd77a' href='" + SITO + "'>Riprova</a>"
+                                + "<p style='opacity:.35;font-size:11px;margin-top:40px'>" + android.text.TextUtils.htmlEncode(perche) + "</p></div>"
+                                + "<script>setTimeout(function(){location.href='" + SITO + "'},5000)</script></body></html>",
                         "text/html", "utf-8", null);
             }
         });
