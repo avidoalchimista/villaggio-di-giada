@@ -24,6 +24,14 @@ import {
 import { CURVA, GUSCI, NEVE, materiale, materialeTerreno, spriteTesto } from './ps1';
 import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
+import { albaConNebbiolina, Atmosfera, EFFETTI, GRAFICA, Raggi, seraDiLucine } from './effetti';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { CopyShader } from 'three/examples/jsm/shaders/CopyShader.js';
+import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 import type { Meteo } from '../lib/meteo';
 import { cappellinoDiFesta, Festa, POSTO_TORTA } from './festa';
 import { Addobbi, cappelloDiFesta, type AlberoScelto, type Cappello } from './feste3d';
@@ -269,6 +277,14 @@ export class Scena {
   private camera = new THREE.PerspectiveCamera(40, 1, 0.1, 120);
   private sole = new THREE.DirectionalLight('#fff1d6', 2.2);
   private direzioneSole = new THREE.Vector3(6, 12, 8).normalize();
+  // effetti a tutto schermo (solo con la grafica piena): alone delle luci la sera ed effetto miniatura
+  private composer: EffectComposer | null = null;
+  private bagliore: UnrealBloomPass | null = null;
+  private miniatura: ShaderPass[] = [];
+  private raggi = new Raggi();
+  private atmosfera = new Atmosfera();
+  /** com'è la luce adesso (la calcola luceDelGiorno) */
+  private luce = { ora: 12, giorno: 1, tramonto: 0, coperto: 0 };
   private vAvanti = new THREE.Vector3();
   private tintaOmbra = new THREE.Color(1, 1, 1);
   private vSoleX = new THREE.Vector3();
@@ -428,6 +444,9 @@ export class Scena {
     this.sole.shadow.camera.near = 1;
     this.sole.shadow.camera.far = 80;
 
+    if (GRAFICA.piena) this.preparaEffetti();
+    this.scene.add(this.raggi.gruppo, this.atmosfera.gruppo);
+
     this.costruisciFissi();
     this.scene.add(this.bosco);
     this.scene.add(this.castoro.gruppo);
@@ -445,6 +464,27 @@ export class Scena {
     this.collegaInput();
     this.luceDelGiorno();
     this.ciclo();
+  }
+
+  /** Alone delle luci (bloom) ed effetto miniatura (tilt-shift): si disegna prima in un foglio a parte e poi si ritocca. */
+  private preparaEffetti() {
+    // il foglio è già in sRGB, come lo schermo: nebbia e colori vivi del gioco si calcolano dopo la conversione
+    // (vedi materiale() in ps1.ts), quindi così vengono identici a prima; alla fine si copia e basta
+    const foglio = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, colorSpace: THREE.SRGBColorSpace });
+    const c = new EffectComposer(this.renderer, foglio);
+    // per three un foglio "XR" si disegna come lo schermo (in sRGB, con nebbia e colori calcolati dopo): è quello che serve
+    for (const f of [c.renderTarget1, c.renderTarget2]) (f as THREE.WebGLRenderTarget & { isXRRenderTarget: boolean }).isXRRenderTarget = true;
+    c.addPass(new RenderPass(this.scene, this.camera));
+    // solo quello che brilla davvero (finestre accese, lanterne, falò) fa l'alone
+    this.bagliore = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.55, 0.62);
+    c.addPass(this.bagliore);
+    const h = new ShaderPass(HorizontalTiltShiftShader), v = new ShaderPass(VerticalTiltShiftShader);
+    h.uniforms.r.value = v.uniforms.r.value = 0.5;
+    this.miniatura = [h, v];
+    c.addPass(h);
+    c.addPass(v);
+    c.addPass(new ShaderPass(CopyShader));
+    this.composer = c;
   }
 
   // ---------- mondo ----------
@@ -2387,6 +2427,7 @@ export class Scena {
   private ridimensiona() {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
+    this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 0.8 ? 50 : 38;
     this.camera.updateProjectionMatrix();
@@ -2421,6 +2462,7 @@ export class Scena {
     const h = this.oraFinta ?? ora.getHours() + ora.getMinutes() / 60;
     const giorno = Math.max(0, Math.min(1, Math.sin(((h - 6) / 14) * Math.PI) * 1.4));
     const tramonto = h > 16.5 && h < 20.5 ? 1 - Math.abs(h - 18.5) / 2 : h > 5.5 && h < 8 ? 1 - Math.abs(h - 6.7) / 1.3 : 0;
+    this.luce.ora = h; this.luce.giorno = giorno; this.luce.tramonto = Math.max(0, tramonto);
     const cielo = new THREE.Color('#1f2a5c').lerp(new THREE.Color('#a9cfe4'), giorno).lerp(new THREE.Color('#ffc09a'), Math.max(0, tramonto) * 0.55);
     this.scene.background = cielo;
     (this.scene.fog as THREE.Fog).color = cielo;
@@ -2434,6 +2476,7 @@ export class Scena {
     this.ambiente.color.set(giorno > 0.3 ? '#bfe0ff' : '#7c88d8'); // notte: ombre blu-violette
     // il tempo che fa: cielo grigio, meno sole, nebbia più vicina
     const coperto = ({ sole: 0, nuvole: 0.45, pioggia: 0.65, temporale: 0.85, neve: 0.5, nebbia: 0.45, vento: 0.15 } as const)[this.meteo];
+    this.luce.coperto = coperto;
     cielo.lerp(new THREE.Color('#8b96a2').multiplyScalar(0.3 + 0.7 * giorno), coperto * 0.8);
     this.scene.background = cielo;
     (this.scene.fog as THREE.Fog).color = cielo;
@@ -2714,7 +2757,12 @@ export class Scena {
     NEVE.valore = this.neve < 0.01 ? 0 : this.neve;
     OMBRE.tinta.copy(this.tintaOmbra);
     OMBRE.tonda = this.ombraTonda;
-    this.renderer.render(this.scene, this.camera);
+    this.effetti(t, vento, cin);
+    if (this.composer) {
+      const pr = this.renderer.getPixelRatio();
+      if ((this.composer as any)._pixelRatio !== pr) this.composer.setPixelRatio(pr);
+      this.composer.render();
+    } else this.renderer.render(this.scene, this.camera);
     NEVE.valore = 0;
     OMBRE.tinta.set(1, 1, 1);
     OMBRE.tonda = 1;
@@ -5171,6 +5219,40 @@ export class Scena {
     this.fineCinema();
   }
 
+  /** Vento, luce nelle foglie e nell'acqua, raggi di sole, lucine e nebbiolina, alone e miniatura. */
+  private effetti(t: number, vento: number, cin: unknown) {
+    const { giorno, tramonto, coperto, ora } = this.luce;
+    const sereno = 1 - coperto;
+    EFFETTI.tempo = t;
+    EFFETTI.vento = 1 + vento * 1.6;
+    EFFETTI.luceFoglie = GRAFICA.piena ? 0.32 * giorno * sereno : 0;
+    EFFETTI.luceAcqua = 0.35 + 0.65 * giorno * sereno;
+    EFFETTI.soleVista.copy(this.direzioneSole).transformDirection(this.camera.matrixWorldInverse);
+    const centro = this.guardaCam;
+    if (GRAFICA.piena) {
+      // raggi all'alba e al tramonto, col sole (non da vicino né a piedi: lì sembrerebbero muri di luce)
+      const forza = this.aPiedi || cin ? 0 : Math.min(1, tramonto * 1.6) * sereno * (giorno > 0.05 ? 1 : 0);
+      this.raggi.passo(forza, centro, this.direzioneSole, this.camera, this.sole.color);
+      const oggi = new Date();
+      const sera = THREE.MathUtils.smoothstep(ora, 19, 20.5) * (1 - THREE.MathUtils.smoothstep(ora, 23.5, 24));
+      const alba = THREE.MathUtils.smoothstep(ora, 5.5, 6.5) * (1 - THREE.MathUtils.smoothstep(ora, 8.5, 10));
+      const lucine = seraDiLucine(oggi) && this.meteo === 'sole' ? sera : 0;
+      const nebbia = albaConNebbiolina(oggi) && this.meteo !== 'temporale' ? alba : 0;
+      this.atmosfera.passo(t, centro, lucine, nebbia);
+    }
+    if (this.bagliore) this.bagliore.strength = 0.9 * THREE.MathUtils.smoothstep(this.buio, 0.25, 0.7);
+    if (this.bagliore) this.bagliore.enabled = this.bagliore.strength > 0.01;
+    // effetto miniatura: fondo e primo piano un po' sfocati, come un plastico (non a piedi: lì si guarda lontano)
+    const sfoca = this.aPiedi ? 0 : 1.8;
+    const [h, v] = this.miniatura;
+    if (h && v) {
+      const w = this.canvas.clientWidth || 1, a = this.canvas.clientHeight || 1;
+      h.enabled = v.enabled = sfoca > 0;
+      h.uniforms.h.value = sfoca / w;
+      v.uniforms.v.value = sfoca / a;
+    }
+  }
+
   /** Ferma (o fa ripartire) il disegno del bosco, ad esempio mentre si guarda dentro una casa. */
   sospendi(si: boolean) {
     cancelAnimationFrame(this.raf);
@@ -5187,6 +5269,7 @@ export class Scena {
     window.removeEventListener('blur', this.lasciaTasti);
     for (const t of this.tagli) t.smonta();
     this.lotti.distruggi();
+    this.composer?.dispose();
     this.festa?.distruggi();
     this.addobbi?.distruggi();
     this.resizeObs.disconnect();

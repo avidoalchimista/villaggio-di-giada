@@ -12,7 +12,8 @@
 // (la testa di un animale: i pezzi della testa stanno fermi rispetto alla testa, e si uniscono lì).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GUSCI, materiale, matContorno } from './ps1';
+import { GUSCI, materiale, matContorno, matContornoVento } from './ps1';
+const eGuscio = (m: THREE.Material | THREE.Material[]) => m === matContorno || m === matContornoVento;
 
 /** Lo strato dove vanno i pezzi originali mentre si disegna il loro lotto (i raggi del tocco lo guardano). */
 export const STRATO_LOTTI = 2;
@@ -63,10 +64,10 @@ function dipingibile(m: THREE.Material): m is THREE.MeshToonMaterial {
 }
 const dipinti = new Map<string, THREE.MeshToonMaterial>();
 function materialeDipinto(m: THREE.MeshToonMaterial) {
-  const k = `${m.userData.rim}|${m.side}|${m.fog}|${m.gradientMap?.uuid}`;
+  const k = `${m.userData.rim}|${m.side}|${m.fog}|${m.gradientMap?.uuid}|${m.userData.vento ?? 0}`;
   let d = dipinti.get(k);
   if (!d) {
-    d = materiale({ color: '#ffffff', vertexColors: true, rim: m.userData.rim as number, side: m.side, fog: m.fog, gradientMap: m.gradientMap });
+    d = materiale({ color: '#ffffff', vertexColors: true, rim: m.userData.rim as number, vento: (m.userData.vento as number) ?? 0, side: m.side, fog: m.fog, gradientMap: m.gradientMap });
     dipinti.set(k, d);
   }
   return d;
@@ -157,7 +158,7 @@ export class Lotti {
     for (const r of l.radici) {
       if (!l.spazio) { r.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.lottoUnito) f(o as THREE.Mesh, r); }); continue; }
       if ((r as THREE.Mesh).isMesh) f(r as THREE.Mesh, r);
-      for (const c of r.children) if ((c as THREE.Mesh).isMesh && (c as THREE.Mesh).material === matContorno) f(c as THREE.Mesh, r);
+      for (const c of r.children) if ((c as THREE.Mesh).isMesh && eGuscio((c as THREE.Mesh).material)) f(c as THREE.Mesh, r);
     }
   }
 
@@ -185,7 +186,7 @@ export class Lotti {
       if (!m.frustumCulled || m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) continue;
       const g = m.geometry;
       if (!g.attributes.position || !g.attributes.normal) continue;
-      const guscio = m.material === matContorno;
+      const guscio = eGuscio(m.material);
       const dip = !guscio && dipingibile(m.material);
       const mat = dip ? materialeDipinto(m.material as THREE.MeshToonMaterial) : m.material;
       const attr = guscio || dip ? 'pn' : Object.keys(g.attributes).sort().join(',');
@@ -291,7 +292,7 @@ export class Lotti {
     const giro = (o: THREE.Object3D, ancora: THREE.Object3D) => {
       for (const c of o.children) {
         if (c.userData.lottoUnito) continue;
-        const mesh = (c as THREE.Mesh).isMesh && (c as THREE.Mesh).material !== matContorno;
+        const mesh = (c as THREE.Mesh).isMesh && !eGuscio((c as THREE.Mesh).material);
         if (mesh && !this.mossi.has(c)) {
           const k = 'v:' + ancora.uuid;
           const v = out.get(k);

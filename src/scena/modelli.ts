@@ -232,7 +232,7 @@ function chioma(i: number) {
   if (!cacheChioma.has(k)) {
     const v = VERDI[k];
     const c = new THREE.Color(v);
-    cacheChioma.set(k, materiale({ color: '#ffffff', map: texture(64, macchie([v, '#' + c.clone().offsetHSL(0, 0, 0.08).getHexString(), '#' + c.clone().offsetHSL(0.02, 0, -0.1).getHexString()], 1, k + 5)), rim: 0.3 }));
+    cacheChioma.set(k, materiale({ color: '#ffffff', map: texture(64, macchie([v, '#' + c.clone().offsetHSL(0, 0, 0.08).getHexString(), '#' + c.clone().offsetHSL(0.02, 0, -0.1).getHexString()], 1, k + 5)), rim: 0.3, vento: 1 }));
   }
   return cacheChioma.get(k)!;
 }
@@ -259,7 +259,7 @@ export function creaPino(scala = 1, conContorno = true): THREE.Group {
   if (muse) return muse;
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.12, 0.16, 0.6, 8), corteccia(), 0, 0.3, 0));
-  for (const [y, r, h] of [[0.9, 0.85, 1.1], [1.5, 0.65, 0.95], [2.0, 0.42, 0.8]]) g.add(mesh(geo.cono(r, h, 10), mat('#3d7550', { rim: 0.2 }), 0, y, 0));
+  for (const [y, r, h] of [[0.9, 0.85, 1.1], [1.5, 0.65, 0.95], [2.0, 0.42, 0.8]]) g.add(mesh(geo.cono(r, h, 10), mat('#3d7550', { rim: 0.2, vento: 0.6 }), 0, y, 0));
   unisciPezzi(g);
   g.add(ombra(0.8));
   g.scale.setScalar(scala);
@@ -268,13 +268,13 @@ export function creaPino(scala = 1, conContorno = true): THREE.Group {
 
 export function creaFiore(colore: string): THREE.Group {
   const g = new THREE.Group();
-  g.add(mesh(geo.cil(0.02, 0.02, 0.25, 5), mat('#3c8a3c', { rim: 0 }), 0, 0.12, 0));
+  g.add(mesh(geo.cil(0.02, 0.02, 0.25, 5), mat('#3c8a3c', { rim: 0, vento: 3 }), 0, 0.12, 0));
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const p = mesh(geo.palla(0.05, 8), mat(colore, { rim: 0.2 }), Math.cos(a) * 0.06, 0.27, Math.sin(a) * 0.06);
+    const p = mesh(geo.palla(0.05, 8), mat(colore, { rim: 0.2, vento: 3 }), Math.cos(a) * 0.06, 0.27, Math.sin(a) * 0.06);
     g.add(p);
   }
-  g.add(mesh(geo.palla(0.04, 8), mat('#ffd34d', { rim: 0 }), 0, 0.29, 0));
+  g.add(mesh(geo.palla(0.04, 8), mat('#ffd34d', { rim: 0, vento: 3 }), 0, 0.29, 0));
   return unisciPezzi(g);
 }
 
@@ -290,7 +290,7 @@ export function creaCastagno(): THREE.Group {
   // ricci spinosi tra le foglie
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4, rr = 1.05 + (i % 3) * 0.2;
-    const riccio = mesh(new THREE.IcosahedronGeometry(0.11, 0), mat('#b8c44a', { rim: 0.2 }), Math.cos(a) * rr, 2.0 + (i % 4) * 0.35, Math.sin(a) * rr);
+    const riccio = mesh(new THREE.IcosahedronGeometry(0.11, 0), mat('#b8c44a', { rim: 0.2, vento: 1 }), Math.cos(a) * rr, 2.0 + (i % 4) * 0.35, Math.sin(a) * rr);
     riccio.userData.senzaContorno = true;
     g.add(riccio);
   }
@@ -322,7 +322,7 @@ export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
   for (const [x, y, z, r] of [[0, 0.35, 0, 0.45], [0.35, 0.28, 0.1, 0.33], [-0.32, 0.27, 0.05, 0.35], [0.05, 0.3, 0.32, 0.3]])
     g.add(mesh(geo.palla(r, 10), chioma(tinta + 1), x, y, z));
   if (tinta % 2 === 0) for (const [x, y, z] of [[0.2, 0.55, 0.3], [-0.25, 0.45, 0.3], [0.4, 0.4, 0.25]]) {
-    const bacca = mesh(geo.palla(0.05, 6), mat('#d8344a', { rim: 0 }), x, y, z);
+    const bacca = mesh(geo.palla(0.05, 6), mat('#d8344a', { rim: 0, vento: 1 }), x, y, z);
     bacca.userData.senzaContorno = true;
     g.add(bacca);
   }
@@ -374,7 +374,7 @@ export function creaTronco(): THREE.Group {
 export function creaCiuffo(scala = 1): THREE.Group {
   if (MUSE.attivo) return ciuffoMuse(scala);
   const g = new THREE.Group();
-  const m = mat('#5f9a44', { rim: 0.2, side: THREE.DoubleSide });
+  const m = mat('#5f9a44', { rim: 0.2, side: THREE.DoubleSide, vento: 3 });
   for (let i = 0; i < 7; i++) {
     const filo = mesh(geo.cono(0.035, 0.42 + (i % 3) * 0.12, 3), m, Math.cos(i * 2.3) * 0.08, 0.2, Math.sin(i * 2.3) * 0.08);
     filo.rotation.set(Math.sin(i) * 0.3, 0, Math.cos(i * 1.7) * 0.3);
@@ -408,7 +408,7 @@ function ciuffoMuse(scala: number): THREE.Group {
   const n = 9 + (k % 4);
   for (let i = 0; i < n; i++) {
     const a = i * 2.39996 + k, fuori = 0.25 + (i / n) * 0.75; // al centro dritte e alte, fuori basse e aperte
-    const f = mesh(foglia(), mat(tinte[(i + k) % 4], { rim: 0.15, side: THREE.DoubleSide }), Math.sin(a) * 0.05 * fuori, 0, Math.cos(a) * 0.05 * fuori);
+    const f = mesh(foglia(), mat(tinte[(i + k) % 4], { rim: 0.15, side: THREE.DoubleSide, vento: 3 }), Math.sin(a) * 0.05 * fuori, 0, Math.cos(a) * 0.05 * fuori);
     f.rotation.set(0.15 + fuori * 0.55, a, 0, 'YXZ');
     f.scale.set(0.8 + (i % 3) * 0.25, 1.15 - fuori * 0.5 + (i % 2) * 0.15, 1);
     g.add(f);
@@ -416,8 +416,8 @@ function ciuffoMuse(scala: number): THREE.Group {
   // un ciuffo su tre ha due o tre margheritine, come nel prato dipinto
   if (k % 3 === 0) for (let i = 0; i < 2 + (k % 2); i++) {
     const a = i * 2.1 + k, d = 0.16 + i * 0.05;
-    g.add(mesh(geo.cil(0.008, 0.008, 0.2, 4), mat('#5c9a40', { rim: 0 }), Math.cos(a) * d, 0.1, Math.sin(a) * d));
-    const corolla = mesh(geo.cil(0.045, 0.03, 0.012, 7), mat('#fbf8ec', { rim: 0 }), Math.cos(a) * d, 0.2, Math.sin(a) * d);
+    g.add(mesh(geo.cil(0.008, 0.008, 0.2, 4), mat('#5c9a40', { rim: 0, vento: 3 }), Math.cos(a) * d, 0.1, Math.sin(a) * d));
+    const corolla = mesh(geo.cil(0.045, 0.03, 0.012, 7), mat('#fbf8ec', { rim: 0, vento: 3 }), Math.cos(a) * d, 0.2, Math.sin(a) * d);
     g.add(corolla, mesh(geo.palla(0.018, 6), mat('#f2c53d', { rim: 0 }), Math.cos(a) * d, 0.208, Math.sin(a) * d));
   }
   unisciPezzi(g);
@@ -620,10 +620,10 @@ export function creaLaghetto(): THREE.Group {
   };
   const sopra = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };
   piatto(formaLago(1.16), materiale({ color: '#e6d3a0', rim: 0.2, ...sopra }), 0.015);
-  const acqua = piatto(formaLago(1), materiale({ color: '#4f9fd4', emissive: '#2a6f9a', emissiveIntensity: 0.25, rim: 0.6, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), 0.03);
+  const acqua = piatto(formaLago(1), materiale({ color: '#4f9fd4', emissive: '#2a6f9a', emissiveIntensity: 0.25, rim: 0.6, acqua: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }), 0.03);
   acqua.name = 'acqua';
   // il centro più profondo e qualche riflesso
-  piatto(formaLago(0.6), materiale({ color: '#3a86c0', emissive: '#1e5a86', emissiveIntensity: 0.25, rim: 0.4, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 0.035);
+  piatto(formaLago(0.6), materiale({ color: '#3a86c0', emissive: '#1e5a86', emissiveIntensity: 0.25, rim: 0.4, acqua: true, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), 0.035);
   for (const [x, z, l] of [[-0.6, -0.5, 0.5], [0.5, 0.35, 0.35], [-1.1, 0.5, 0.3]]) {
     const r = mesh(geo.scatola(l, 0.01, 0.05), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.5, rim: 0 }), x, 0.045, z);
     r.userData.senzaContorno = true;
@@ -639,7 +639,7 @@ export function creaLaghetto(): THREE.Group {
     g.add(s);
   }
   // canne palustri con il pennacchio marrone, a ciuffi
-  const verde = mat('#5a9a3a', { rim: 0.2 }), marrone = mat('#7a4a26', { rim: 0.2 });
+  const verde = mat('#5a9a3a', { rim: 0.2, vento: 2 }), marrone = mat('#7a4a26', { rim: 0.2, vento: 2 });
   for (const [th, n] of [[2.6, 6], [3.3, 5], [5.6, 6], [0.2, 4]] as const) {
     const ciuffo = new THREE.Group();
     const [x, z] = puntoLago(th, 0.98);

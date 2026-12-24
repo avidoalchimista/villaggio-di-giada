@@ -4,6 +4,7 @@
   import Logo from '../componenti/Logo.svelte';
   import { app, vai, avantiConDiario, avanzaGiorni, azzeraTutto, crescitaDiProva, esciDallaProva, provaSentiero, richiamaDaiFunghi, nuovoRitrovamento, provaFestaDiCompleanno, provaUnaFesta, regalaCastagne, dataDiOggi, esportaCopia, impostaAudio, rinominaVillaggio, ripristina, segnaBackupFatto } from '../lib/app.svelte';
   import { scaricaFile } from '../lib/copia';
+  import { GRAFICA, impostaGraficaLeggera } from '../scena/effetti';
   import { MINIGIOCHI } from '../lib/minigiochi';
   import { FESTE } from '../lib/feste';
   import { giorniTra } from '../lib/date';
@@ -95,6 +96,15 @@
     <button class="interruttore" role="switch" aria-checked={app.audio} onclick={() => impostaAudio(!app.audio)}>
       <span>🎙️ Voce del corvo</span>
       <span class="levetta" class:acceso={app.audio}><span></span></span>
+    </button>
+  </div>
+
+  <div class="vignetta">
+    <span class="didascalia">Grafica</span>
+    <!-- leggera: niente alone delle luci, effetto miniatura, raggi e rilievi; per i telefoni che vanno a scatti -->
+    <button class="interruttore" role="switch" aria-checked={!GRAFICA.piena} onclick={() => { impostaGraficaLeggera(GRAFICA.piena); location.reload(); }}>
+      <span>🍃 Grafica leggera (se il gioco va a scatti)</span>
+      <span class="levetta" class:acceso={!GRAFICA.piena}><span></span></span>
     </button>
   </div>
 

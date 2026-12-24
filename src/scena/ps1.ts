@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { ANISOTROPIA } from './qualita';
 import { OMBRA_PARS_GLSL, ombraTintaGlsl, OMBRE, preparaOmbre, uniformOmbra } from './ombre';
+import { ACQUA_FRAG, ACQUA_VERT, EFFETTI_PARS, FOGLIE_GLSL, GRAFICA, uniformEffetti, VENTO_GLSL } from './effetti';
 
 preparaOmbre(); // prima di ogni materiale: anche quelli del corvo all'inizio e degli interni leggono `ombraSole`
 
@@ -41,28 +42,34 @@ const CURVA_GLSL = `
   gl_Position = projectionMatrix * mvCurva;
 `;
 
-function applicaCurva(shader: THREE.WebGLProgramParametersWithUniforms) {
+function applicaCurva(shader: THREE.WebGLProgramParametersWithUniforms, vento = 0, acqua = false) {
   shader.uniforms.uCurva = { get value() { return CURVA.valore; } } as THREE.IUniform;
+  uniformEffetti(shader, vento);
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float uCurva;')
+    .replace('#include <common>', '#include <common>\nuniform float uCurva;\n' + EFFETTI_PARS + (acqua ? 'varying vec2 vLago;\n' : ''))
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VENTO_GLSL + (acqua ? ACQUA_VERT : ''))
     .replace('#include <project_vertex>', '#include <project_vertex>\n' + CURVA_GLSL);
 }
 
 export interface OpzMateriale extends THREE.MeshToonMaterialParameters {
   rim?: number; // intensità del bordo di luce (0 = niente)
+  vento?: number; // piante: ondeggiano col vento e controsole si illuminano (vedi effetti.ts)
+  acqua?: boolean; // l'acqua del laghetto: schiuma a riva, cerchi e riflessi tremolanti
 }
 
 /** Materiale toon con curva del mondo e bordo di luce. */
 export function materiale(opz: OpzMateriale = {}): THREE.MeshToonMaterial {
-  const { rim = 0.35, ...resto } = opz;
+  const { rim = 0.35, vento = 0, acqua = false, ...resto } = opz;
   const m = new THREE.MeshToonMaterial({ gradientMap: gradientMap(), ...resto });
+  // rilievi: il disegno (muri, legno, tegole, cortecce) diventa anche un leggero rilievo
+  if (resto.map && GRAFICA.piena) { m.bumpMap = resto.map; m.bumpScale = 3; }
   m.onBeforeCompile = (shader) => {
-    applicaCurva(shader);
+    applicaCurva(shader, vento, acqua);
     uniformOmbra(shader);
     shader.uniforms.uRim = { value: rim };
     shader.uniforms.uNeve = { get value() { return NEVE.valore; } } as THREE.IUniform;
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uRim;\nuniform float uNeve;\n' + OMBRA_PARS_GLSL + COLORI_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float uRim;\nuniform float uNeve;\n' + EFFETTI_PARS + (acqua ? 'varying vec2 vLago;\n' : '') + OMBRA_PARS_GLSL + COLORI_GLSL)
       // la neve si posa su quello che guarda in su (tetti, chiome, sassi); non sull'acqua né sulle luci
       .replace(
         '#include <normal_fragment_maps>',
@@ -80,11 +87,13 @@ export function materiale(opz: OpzMateriale = {}): THREE.MeshToonMaterial {
         ombraTintaGlsl(0.45) + `float bordo = smoothstep(0.55, 1.0, 1.0 - abs(dot(normalize(-vViewPosition), normal)));
         gl_FragColor.rgb += vec3(1.0, 0.9, 0.7) * bordo * uRim * (0.35 + 0.65 * ombraSole);
         gl_FragColor.rgb = COLORI_VIVI(gl_FragColor.rgb);
+        ` + FOGLIE_GLSL + (acqua ? ACQUA_FRAG : '') + `
         #include <fog_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'toon-rim-' + rim;
-  m.userData.rim = rim; // (serve per unire i pezzi a lotti: vedi lotti.ts)
+  m.customProgramCacheKey = () => 'toon-rim-' + rim + (vento ? '-v' + vento : '') + (acqua ? '-acqua' : '');
+  m.userData.rim = rim;
+  if (vento) m.userData.vento = vento; // (serve per unire i pezzi a lotti: vedi lotti.ts)
   return m;
 }
 
@@ -97,6 +106,18 @@ matContorno.onBeforeCompile = (shader) => {
     .replace('#include <project_vertex>', '#include <project_vertex>\n' + CURVA_GLSL);
 };
 
+/** Il contorno delle piante: ondeggia col vento insieme a loro. */
+export const matContornoVento = new THREE.MeshBasicMaterial({ color: '#3b2616', side: THREE.BackSide });
+matContornoVento.onBeforeCompile = (shader) => {
+  shader.uniforms.uCurva = { get value() { return CURVA.valore; } } as THREE.IUniform;
+  uniformEffetti(shader, 1);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nuniform float uCurva;\n' + EFFETTI_PARS)
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VENTO_GLSL + 'transformed += normal * 0.018;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\n' + CURVA_GLSL);
+};
+matContornoVento.customProgramCacheKey = () => 'contorno-vento';
+
 /** Tutti i contorni creati: la scena spegne quelli così lontani da essere più sottili di un puntino. */
 export const GUSCI: THREE.Mesh[] = [];
 
@@ -107,7 +128,8 @@ export function contorno<T extends THREE.Object3D>(o: T): T {
     if (c instanceof THREE.Mesh && !c.userData.senzaContorno) mesh.push(c);
   });
   for (const m of mesh) {
-    const guscio = new THREE.Mesh(m.geometry, matContorno);
+    const pianta = !Array.isArray(m.material) && (m.material as THREE.Material).userData.vento;
+    const guscio = new THREE.Mesh(m.geometry, pianta ? matContornoVento : matContorno);
     guscio.userData.senzaContorno = true;
     guscio.raycast = () => {};
     m.add(guscio);
