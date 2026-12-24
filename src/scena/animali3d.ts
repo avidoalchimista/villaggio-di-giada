@@ -11,6 +11,7 @@ import type { Animale, Specie } from '../lib/tipi';
 import { aggiornaGuardaroba, capo, conDivisa, indossati, type Parte } from '../lib/vestiti';
 import { defMestiere } from '../lib/mestieri';
 import { creaAttrezzoInMano, mettiCapo, mettiOcchiali, type Attacchi } from './sartoria';
+import { vestiPelo } from './pelo';
 import { contorno, GUSCI, matContorno, materiale, ombra, strisce, texture } from './ps1';
 import { fiocco, fiore, geo, mat, mesh, unisciTutto, varia } from './modelli';
 import { Assemblaggio, distGoccia, goccia, Scultura, type Goccia, type PelleFatta, type Pittore } from './pelle';
@@ -1409,6 +1410,8 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   // i pezzi dei vestiti con lo stesso colore diventano uno solo; poi il contorno
   unisciTutto(corpo, new Set<THREE.Object3D>([busto, pancia, pelleM, guscio, ...vestitiPelle]));
   contorno(corpo);
+  // pelo, piume o manto (solo con la grafica piena)
+  vestiPelo(pelleM, guscio, testa, corvo ? 'corvo' : a.specie, vestitiPelle.map((v) => (v as THREE.Mesh).geometry));
   gruppo.userData.taglia = t.taglia * F.taglia;
 
   const vivo: Vivo = {
