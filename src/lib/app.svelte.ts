@@ -68,12 +68,14 @@ async function salvaStato() {
 }
 
 /**
- * Indirizzi segreti per il telefono di prova (Giada non li vede mai):
+ * Indirizzi segreti per il telefono di prova (Giada non li vede mai).
+ * Dal 2026-12-24 (il gioco è stato regalato) funzionano solo in sviluppo (npm run dev), non sul sito:
  * ?prova  accende il pannello prove in Altro, e resta acceso su quel telefono
  * ?azzera cancella villaggio, diario, giorni simulati e pannello prove
  * Il parametro viene tolto subito dalla barra degli indirizzi.
  */
 async function leggiLinkSegreti(): Promise<boolean> {
+  if (!import.meta.env.DEV) return false;
   const url = new URL(location.href);
   const azzera = url.searchParams.has('azzera');
   const prova = url.searchParams.has('prova');
@@ -95,9 +97,10 @@ async function leggiLinkSegreti(): Promise<boolean> {
 export async function avvia() {
   if (await leggiLinkSegreti()) return;
   chiediSpazioPersistente().then((ok) => (app.datiAlSicuro = ok));
-  app.prova = await leggiMeta('prova', false);
+  // sul sito la modalità prova e i giorni finti non ci sono più (anche se un telefono li aveva accesi)
+  app.prova = import.meta.env.DEV ? await leggiMeta('prova', false) : false;
   app.guidaIconaVista = await leggiMeta('guidaIcona', false);
-  app.offsetGiorni = await leggiMeta('offsetGiorni', 0);
+  app.offsetGiorni = import.meta.env.DEV ? await leggiMeta('offsetGiorni', 0) : 0;
   app.audio = await leggiMeta('audio', true);
   app.consigli = await leggiMeta('consigli', { n: 0, giorno: '' });
   app.capitoliLetti = await leggiMeta<string[]>('capitoliLetti', []);

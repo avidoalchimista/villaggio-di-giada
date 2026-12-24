@@ -308,6 +308,8 @@ export class Assemblaggio {
   private pesi: number[] = [];
   private conContorno: number[] = [];
   private senza: number[] = [];
+  /** per ogni vertice: 0 se è pelle, altrimenti quanto è grande il pezzo cucito sopra (occhio, orecchio...) */
+  private pezzi: number[] = [];
   private v = new THREE.Vector3();
   private c = new THREE.Color();
 
@@ -324,6 +326,7 @@ export class Assemblaggio {
       if (pittore) pittore(this.v.set(f.pos[i * 3], f.pos[i * 3 + 1], f.pos[i * 3 + 2]), this.c);
       this.col.push(this.c.r, this.c.g, this.c.b);
       for (let k = 0; k < 4; k++) { this.ossa.push(f.ossa[i * 4 + k]); this.pesi.push(f.pesi[i * 4 + k]); }
+      this.pezzi.push(0);
     }
     for (let i = 0; i < f.idx.length; i++) this.conContorno.push(base + f.idx[i]);
   }
@@ -339,7 +342,10 @@ export class Assemblaggio {
     const mn = new THREE.Matrix3().getNormalMatrix(m);
     const gira = m.determinant() < 0;
     const loc = new THREE.Vector3();
+    g.computeBoundingSphere();
+    const grande = g.boundingSphere!.radius * Math.cbrt(Math.abs(m.determinant()));
     for (let i = 0; i < p.count; i++) {
+      this.pezzi.push(grande);
       loc.fromBufferAttribute(p, i);
       const w2 = opz.peso ? THREE.MathUtils.clamp(opz.peso(loc), 0, 1) : 0;
       this.v.copy(loc).applyMatrix4(m);
@@ -370,6 +376,7 @@ export class Assemblaggio {
     forma.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     forma.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.ossa, 4));
     forma.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.pesi, 4));
+    forma.setAttribute('pezzo', new THREE.Float32BufferAttribute(this.pezzi, 1));
     forma.setIndex([...this.conContorno, ...this.senza]);
     const contorno = new THREE.BufferGeometry();
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) contorno.setAttribute(k, forma.attributes[k]);
