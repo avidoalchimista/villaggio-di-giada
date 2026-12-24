@@ -43,7 +43,7 @@ function ritocca(base: THREE.Material, chiave: string, f: (sh: any) => void) {
     prima?.call(m, sh, rr);
     sh.uniforms.uT = uT; sh.uniforms.uSoleV = uSole;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vPP; varying vec3 vPN; uniform float uT;\n' + RUMORE)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPP; varying vec3 vPN; uniform float uT;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPP = position; vPN = normal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPP; varying vec3 vPN; uniform float uT; uniform vec3 uSoleV;\n' + RUMORE);
@@ -55,11 +55,6 @@ function ritocca(base: THREE.Material, chiave: string, f: (sh: any) => void) {
 
 const RUMORE = `
 float h31(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-// rumore morbido: decide dove il pelo è lungo (ciuffi, collare) e dove è raso
-float rm(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float lunghezzaPelo(vec3 p) { return 0.45 + 1.1 * rm(p * 7.0) * 0.7 + 0.3 * rm(p * 19.0 + 4.0); }
 `;
 
 /** PELO A STRATI (shell fur): copie del corpo spinte in fuori, ogni strato con meno peli; radice scura, punta chiara. */
@@ -74,22 +69,17 @@ function strato(base: THREE.Material, i: number, n: number, lunghezza: number, d
       // il pelo si piega col vento e verso il basso (peso), di più in punta
       float kk = ${k.toFixed(3)};
       vec3 piega = vec3(sin(uT * 2.0 + position.y * 6.0 + position.x * 4.0) * 0.6, -0.8, cos(uT * 1.6 + position.z * 5.0) * 0.4);
-      float lp = lunghezzaPelo(position);
-      transformed += (normalize(normal) * ${lunghezza.toFixed(4)} * kk + piega * ${lunghezza.toFixed(4)} * kk * kk * 0.6) * corto * lp * 1.25;`);
+      transformed += (normalize(normal) * ${lunghezza.toFixed(4)} * kk + piega * ${lunghezza.toFixed(4)} * kk * kk * 0.45) * corto;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTesta; varying float vViso;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       {
         float kk = ${k.toFixed(3)};
         if (vViso > 0.3) discard;
-        // CIUFFI (clumping): salendo, i peli vicini si stringono verso il centro del loro ciuffo
-        vec3 qc = vPP * ${(densita/6).toFixed(1)};
-        vec3 centro = (floor(qc) + 0.5 + (vec3(h31(floor(qc)), h31(floor(qc) + 9.0), h31(floor(qc) + 17.0)) - 0.5) * 0.6) / ${(densita/6).toFixed(1)};
-        vec3 pp = mix(vPP, centro, kk * kk * 0.55);
-        vec3 cella = floor(pp * ${densita.toFixed(1)});
-        // ogni pelo ha la sua altezza, e nelle zone a pelo lungo sono quasi tutti alti
-        float pelo = h31(cella) * mix(0.55, 1.15, clamp(lunghezzaPelo(vPP) - 0.3, 0.0, 1.0));
-        vec3 f = fract(pp * ${densita.toFixed(1)}) - 0.5;
+        vec3 cella = floor(vPP * ${densita.toFixed(1)});
+        float pelo = h31(cella);
+        // ogni pelo si assottiglia salendo: al centro della cella c'è ancora, ai bordi no
+        vec3 f = fract(vPP * ${densita.toFixed(1)}) - 0.5;
         float raggio = ${aculei ? '0.42 * (1.0 - kk)' : '0.55 * (1.0 - kk * 0.6)'};
         ${aculei ? 'if (vPN.y < -0.15 || vPP.z > 0.25) discard;' : ''}
         if (kk > 0.15 && (pelo < kk * ${aculei ? '0.55' : '0.8'} || length(f) > raggio + 0.2)) discard;
@@ -100,9 +90,6 @@ function strato(base: THREE.Material, i: number, n: number, lunghezza: number, d
         // più profondo = più buio; e il lato lontano dal sole resta in ombra dentro il pelo
         float lato = 0.5 + 0.5 * dot(normalize(vPN), normalize(vec3(-3.0, 5.0, 4.0)));
         gl_FragColor.rgb *= mix(0.55, 1.1, kk) * mix(0.82, 1.04, lato * (0.4 + 0.6 * kk));
-        // ogni pelo un filo diverso di colore, e le chiazze di pelo lungo un po' più chiare in punta
-        gl_FragColor.rgb *= 0.9 + 0.2 * h31(floor(vPP * ${densita.toFixed(1)}) + 5.0) * kk;
-        gl_FragColor.rgb *= 0.94 + 0.1 * rm(vPP * 7.0);
         ${aculei ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.88, 0.78), kk * kk * 0.7);' : ''} }
       #include <fog_fragment>`);
   });
