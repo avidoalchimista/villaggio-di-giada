@@ -61,21 +61,21 @@ float h31(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz 
 function strato(base: THREE.Material, i: number, n: number, lunghezza: number, densita: number, aculei: boolean, testa: number) {
   const k = (i + 1) / n;
   return ritocca(base, `strato-${i}-${n}-${lunghezza}-${densita}-${aculei}-${testa}`, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTesta; attribute float aTesta;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTesta; varying float vViso; attribute float aTesta; attribute float aViso;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      // sulla testa niente pelo: occhi, sopracciglia e bocca restano puliti
-      vTesta = aTesta;
-      float corto = 1.0 - vTesta * 0.9;
+      // sulla testa pelo più corto; attorno a occhi, sopracciglia, naso e bocca niente pelo
+      vTesta = aTesta; vViso = aViso;
+      float corto = (1.0 - vTesta * 0.55) * (1.0 - vViso);
       // il pelo si piega col vento e verso il basso (peso), di più in punta
       float kk = ${k.toFixed(3)};
       vec3 piega = vec3(sin(uT * 2.0 + position.y * 6.0 + position.x * 4.0) * 0.6, -0.8, cos(uT * 1.6 + position.z * 5.0) * 0.4);
       transformed += (normalize(normal) * ${lunghezza.toFixed(4)} * kk + piega * ${lunghezza.toFixed(4)} * kk * kk * 0.45) * corto;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vTesta;')
+      .replace('#include <common>', '#include <common>\nvarying float vTesta; varying float vViso;')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       {
         float kk = ${k.toFixed(3)};
-        if (vTesta > 0.45) discard;
+        if (vViso > 0.3) discard;
         vec3 cella = floor(vPP * ${densita.toFixed(1)});
         float pelo = h31(cella);
         // ogni pelo si assottiglia salendo: al centro della cella c'è ancora, ai bordi no
@@ -87,7 +87,9 @@ function strato(base: THREE.Material, i: number, n: number, lunghezza: number, d
       .replace('#include <fog_fragment>', `
       { float kk = ${k.toFixed(3)};
         // ombra dentro il pelo: alla radice più scuro, in punta più chiaro
-        gl_FragColor.rgb *= mix(0.78, 1.08, kk);
+        // più profondo = più buio; e il lato lontano dal sole resta in ombra dentro il pelo
+        float lato = 0.5 + 0.5 * dot(normalize(vPN), normalize(vec3(-3.0, 5.0, 4.0)));
+        gl_FragColor.rgb *= mix(0.55, 1.1, kk) * mix(0.82, 1.04, lato * (0.4 + 0.6 * kk));
         ${aculei ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.93, 0.88, 0.78), kk * kk * 0.7);' : ''} }
       #include <fog_fragment>`);
   });
@@ -115,6 +117,51 @@ function piume(base: THREE.Material, testa: number) {
         float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.0);
         vec3 iri = 0.5 + 0.5 * cos(6.2831 * (fr * 1.3 + vec3(0.0, 0.33, 0.67)));
         gl_FragColor.rgb += iri * scuro * fr * 0.22;
+      }
+      #include <fog_fragment>`);
+  });
+}
+
+/** PIUME A STRATI: ogni piuma è una lingua arrotondata che si alza dal corpo e punta in giù, sovrapposta a quella sotto. */
+function piumaStrato(base: THREE.Material, i: number, n: number) {
+  const k = (i + 1) / n;
+  return ritocca(base, `piuma-${i}-${n}`, (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTesta; varying float vViso; varying float vGamba; attribute float aTesta; attribute float aViso; attribute float aGamba;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vTesta = aTesta; vViso = aViso; vGamba = aGamba;
+      transformed += (normalize(normal) * 0.016 * ${k.toFixed(3)} + vec3(0.0, -0.012, 0.0) * ${(k * k).toFixed(3)}) * (1.0 - vTesta * 0.6) * (1.0 - vViso);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTesta; varying float vViso; varying float vGamba;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      {
+        if (vViso > 0.3) discard;
+        float kk = ${k.toFixed(3)};
+        float ang = atan(vPP.x, vPP.z);
+        float sc = mix(1.0, 1.8, vTesta);            // in testa piume più piccole
+        vec2 u = vec2(ang * 3.6 * sc, vPP.y * 17.0 * sc);
+        u.x += floor(u.y) * 0.5;
+        vec2 f = fract(u) - vec2(0.5, 0.0);
+        float j = h31(vec3(floor(u), 3.0));
+        if (vGamba > 0.5) discard;
+        f.x += (j - 0.5) * 0.25; f.y += (h31(vec3(floor(u), 7.0)) - 0.5) * 0.2;
+        // la piuma è una goccia: larga in basso (punta libera), stretta in alto (sotto la piuma vicina)
+        float largo = (0.42 + 0.12 * j) * (1.0 - kk * 0.35) * mix(0.45, 1.0, 1.0 - f.y);
+        if (abs(f.x) > largo || f.y > 0.9 - kk * 0.3) discard;
+      }`)
+      .replace('#include <fog_fragment>', `
+      {
+        float kk = ${k.toFixed(3)};
+        float ang = atan(vPP.x, vPP.z);
+        float sc = mix(1.0, 1.8, vTesta);
+        vec2 u = vec2(ang * 3.6 * sc, vPP.y * 17.0 * sc);
+        u.x += floor(u.y) * 0.5;
+        vec2 f = fract(u) - vec2(0.5, 0.0);
+        float j = h31(vec3(floor(u), 3.0));
+        f.x += (j - 0.5) * 0.25;
+        // rachide (la linea al centro), barbe striate, bordo più chiaro, ogni piuma un filo diversa
+        float rachide = 1.0 - smoothstep(0.0, 0.035, abs(f.x));
+        float barbe = 0.5 + 0.5 * sin((f.y * 40.0 - abs(f.x) * 30.0));
+        gl_FragColor.rgb *= mix(0.72, 1.05, kk) * (0.93 + 0.12 * j) * (1.0 - rachide * 0.18) * (0.95 + 0.05 * barbe);
+        gl_FragColor.rgb *= 1.0 + smoothstep(0.3, 0.46, abs(f.x)) * 0.1;
       }
       #include <fog_fragment>`);
   });
@@ -148,11 +195,34 @@ function bordoMorbido(guscio: THREE.SkinnedMesh, diTesta: Set<number>) {
     prima?.call(m, sh, rr);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPP; varying float vTesta; attribute float aTesta;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPP = position; vTesta = aTesta;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPP; varying float vTesta;\n' + RUMORE)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTesta < 0.4 && h31(floor(vPP * 70.0)) < 0.45) discard;');
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (h31(floor(vPP * 70.0)) < 0.45) discard;');
   };
   m.customProgramCacheKey = () => 'contorno-morbido';
   guscio.material = m;
 }
+
+/** Quanto ogni punto è occhio, sopracciglio, naso o bocca, o ci sta vicino (lì niente pelo). */
+function segnaViso(pelle: THREE.SkinnedMesh) {
+  const g = pelle.geometry, pos = g.attributes.position, pz = g.attributes.pezzo, te = g.attributes.aTesta;
+  const n = pos.count, at = new Float32Array(n), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const punti: THREE.Vector3[] = [];
+  const conta: Record<string, number> = {};
+  for (let i = 0; i < n; i++) {
+    const r = pz.getX(i);
+    if (r > 0) conta[r.toFixed(3)] = (conta[r.toFixed(3)] ?? 0) + 1;
+    if (r > 0 && r < LIMITE_PEZZO && te.getX(i) > 0.5) { at[i] = 1; if (i % 3 === 0) punti.push(new THREE.Vector3().fromBufferAttribute(pos, i)); }
+  }
+  console.log('PEZZI', JSON.stringify(conta));
+  for (let i = 0; i < n; i++) {
+    if (at[i] || pz.getX(i) > 0) continue;
+    v.fromBufferAttribute(pos, i);
+    let d = 9;
+    for (const p of punti) { const q = w.copy(p).sub(v).lengthSq(); if (q < d) d = q; }
+    at[i] = 1 - THREE.MathUtils.smoothstep(Math.sqrt(d), 0.015, 0.045);
+  }
+  g.setAttribute('aViso', new THREE.BufferAttribute(at, 1));
+}
+const LIMITE_PEZZO = +(q.get('lim') ?? 0.12);
 
 function segnaTesta(g: THREE.BufferGeometry, diTesta: Set<number>) {
   const gi = g.attributes.skinIndex, gw = g.attributes.skinWeight;
@@ -185,6 +255,15 @@ specie.forEach((s, i) => {
   const diTesta = new Set<number>();
   if (o) o.traverse((x) => { const k = pelle.skeleton.bones.indexOf(x as THREE.Bone); if (k >= 0) diTesta.add(k); });
   segnaTesta(pelle.geometry, diTesta);
+  segnaViso(pelle);
+  {
+    // zampe: le ossa che stanno in basso (sotto un quarto dell'altezza) non hanno piume
+    m.gruppo.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(pelle); const soglia = bb.min.y + (bb.max.y - bb.min.y) * 0.2;
+    const pos = pelle.geometry.attributes.position, ag = new Float32Array(pos.count), wp = new THREE.Vector3();
+    for (let v = 0; v < pos.count; v++) { pelle.getVertexPosition(v, wp); wp.applyMatrix4(pelle.matrixWorld); ag[v] = wp.y < soglia ? 1 : 0; }
+    pelle.geometry.setAttribute('aGamba', new THREE.BufferAttribute(ag, 1));
+  }
   if (tipo === 'pelo' || tipo === 'aculei') {
     const aculei = tipo === 'aculei';
     const n = aculei ? 7 : 10;
@@ -195,7 +274,14 @@ specie.forEach((s, i) => {
       pelle.parent!.add(st);
     }
     if (!aculei && guscio) bordoMorbido(guscio, diTesta);
-  } else if (tipo === 'piume') pelle.material = piume(pelle.material as THREE.Material, testa);
+  } else if (tipo === 'piume') {
+    const orig = pelle.material as THREE.Material;
+    pelle.material = piume(orig, testa);
+    for (let k = 0; k < 5; k++) {
+      const st = new THREE.SkinnedMesh(pelle.geometry, piumaStrato(orig, k, 5));
+      st.bind(pelle.skeleton, pelle.bindMatrix); st.raycast = () => {}; pelle.parent!.add(st);
+    }
+  }
   else pelle.material = velluto(pelle.material as THREE.Material);
 });
 
