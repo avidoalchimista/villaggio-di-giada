@@ -28,13 +28,16 @@ export async function caricaModelliMuse(base = './muse/modelli/'): Promise<void>
   const carica = async (chiave: string, v: Voce) => {
     try {
       const g = (await gltf.loadAsync(base + v.file)).scene;
+      // alberi e cespugli ondeggiano col vento (vedi effetti.ts); sassi, tronchi, funghi e case no
+      const nome = chiave.slice(chiave.indexOf(':') + 1);
+      const vento = !chiave.startsWith('natura:') ? 0 : /^pino/.test(nome) ? 0.6 : /^(albero|alberello|castagno|cespuglio)/.test(nome) ? 1 : 0;
       g.traverse((o) => {
         const me = o as THREE.Mesh;
         if (!me.isMesh) return;
         if (!me.geometry.attributes.normal) me.geometry.computeVertexNormals();
         const map = (me.material as THREE.MeshStandardMaterial).map ?? null;
         if (map) map.colorSpace = THREE.SRGBColorSpace;
-        me.material = materiale({ color: '#ffffff', map, rim: 0.25 }); // la stessa luce a bande del gioco
+        me.material = materiale({ color: '#ffffff', map, rim: 0.25, vento }); // la stessa luce a bande del gioco
         me.castShadow = true;
       });
       // a terra, centrato, alto quanto dice l'indice, girato in avanti
