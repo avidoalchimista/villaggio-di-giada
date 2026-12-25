@@ -30,6 +30,7 @@ import { Istanze } from './nuovo/verde';
 import { peloLontano } from './nuovo/animale';
 import { NUOVO } from './nuovo/stile';
 import { U } from './nuovo/luce';
+import { Sciolti } from './nuovo/sciolti';
 import { Finale, luceNuova } from './nuovo/finale';
 import { albaConNebbiolina, Atmosfera, EFFETTI, GRAFICA, Raggi, seraDiLucine } from './effetti';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -291,6 +292,8 @@ export class Scena {
   /** l'aspetto nuovo: colori, sfocatura e alone in un passaggio solo (vedi nuovo/finale.ts) */
   private finale: Finale | null = null;
   private erba: Erba | null = null;
+  /** la palla, il gomitolo, le pigne: rotolano e rimbalzano (solo aspetto nuovo) */
+  private sciolti: Sciolti | null = null;
   private luciSera: LuciSera | null = null;
   private sorgenti: Sorgente[] = [];
   private istanze: Istanze | null = null;
@@ -526,7 +529,7 @@ export class Scena {
     this.terreno = new THREE.Mesh(new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, N_TERRENO, N_TERRENO), this.matTerreno);
     this.terreno.rotation.x = -Math.PI / 2;
     this.scene.add(this.terreno);
-    if (NUOVO.attivo) { this.erba = new Erba(GRAFICA.piena); this.scene.add(this.erba.mesh); this.istanze = new Istanze(); this.scene.add(this.istanze.gruppo); this.luciSera = new LuciSera(this.scene, GRAFICA.piena ? 4 : 2); }
+    if (NUOVO.attivo) { this.erba = new Erba(GRAFICA.piena); this.scene.add(this.erba.mesh); this.sciolti = new Sciolti([['palla', 2.9, 3.4], ['gomitolo', -2.6, 3.1], ['pigna', 5.2, -3.4], ['pigna', 5.6, -3.1], ['pigna', -6.2, 2.2], ['pigna', -5.1, -5.4], ['pigna', 3.3, 7.6]]); this.scene.add(this.sciolti.gruppo); this.istanze = new Istanze(); this.scene.add(this.istanze.gruppo); this.luciSera = new LuciSera(this.scene, GRAFICA.piena ? 4 : 2); }
     // l'acqua dei laghetti scavati: un velo appena sotto il prato, si vede solo dove il terreno è più basso
     this.acquaScavata = new THREE.Mesh(
       new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, 60, 60),
@@ -2300,6 +2303,7 @@ export class Scena {
       ...[...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => a.m.gruppo), this.castoro.gruppo, this.sentieri.gruppo, ...(this.scintilla ? [this.scintilla] : []),
     ];
     const hit = ray.intersectObjects(candidati, true)[0];
+    if (this.sciolti?.colpo(ray.ray, hit?.distance ?? Infinity)) return; // un colpetto alla palla
     if (!hit) return;
     let o: THREE.Object3D | null = hit.object;
     while (o && !o.userData.bersaglio) o = o.parent;
@@ -2619,6 +2623,7 @@ export class Scena {
 
     for (const ab of this.abitanti.values()) { this.muovi(ab, dt, t); this.viva(ab, dt, t); }
     this.fisica(dt);
+    if (this.sciolti) this.rotolano(dt);
 
     for (const u of this.uova.values()) {
       if (u === this.schiusaIn?.uovo) continue;
@@ -3529,6 +3534,22 @@ export class Scena {
   }
 
   /** Dopo che tutti si sono mossi: nessuno resta dentro le cose o addosso agli altri, e chi si incastra si ferma. */
+  private rotolano(dt: number) {
+    const s = this.sciolti!, passanti = [...this.abitanti.values()].filter((a) => a.m.gruppo.visible && !a.inCasa).map((a) => { const p = a.m.gruppo.position, m = this.misuraAnimale(a); return s.passante(a.dati.id, p.x, p.z, m.r, p.y + m.alta, dt); });
+    if (this.aPiedi) passanti.push(s.passante('giada', this.camera.position.x, this.camera.position.z, 0.3, 1.5, dt));
+    const lg = this.strutture.get('laghetto'), cr = lg ? Math.cos(lg.rotation.y) : 1, sr = lg ? Math.sin(lg.rotation.y) : 0, terreno = this.arredo.terreno;
+    s.passo(dt, passanti, {
+      terra: (x, z) => altezzaTerreno(terreno, x, z), cose: (x, z) => this.vicine(x, z), confine: this.fuoriDa,
+      lago: (x, z) => {
+        if (lg) {
+          const X = x - lg.position.x, Z = z - lg.position.z, a = X * cr - Z * sr, b = X * sr + Z * cr, f = fuoriDalLago(a, b, 1);
+          if (f) { const dx = f[0] - a, dz = f[1] - b, l = Math.hypot(dx, dz) || 1; return { x: (dx * cr + dz * sr) / l, z: (-dx * sr + dz * cr) / l, y: 0.03 }; }
+        }
+        return terreno && altezzaTerreno(terreno, x, z) < LIVELLO_ACQUA ? { x: 0, z: 0, y: LIVELLO_ACQUA } : null;
+      },
+    });
+  }
+
   private fisica(dt: number) {
     this.ostacoliTra -= dt;
     if (this.ostacoliTra <= 0) {
@@ -4965,7 +4986,7 @@ export class Scena {
     this.luciSera!.passo(this.sorgenti, this.buio, this.guardaCam.x, this.guardaCam.z, dt);
     for (const ab of this.abitanti.values()) if (ab.m.vivo.nuovo) peloLontano(ab.m.vivo.nuovo, ab.m.gruppo.position.distanceTo(this.camera.position));
     const c = this.guardaCam, p = this.camera.position, k = this.aPiedi ? 0.4 : 0.2;
-    this.erba!.passo(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, [...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => ({ x: a.m.gruppo.position.x, z: a.m.gruppo.position.z, r: 0.42 })));
+    this.erba!.passo(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, [...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => ({ x: a.m.gruppo.position.x, z: a.m.gruppo.position.z, r: 0.42 })).concat(this.sciolti!.passaggi()));
   }
 
   private liberaVista(bersaglio?: THREE.Object3D) {

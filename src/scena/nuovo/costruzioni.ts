@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Specie } from '../../lib/tipi';
 import { mat, mesh } from '../modelli';
 import { ombra, texture } from '../ps1';
-import { bastone, Cantiere, copia, smusso } from './cantiere';
+import { bastone, Cantiere, copia, MATTONE, smusso } from './cantiere';
 import { STAGIONE } from './stile';
 import { fogliame, fioreNuovo } from './verde';
 
@@ -126,7 +126,7 @@ export function casaNuova(specie: Specie, c: Colori, seme: number): { gruppo: TH
     }
     case 'maiale': {
       // mattoni a vista, finestre tonde, comignolo e la pozza di fango prediletta
-      k.muro(2.0, 1.4, 1.7, 0, '#c4694c', 'mattoni', { pancia: 0.012 }); zoccolo(2.02, 1.72, 0.36, 0, [[0.07, 0.17]]);
+      k.muro(2.0, 1.4, 1.7, 0, MATTONE, 'mattoni', { pancia: 0.012 }); zoccolo(2.02, 1.72, 0.36, 0, [[0.07, 0.17]]);
       k.falde(2.45, 1.0, 2.1, 1.32, c.tetto, { muro: c.muro, muroL: 2.0, muroP: 1.7 }); k.asse(2.12, 0.1, 0.1, TRAVE, 0, 1.38, 0.88); k.tonda(0, 1.72, 0.86, 0.13);
       k.camino(0.55, 1.6, 2.45, -0.2, 0.3); fumo = V(0.55, 2.65, -0.2); k.porta(0, 0, 0.86, 0.56, 0.92, c.porta); for (const x of [-0.65, 0.65]) k.tonda(x, 0.85, 0.88, 0.19);
       { const f = new THREE.CircleGeometry(0.52, 26), p = f.attributes.position; for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getY(i), p.getX(i)), b = 1 + 0.12 * Math.sin(a * 3) + 0.07 * Math.sin(a * 5 + 1); p.setXYZ(i, p.getX(i) * b, p.getY(i) * b * 0.65, 0); } k.a(f, '#5e4028', 'liscio', 1.35, 0.022, 1.0, -Math.PI / 2, 0, 0); for (const [x, z] of [[0.9, 0.8], [1.8, 1.15], [1.5, 0.62]]) k.sasso(x, 0.03, z, 0.16, 0.1, 0.13); }

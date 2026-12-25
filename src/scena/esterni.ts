@@ -12,6 +12,7 @@ import type { Emozione, Specie } from '../lib/tipi';
 import type { TipoFila } from '../lib/arredo';
 import { assi, creaFiore, creaLanterna, creaRecinto, geo, legnoMat, mat, mesh, pietra, SAGOMA_CASA } from './modelli';
 import { contorno, materiale, ombra, spriteTesto, texture } from './ps1';
+import { fontanaVera, fornoVero } from './nuovo/luoghi';
 import { NUOVO } from './nuovo/stile';
 
 // materiali dipinti (con la texture): uno solo per tipo, non uno per pezzo
@@ -542,11 +543,14 @@ export function creaCostruzioneNuova(id: string): THREE.Group | null {
   switch (id) {
     case 'fontana': {
       g.add(ombra(1.4));
+      if (NUOVO.attivo) g.add(fontanaVera());
+      else {
       add(g, mesh(geo.cil(1.15, 1.25, 0.45, 20), P()), 0, 0.22, 0);
       add(g, mesh(geo.cil(1.0, 1.0, 0.03, 20), materiale({ color: '#6fb6e8', emissive: '#2a6f9a', emissiveIntensity: 0.25, rim: 0.6 })), 0, 0.4, 0);
       add(g, mesh(geo.cil(0.16, 0.22, 0.9, 10), P()), 0, 0.8, 0);
       add(g, mesh(geo.cil(0.45, 0.3, 0.14, 14), P()), 0, 1.25, 0);
       add(g, mesh(geo.cil(0.38, 0.38, 0.02, 14), materiale({ color: '#8fd0f8', emissive: '#2a6f9a', emissiveIntensity: 0.3, rim: 0.6 })), 0, 1.32, 0);
+      }
       const zampillo = add(g, new THREE.Group(), 0, 1.35, 0);
       zampillo.name = 'zampillo';
       for (let i = 0; i < 6; i++) {
@@ -651,6 +655,7 @@ export function creaCostruzioneNuova(id: string): THREE.Group | null {
     }
     case 'forno': {
       g.add(ombra(1));
+      if (NUOVO.attivo) { g.add(fornoVero()); break; }
       add(g, mesh(geo.scatola(1.5, 0.7, 1.2), P()), 0, 0.35, 0);
       const cupola = add(g, mesh(geo.palla(0.68, 14), mat('#c87a4a', { rim: 0.3 })), 0, 0.72, -0.05);
       cupola.scale.y = 0.8;

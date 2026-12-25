@@ -2,7 +2,7 @@
 // (gli animali ci dormono, mangiano e lavorano negli stessi punti), rifatti col cantiere.
 import * as THREE from 'three';
 import { fiammella, filone, frutto, pagnotta } from './attrezzi';
-import { bastone, Cantiere, smusso } from './cantiere';
+import { bastone, Cantiere, MATTONE, smusso } from './cantiere';
 import { fogliame } from './verde';
 
 type P3 = [number, number, number];
@@ -155,7 +155,7 @@ export const tavoloVero = (h: number, sedie: boolean, tovaglia = '#d8584e') => m
   }
 });
 export const cucinaVera = () => mobile(15, (k) => { // la stufa di mattoni, il fuoco dalla parte della stanza (+x)
-  k.muro(0.74, 0.84, 1.16, 0, '#b9694a', 'mattoni', { pancia: 0, gronda: 0.1 }); for (let i = 0; i < 4; i++) k.sasso(0.36, 0.05, -0.45 + i * 0.3, 0.14, 0.1, 0.31);
+  k.muro(0.74, 0.84, 1.16, 0, MATTONE, 'mattoni', { pancia: 0, gronda: 0.1 }); for (let i = 0; i < 4; i++) k.sasso(0.36, 0.05, -0.45 + i * 0.3, 0.14, 0.1, 0.31);
   k.a(smusso(0.86, 0.06, 1.26, 0.02), '#d9cbb0', 'pietra', 0, 0.87, 0); k.a(smusso(0.6, 0.025, 0.62, 0.01), '#3c3a44', 'liscio', 0.04, 0.91, 0.2); for (const z of [0.06, 0.36]) k.a(toro(0.11, 0.008, 18), '#5b5964', 'liscio', 0.05, 0.925, z, PI / 2);
   const s = new THREE.Shape(); s.moveTo(-0.23, 0); s.lineTo(0.23, 0); s.lineTo(0.23, 0.2); s.absarc(0, 0.2, 0.23, 0, PI, false); s.lineTo(-0.23, 0); k.a(new THREE.ShapeGeometry(s, 12), '#241612', 'liscio', 0.392, 0.16, 0.05, 0, PI / 2, 0);
   for (let i = 0; i <= 6; i++) { const a = PI * (i / 6); k.sasso(0.38, 0.36 + Math.sin(a) * 0.29, 0.05 - Math.cos(a) * 0.29, 0.12, 0.16, 0.13, 0, 0, '#c9bca3'); }

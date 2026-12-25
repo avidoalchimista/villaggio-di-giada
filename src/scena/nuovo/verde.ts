@@ -106,7 +106,7 @@ function foglie() {
           piede = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
         #endif
         vTono = h21(floor(piede.xz * 3.)); }
-      mondo.xyz += vento(mondo.xyz, .05 * aC.z);`,
+      mondo.xyz += scosta(mondo.xyz, mondo.y, .2) + vento(mondo.xyz, .05 * aC.z);`,
     progetta: apri, uniformi: { uFoglie: { value: mappa } }, testaF: 'uniform sampler2D uFoglie; varying vec2 vF; varying float vTono;',
     grana: /* glsl */ `
       vec4 f = texture2D(uFoglie, vF); c *= mix(.55, 1.12, f.r * f.r);
@@ -121,14 +121,22 @@ function foglie() {
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   d.onBeforeCompile = (sh) => {
     sh.uniforms.uFoglie = { value: mappa }; sh.uniforms.uT = U.uT;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; ' + attr)
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT; varying vec2 vBuco; ' + attr)
       .replace('#include <project_vertex>', `vF = uv; vTono = 0.;
         vec4 mvPosition = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
           mvPosition = instanceMatrix * mvPosition;
         #endif
-        mvPosition = modelViewMatrix * mvPosition; ${apri} gl_Position = projectionMatrix * mvPosition;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFoglie; varying vec2 vF;').replace('#include <map_fragment>', 'if (texture2D(uFoglie, vF).a < .5) discard;');
+        vec4 ceppo = vec4(0., 0., 0., 1.);
+        #ifdef USE_INSTANCING
+          ceppo = instanceMatrix * ceppo;
+        #endif
+        mvPosition = modelViewMatrix * mvPosition; ${apri} vBuco = mvPosition.xy - (modelViewMatrix * ceppo).xy + vec2(sin(uT * .9), cos(uT * .7)) * .03; gl_Position = projectionMatrix * mvPosition;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFoglie; varying vec2 vF; varying vec2 vBuco;')
+      // tra le foglie passa qualche raggio: macchie tonde di sole nell'ombra, uguali per tutta la chioma
+      .replace('#include <map_fragment>', `if (texture2D(uFoglie, vF).a < .5) discard;
+        { vec2 b = vBuco * 1.35, i = floor(b); vec3 q = fract(vec3(i.xyx) * .1031); q += dot(q, q.yzx + 33.33); float r = fract((q.x + q.y) * q.z), s = fract((q.x + q.z) * q.y);
+          if (r > .2 && length(b - i - .5 - (vec2(s, fract(r * 7.)) - .5) * .5) < .12 + .24 * s) discard; }`);
   };
   return (_foglie = { mat: m, ombra: d });
 }
@@ -151,7 +159,7 @@ const petali = () => (_petali ??= materiale({
     #ifdef USE_INSTANCING
       rad_ = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
     #endif
-    mondo.xyz += vento(rad_.xyz + vec3(position.x, 0., position.z), 1.1 * position.y * position.y); }`,
+    mondo.xyz += scosta(mondo.xyz, mondo.y - rad_.y, .24) + vento(rad_.xyz + vec3(position.x, 0., position.z), 1.1 * position.y * position.y); }`,
 }));
 let _liscio: THREE.Material | null = null;
 const liscio = () => (_liscio ??= materiale({ coloriVertice: true, morbido: 0.45, terra: false, neve: 0.5, grana: 'c *= .92 + .14 * rum3(vLocale * 40.);' }));

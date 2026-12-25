@@ -38,6 +38,8 @@ float viaBase(vec2 p, float r) {
   float viale = (1. - smoothstep(.38, .56, abs(p.x + (r - .5) * .3))) * step(1.9, p.y) * (1. - smoothstep(9., 11., p.y));
   return max(uSentiero * max(anello, viale), (1. - smoothstep(.7, 1.9, d)) * .55);
 }
+// chi sta in piedi sull'erba le fa ombra sotto, vicino ai piedi
+float sottoPiedi(vec2 p) { float b = 0.; for (int i = 0; i < ${PASSI}; i++) if (uPassi[i].w > 0.) { float d = max(0., 1. - distance(p, uPassi[i].xy) / (uPassi[i].z * 1.15)); b = max(b, d * d); } return b; }
 vec2 cosaSopra(vec2 p) { vec4 m = texture2D(tMacchia, p / 96. + .5); return m.rg; }`;
 
 export function materialeTerrenoNuovo() {
@@ -62,7 +64,7 @@ export function materialeTerrenoNuovo() {
       if (via.g > .01) { vec2 s = sassi(p * 3.1); float su = smoothstep(.03, .2, s.x); vec3 k = mix(vec3(.40, .38, .35), vec3(.62, .57, .49), s.y) * (.8 + .3 * fine_);
         k = mix(vec3(.17, .19, .08) * (.7 + .5 * fine_), k, su); c = mix(c, k, via.g); rilievo = mix(rilievo, su * 2.2 + fine_ * .3, via.g); }
       if (via.b > .01) { vec2 q = p * vec2(2.7, 5.4); float fila = floor(q.y); q.x += mod(fila, 2.) * .5; vec2 i = vec2(floor(q.x), fila), f = fract(q); float quale = h21(i);
-        float su = smoothstep(.03, .09, min(f.x, 1. - f.x) * .5) * smoothstep(.05, .16, min(f.y, 1. - f.y)); vec3 k = mix(vec3(.44, .17, .10), vec3(.62, .30, .19), quale) * (.78 + .36 * fine_);
+        float su = smoothstep(.03, .09, min(f.x, 1. - f.x) * .5) * smoothstep(.05, .16, min(f.y, 1. - f.y)); vec3 k = mix(vec3(.56, .15, .08), vec3(.76, .32, .17), quale) * (.78 + .36 * fine_);
         k = mix(vec3(.40, .35, .27) * (.8 + .3 * fine_), k, su); c = mix(c, k, via.b); rilievo = mix(rilievo, su * 1.6 + fine_ * .4, via.b); }
       if (via.a > .01) { vec2 s = sassi(p * 11.); vec3 k = mix(vec3(.50, .46, .39), vec3(.78, .73, .64), s.y) * mix(.55, 1.05, smoothstep(.0, .25, s.x)); c = mix(c, k, via.a); rilievo = mix(rilievo, smoothstep(0., .3, s.x), via.a); }
       // la pala di Giada: nelle buche terra bagnata e sabbia
@@ -70,7 +72,7 @@ export function materialeTerrenoNuovo() {
       vec3 fango = mix(vec3(.50, .40, .24), vec3(.66, .55, .36), fbm2(p * 3.)) * (.85 + .25 * fine_) * mix(vec3(1.), vec3(.5, .52, .5), smoothstep(-.1, -.4, vMondo.y));
       c = mix(c, fango, buca);
       if (uNeve > .001) { float cop = smoothstep(0., .25, uNeve * 1.25 - (1. - fbm2(p * .7)) * .8) * (1. - buca * .6); c = mix(c, vec3(.80, .86, .95) * (.93 + .1 * fine_), cop * (1. - max(t, max(via.g, via.b)) * .35)); }
-      c *= mix(vec3(1.), vec3(.36, .39, .50), cosa.g);`,
+      c *= mix(vec3(1.), vec3(.36, .39, .50), max(cosa.g, sottoPiedi(p) * .9));`,
   });
   m.userData.uniform = uniform;
   return m;
@@ -112,7 +114,7 @@ export class Erba {
       testaV: COLORE_PRATO + VIA + /* glsl */ `attribute vec4 iP; uniform sampler2D tAlti; uniform vec2 uCentroErba; uniform float uLatoErba; varying float vAlt; varying vec3 vColP; varying float vAO;`,
       dopo: /* glsl */ `
         vec2 base_ = uCentroErba + (fract(iP.xy - uCentroErba / uLatoErba) - .5) * uLatoErba;
-        vAlt = normal.y; vec2 cosa_ = cosaSopra(base_); vAO = cosa_.y;
+        vAlt = normal.y; vec2 cosa_ = cosaSopra(base_); vAO = max(cosa_.y, sottoPiedi(base_) * .9);
         float r_ = rum2(base_ * 2.3) * .7 + rum2(base_ * 6.) * .3; vec4 via_ = viaGiada(base_, r_);
         float no_ = max(max(max(via_.r, via_.g), max(via_.b, via_.a)), smoothstep(.2, .7, viaBase(base_, r_)));
         float y_ = max(abs(base_.x), abs(base_.y)) < ${(LATO_TERRENO / 2 - 0.2).toFixed(1)} ? texture2D(tAlti, base_ / ${(LATO_TERRENO + PASSO_TERRENO).toFixed(1)} + .5).r : 0.;

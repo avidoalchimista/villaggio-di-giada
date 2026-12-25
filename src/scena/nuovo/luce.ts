@@ -20,6 +20,8 @@ export const U = {
   uPassi: { value: Array.from({ length: PASSI }, () => new THREE.Vector4(0, 0, 1, 0)) },
   /** forza del vento (1 = brezza) */
   uForza: { value: 1 },
+  /** il colore di quello che sta in ombra: fresco di giorno (la luce che resta è quella del cielo) */
+  uOmbra: { value: new THREE.Color(1, 1, 1) },
   /** 0 = primavera e estate, 1 = autunno, 2 = inverno */
   uStagione: { value: 0 },
 };
@@ -97,6 +99,12 @@ vec3 vento(vec3 p, float quanto) {
   float raffica = .55 + .45 * sin(uT * .35 + p.x * .12 + p.z * .08);
   float f = uT * 1.5 + p.x * .75 + p.z * .5;
   return vec3(sin(f) * .7 + sin(f * 2.4 + p.y) * .3, -abs(sin(f)) * .12, cos(f * .8) * .45) * quanto * raffica * uForza;
+}
+// chi passa scosta foglie e fiori: p = il punto, alto = quanto sta sopra la radice (chi è basso si muove meno), quanto = quanto cede
+vec3 scosta(vec3 p, float alto, float quanto) {
+  vec3 s = vec3(0.); float su = clamp(alto * 2.6, 0., 1.) * smoothstep(1.7, 1.1, alto);
+  for (int i = 0; i < ${PASSI}; i++) if (uPassi[i].w > 0.) { vec2 v = p.xz - uPassi[i].xy; float d = length(v), k = smoothstep(uPassi[i].z * 1.7, uPassi[i].z * .3, d) * su * quanto; s.xz += v / (d + .02) * k; s.y -= k * .45; }
+  return s;
 }`;
 
 export type Opzioni = {
@@ -159,7 +167,7 @@ export function materiale(o: Opzioni) {
     if (!luce.includes('contro')) throw new Error('three ha cambiato la luce lambert');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uT; uniform float uNotte; uniform float uNeve; uniform float uAria; uniform float uStagione; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
+        uniform float uT; uniform float uNotte; uniform float uNeve; uniform float uAria; uniform float uStagione; uniform vec3 uOmbra; uniform vec4 uPassi[${PASSI}]; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
         ${RUMORE}${o.testaF ?? ''}`)
       .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + ARIA)
       .replace('#include <lights_lambert_pars_fragment>', luce)
@@ -180,6 +188,9 @@ export function materiale(o: Opzioni) {
           normal = normalize(max(abs(det), 1e-9) * normal - gr * quanto * faceDirection); }` : ''))
       .replace('#include <fog_fragment>', `
         ${o.fine ?? ''}
+        #ifdef USE_SHADOWMAP
+          gl_FragColor.rgb *= mix(uOmbra, vec3(1.), ombraSole);
+        #endif
         #ifdef USE_FOG
           gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ARIA(vFogDepth));
         #else

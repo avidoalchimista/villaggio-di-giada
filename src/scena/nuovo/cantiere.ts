@@ -59,18 +59,20 @@ const materialeCantiere = () => condiviso({
     int T = int(vGrana.w + .5); vec3 q = vGrana.xyz;
     if (T == 1 || T == 10) {
       float v = rum3(vec3(q.x * 26., q.y * 2.4, q.z * 26.) + 3.) * .6 + rum3(vec3(q.x * 60., q.y * 5., q.z * 60.)) * .4;
-      rilievo = v; c *= .74 + .5 * v; c = mix(c, c * vec3(1.12, 1., .82), rum3(vLocale * 2.));
+      rilievo = v; c *= .8 + .5 * v; c = mix(c, c * vec3(1.12, 1., .82), rum3(vLocale * 2.));
       if (T == 10) { float a = q.x * 8.5, f = fract(a); float giunta = smoothstep(.0, .09, f) * smoothstep(1., .91, f); c *= mix(.42, 1., giunta) * (.84 + .3 * h11(floor(a) + 7.)); rilievo += giunta * 1.6; }
     } else if (T == 2) {
       float v = rum3(vLocale * 9.) * .6 + rum3(vLocale * 24.) * .4; c *= .72 + .52 * v; rilievo = v;
       c = mix(c, vec3(.17, .24, .07), smoothstep(.55, .85, rum3(vLocale * 3.4 + 9.)) * .4);
     } else if (T == 3) {
-      float v = rum3(vLocale * 14.); rilievo = v; c *= .8 + .38 * v; c *= mix(.62, 1.1, smoothstep(-.35, -.85, q.y));
+      float v = rum3(vLocale * 14.); rilievo = v; c *= .9 + .34 * v; c *= mix(.62, 1.1, smoothstep(-.35, -.85, q.y));
     } else if (T == 6) {
       float v = rum3(vec3(q.x * 90., q.y * 6., 1.)) * .7 + rum3(vLocale * 30.) * .3; rilievo = v * 1.5; c *= .6 + .72 * v; c *= mix(.6, 1.08, smoothstep(-.25, -.8, q.y));
     } else if (T == 7) {
       float r = floor(q.y * 11.); vec2 b = vec2(q.x * 5.2 + mod(r, 2.) * .5, q.y * 11.), f = fract(b); float m = smoothstep(0., .07, f.x) * smoothstep(1., .93, f.x) * smoothstep(0., .14, f.y) * smoothstep(1., .86, f.y);
-      float v = rum3(vLocale * 20.); c *= (.72 + .45 * h21(vec2(floor(b.x), r))) * (.85 + .3 * v); c = mix(vec3(.62, .56, .46) * (.8 + .3 * v), c, m); rilievo = m * 1.6 + v * .5;
+      float v = rum3(vLocale * 20.), quale = h21(vec2(floor(b.x), r)), altro = h21(vec2(r, floor(b.x) + 31.));
+      c *= (.84 + .36 * quale) * (.9 + .22 * v); c *= mix(vec3(1.), altro > .5 ? vec3(1.1, 1.34, 1.1) : vec3(1.02, .72, .82), smoothstep(.55, .95, abs(altro - .5) * 2.)); // chi più arancio, chi più ciliegia
+      c = mix(vec3(.80, .72, .60) * (.82 + .3 * v), c, m); rilievo = m * 1.6 + v * .5;
     } else if (T == 8) {
       float v = rum3(vLocale * 5.) * .5 + rum3(vLocale * 40.) * .5; c *= .7 + .6 * v; c = mix(c, c * vec3(1.5, 1.15, .7), smoothstep(.5, .9, rum3(vLocale * 2.3))); rilievo = v * 2.;
     } else if (T == 14) { // tovaglia a quadretti: due fili incrociati, dove si sovrappongono il colore è pieno
@@ -78,8 +80,8 @@ const materialeCantiere = () => condiviso({
     } else if (T == 11) {
       float v = rum3(vLocale * 60.); c *= .92 + .14 * v; rilievo = v * .3;
     } else if (T == 0) {
-      float v = rum3(vLocale * vec3(3., 4.5, 3.)) * .6 + rum3(vLocale * 13.) * .4; c *= .86 + .24 * v; rilievo = v;
-      c = mix(c, c * vec3(.93, .83, .68), smoothstep(.45, .8, rum3(vLocale * 1.4 + 5.)) * .55);
+      float v = rum3(vLocale * vec3(3., 4.5, 3.)) * .6 + rum3(vLocale * 13.) * .4; c *= .92 + .2 * v; rilievo = v;
+      c = mix(c, c * vec3(.97, .87, .72), smoothstep(.45, .8, rum3(vLocale * 1.4 + 5.)) * .4);
     } else if (T == 4) c *= .92 + .14 * rum3(vLocale * 30.);`,
   fine: /* glsl */ `
     int F = int(vGrana.w + .5);
@@ -98,6 +100,9 @@ const materialeCantiere = () => condiviso({
 });
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+
+/** Il rosso dei mattoni del villaggio. */
+export const MATTONE = '#d2583a';
 
 export class Cantiere {
   private pezzi: THREE.BufferGeometry[] = [];
@@ -181,7 +186,7 @@ export class Cantiere {
   }
   private colori(base: string, di: Fatto) {
     const c = new THREE.Color(base), h = { h: 0, s: 0, l: 0 }; c.getHSL(h); // un tetto vero è un poco più cotto del colore puro
-    const f = (dh: number, ds: number, dl: number) => new THREE.Color().setHSL(h.h + dh, THREE.MathUtils.clamp(h.s * 0.82 + ds, 0, 1), THREE.MathUtils.clamp(h.l * 0.9 + dl, 0, 1));
+    const f = (dh: number, ds: number, dl: number) => new THREE.Color().setHSL(h.h + dh, THREE.MathUtils.clamp(h.s * 1.02 + ds, 0, 1), THREE.MathUtils.clamp(h.l * 0.95 + dl, 0, 1));
     const l = [f(0, 0, 0), f(0.012, 0, 0.05), f(-0.012, 0, -0.05), f(0.02, -0.08, 0.02), f(-0.008, 0.05, -0.02), f(0, -0.1, 0.07)], muschio = new THREE.Color('#7f8f4a');
     return () => { const q = this.uno(l).clone(); return di === 'coppo' && this.caso() < 0.05 ? q.lerp(muschio, 0.45) : q; };
   }
@@ -263,8 +268,7 @@ export class Cantiere {
     in_(smusso(r * 2, 0.022, 0.025, 0.006).translate(0, 0, 0.022), '#f3e9d4', 'liscio'); in_(smusso(0.022, r * 2, 0.025, 0.006).translate(0, 0, 0.022), '#f3e9d4', 'liscio');
   }
   camino(x: number, y0: number, y1: number, z: number, largo = 0.24) {
-    const n = Math.max(2, Math.round((y1 - y0) / 0.15)), h = (y1 - y0) / n;
-    for (let j = 0; j < n; j++) for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2 + (j % 2) * 0.12; this.sasso(x + Math.cos(a) * largo * 0.32, y0 + (j + 0.5) * h, z + Math.sin(a) * largo * 0.32, largo * 0.66, h * 1.04, largo * 0.66, a); }
+    this.muro(largo * 1.12, y1 - y0, largo * 1.12, y0, MATTONE, 'mattoni', { pancia: 0, gronda: 0.06, x, z });
     this.sasso(x, y1 + 0.03, z, largo * 1.4, 0.08, largo * 1.4); this.sasso(x, y1 + 0.1, z, largo * 1.05, 0.07, largo * 1.05);
   }
   catasta(x: number, z: number, file = 3, sotto = 5) {

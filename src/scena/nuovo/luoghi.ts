@@ -1,8 +1,9 @@
 // I posti grandi rifatti col cantiere: museo, acquario, abete delle feste e quello che si vede in fondo ai sentieri.
 // Misure e posti sono quelli di sempre: porte, vasca, vetrinette e addobbi restano dove il gioco li cerca.
 import * as THREE from 'three';
-import { bastone, Cantiere, SASSI, smusso } from './cantiere';
+import { bastone, Cantiere, MATTONE, SASSI, smusso } from './cantiere';
 import { condiviso, materiale } from './luce';
+import { brace, fiammella, pagnotta, tronchetto } from './attrezzi';
 import { fogliame } from './verde';
 
 type P3 = [number, number, number];
@@ -104,6 +105,36 @@ export const montagnaVera = (h: number, seme: number) => { // roccia a creste, n
   const g = new THREE.ConeGeometry(h * 0.62, h, 34, 18), p = g.attributes.position, n = (a: number, b: number) => Math.sin(a * 3 + seme) * 0.5 + Math.sin(a * 7 + b * 4 + seme * 2) * 0.3 + Math.sin(a * 13 - b * 9) * 0.16;
   for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), t = p.getY(i) / h + 0.5, r = Math.hypot(p.getX(i), p.getZ(i)) * (1 + 0.24 * n(a, t * 3) * (1 - t * 0.4)); p.setXYZ(i, Math.cos(a) * r + 0.06 * h * Math.sin(t * 4 + seme) * t, p.getY(i) + h * 0.04 * Math.sin(a * 5 + t * 8), Math.sin(a) * r); } g.computeVertexNormals();
   const o = new THREE.Mesh(g, condiviso({ colore: '#8596a8', morbido: 0.35, forzaRilievo: 0.05, terra: false, grana: 'float r = rum3(vLocale * 2.2) * .6 + rum3(vLocale * 7.) * .4; rilievo = r; c *= .72 + .5 * r; vec3 nn = inverseTransformDirection(normalize(vNormal), viewMatrix); float ne = smoothstep(.02, .2, vLocale.y / 6. + nn.y * .5 - .28 + r * .22); c = mix(c, vec3(.9, .94, 1.), ne);' })); o.userData.senzaContorno = true; return o;
+};
+/** Il forno della piazza: base e cupola di mattoni, bocca ad arco con la brace, pani pronti e legna accanto. */
+export const fornoVero = () => costruisci(131, (k) => {
+  k.muro(1.5, 0.66, 1.2, 0, MATTONE, 'mattoni', { pancia: 0, gronda: 0.06 }); for (const s of [-1, 1]) k.fila(-0.76, s * 0.61, 0.76, s * 0.61, 0.06, 0.15, 0.1, 0.26); for (const s of [-1, 1]) k.fila(s * 0.76, -0.58, s * 0.76, 0.58, 0.06, 0.15, 0.1, 0.26);
+  const nicchia = (r: number, h: number) => { const s = new THREE.Shape(); s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, h); s.absarc(0, h, r, 0, PI, false); s.lineTo(-r, 0); return new THREE.ShapeGeometry(s, 14); };
+  k.a(nicchia(0.27, 0.18), '#2a1610', 'liscio', 0, 0.06, 0.606); for (let i = 0; i <= 8; i++) { const a = (i / 8) * PI; k.a(smusso(0.1, 0.12, 0.07, 0.018), k.varia('#e0a07c', 0.04), 'pietra', Math.cos(a) * 0.32, 0.24 + Math.sin(a) * 0.32, 0.61, 0, 0, a - PI / 2); }
+  for (let i = 0; i < 5; i++) tronchetto(k, -0.17 + (i % 3) * 0.17 + (i > 2 ? 0.085 : 0), i > 2 ? 0.225 : 0.1, 0.52, 0.07, 0.28);
+  k.a(smusso(1.62, 0.09, 1.34, 0.025), '#d8c7a6', 'pietra', 0, 0.7, 0.02);
+  // la cupola, un giro di mattoni dopo l'altro
+  const R = 0.62, y0 = 0.745, z0 = -0.06; k.a(new THREE.SphereGeometry(R * 0.965, 26, 13, 0, PI * 2, 0, PI / 2), '#8a4a34', 'liscio', 0, y0, z0, 0, 0, 0, 1, 0.92, 1);
+  for (let q = 0; q < 9; q++) { const f = ((q + 0.45) / 9) * (PI / 2) * 0.99, rr = R * Math.cos(f), n = Math.max(4, Math.round((2 * PI * rr) / 0.185)); for (let i = 0; i < n; i++) { const a = ((i + (q % 2) * 0.5) / n) * PI * 2, c = Math.cos(a), s = Math.sin(a); if (s > 0.8 && q < 5) continue;
+    k.metti(smusso(((2 * PI * rr) / n) * 0.93, 0.094, 0.08, 0.02), k.varia(k.uno(['#d2583a', '#c04a30', '#e07a52', '#d8683f']), 0.03), 'pietra', new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-f, PI / 2 - a, 0, 'YXZ')).setPosition(c * rr, y0 + R * 0.92 * Math.sin(f), s * rr + z0)); } }
+  k.a(cil(0.27, 0.27, 0.16, 22), '#2a1610', 'liscio', 0, 0.9, 0.5, PI / 2, 0, 0); for (let i = 0; i <= 10; i++) { const a = (i / 10) * PI * 1.16 - PI * 0.08; k.a(smusso(0.1, 0.14, 0.2, 0.022), k.varia(k.uno(['#e9bf98', '#dda37c']), 0.04), 'pietra', Math.cos(a) * 0.33, 0.9 + Math.sin(a) * 0.33, 0.56, 0, 0, a - PI / 2); }
+  brace(k, 0, 0.77, 0.46, 0.2, 14); fiammella(k, -0.06, 0.9, 0.45, 0.36); fiammella(k, 0.09, 0.87, 0.47, 0.28);
+  k.camino(0.3, 1.18, 1.62, -0.25, 0.24); k.a(smusso(0.62, 0.035, 0.24, 0.012), ASSE, 'legno', 0.02, 0.765, 0.6); pagnotta(k, -0.62, 0.79, 0.5, 1.1, 0.4); pagnotta(k, 0.62, 0.79, 0.48, 1.1, -0.5); pagnotta(k, 0.63, 0.79, 0.24, 1, 0.9);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3 - j; i++) tronchetto(k, -0.92 - i * 0.15 - j * 0.075, 0.075 + j * 0.13, 0.05, 0.075, 0.5);
+  k.metti(bastone([[0.86, 0.02, 0.5], [0.88, 0.8, 0.36], [0.9, 1.5, 0.22]], [0.018, 0.016], 7, 6), CHIARO, 'legno'); k.a(smusso(0.24, 0.3, 0.025, 0.01), CHIARO, 'legno', 0.9, 1.6, 0.2, -0.18);
+});
+/** La fontana: vasca a petali di pietra chiara, colonnina tornita, coppa in alto (l'acqua si muove). */
+export const fontanaVera = () => {
+  const g = costruisci(137, (k) => {
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2 + PI / 12; k.a(smusso(0.64, 0.12, 0.34, 0.03), k.varia(MARMO2, 0.02), 'pietra', Math.cos(a) * 1.16, 0.06, Math.sin(a) * 1.16, 0, PI / 2 - a, 0); k.a(smusso(0.6, 0.3, 0.13, 0.03), k.varia(MARMO, 0.02), 'pietra', Math.cos(a) * 1.13, 0.24, Math.sin(a) * 1.13, 0, PI / 2 - a, 0); k.a(smusso(0.63, 0.08, 0.24, 0.03), k.varia('#f4ecda', 0.02), 'pietra', Math.cos(a) * 1.13, 0.42, Math.sin(a) * 1.13, 0, PI / 2 - a, 0);
+      if (i % 3 === 0) { const b = a - PI / 12; k.a(palla(0.1, 14), MARMO, 'pietra', Math.cos(b) * 1.16, 0.53, Math.sin(b) * 1.16); k.a(cil(0.06, 0.08, 0.06, 12), MARMO2, 'pietra', Math.cos(b) * 1.16, 0.46, Math.sin(b) * 1.16); } }
+    k.a(cil(1.06, 1.06, 0.04, 30), '#4f8f9c', 'pietra', 0, 0.14, 0);
+    k.a(giro([[0.34, 0.1], [0.34, 0.24], [0.24, 0.3], [0.15, 0.4], [0.13, 0.5], [0.19, 0.62], [0.2, 0.7], [0.12, 0.84], [0.1, 1.0], [0.15, 1.1], [0.3, 1.16], [0.46, 1.24], [0.54, 1.33], [0.57, 1.34], [0.56, 1.37], [0.5, 1.36], [0.42, 1.28], [0.001, 1.24]], 30), MARMO, 'pietra');
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; k.a(palla(0.045, 10), OTTONE, 'liscio', Math.cos(a) * 0.52, 1.29, Math.sin(a) * 0.52); }
+    k.a(giro([[0.09, 1.24], [0.06, 1.34], [0.075, 1.42], [0.03, 1.46], [0.001, 1.47]], 14), OTTONE, 'liscio');
+  });
+  const sotto = acquaTonda(1.1, '#8ad4e4', '#3f93b4'), sopra = acquaTonda(0.53, '#a4e2ee', '#5aa9c6'); sotto.position.y = 0.33; sopra.position.y = 1.325; for (const a of [sotto, sopra]) a.raycast = () => {}; g.add(sotto, sopra);
+  return g;
 };
 /** Specchio d'acqua o terreno tondo dal bordo irregolare (onde leggere, schiuma alla riva). */
 export function acquaTonda(r: number, chiaro: string, scuro: string) {
