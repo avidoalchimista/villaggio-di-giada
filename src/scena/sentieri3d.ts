@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { acquaTonda, barcaVera, ciliegioVero, dunaVera, faroVero, fiumeVero, materialeSentiero, montagnaVera, mulinoAcqua, palmaVera, ponteVero, portaleVero, ruotaVera, saliceVero, tendaVera, terraTonda, zatteraVera } from './nuovo/luoghi';
 import { NUOVO } from './nuovo/stile';
+import type { Impronta } from './spazio';
 import type { DefBioma } from '../lib/biomi';
 import { creaPino, geo, mat, mesh } from './modelli';
 import { contorno, macchie, materiale, ombra, texture } from './ps1';
@@ -383,6 +384,19 @@ export class SentieriInScena {
       this.gruppo.add(g);
     }
     return nuovi;
+  }
+
+  /** La terra battuta dei sentieri e i posti in fondo: lì non cresce l'erba. */
+  perTerra(): Impronta[] {
+    const out: Impronta[] = [], p = new THREE.Vector3();
+    for (const g of this.fatti.values()) {
+      const raggio = (g.userData.portale as THREE.Object3D).position.x - 0.4, metti = (x: number) => p.set(x, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+      metti(raggio - 0.6 + (LUNGHEZZA + 1) / 2);
+      out.push({ tipo: 'scatola', x: p.x, z: p.z, hx: (LUNGHEZZA + 1) / 2 - 0.2, hz: MEZZA_LARGHEZZA * 0.36, rot: g.rotation.y, nome: 'pavimento', soloPosto: true });
+      metti(raggio + LUNGHEZZA - 2.5);
+      out.push({ tipo: 'cerchio', x: p.x, z: p.z, r: 4.3, nome: 'pavimento', soloPosto: true });
+    }
+    return out;
   }
 
   /** Il portale di un sentiero (per inquadrarlo). */

@@ -51,3 +51,14 @@ export function fungoGrande(d: DefFungo): THREE.Group | null {
   }
   g.add(...k.chiudi(99)); return g;
 }
+
+/** Quant'è grosso il tronco di un albero a una certa altezza, e dove passa (misure dell'albero, prima della sua scala). */
+export function tronco(albero: THREE.Object3D, y: number): { x: number; z: number; r: number } {
+  const v = new THREE.Vector3(); let x0 = 9, x1 = -9, z0 = 9, z1 = -9;
+  for (const o of albero.children) { // (il primo pezzo che passa a quell'altezza è il tronco)
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined; if (!g || o.userData.nonIngombra || g.attributes.aC) continue;
+    o.updateMatrix(); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrix); if (Math.abs(v.y - y) < 0.1 && Math.hypot(v.x, v.z) < 0.6) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+    if (x1 > x0) break;
+  }
+  return x1 > x0 ? { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.max(x1 - x0, z1 - z0) / 2 } : { x: 0, z: 0, r: 0.22 };
+}

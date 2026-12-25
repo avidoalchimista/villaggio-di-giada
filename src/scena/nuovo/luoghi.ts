@@ -79,9 +79,9 @@ export const abeteVero = (palchi: readonly [number, number, number][]) => costru
   k.metti(bastone([[0, 0, 0], [0.02, 0.5, 0], [0, 3.1, 0]], [0.24, 0.16, 0.03], 10, 10), '#70492f', 'legno'); const l: Punto[] = [];
   for (const [i, [R, y0, h]] of palchi.entries()) {
     const c = new THREE.ConeGeometry(R * 0.86, h, 20, 4), p = c.attributes.position; for (let j = 0; j < p.count; j++) { const a = Math.atan2(p.getZ(j), p.getX(j)), b = 1 + 0.07 * Math.sin(a * 7 + i); p.setX(j, p.getX(j) * b); p.setZ(j, p.getZ(j) * b); } c.computeVertexNormals(); k.a(c, '#23502f', 'erba', 0, y0 + h / 2, 0);
-    const n = Math.round(230 * R); for (let j = 0; j < n; j++) { const t = Math.sqrt((j + 0.5) / n), a = j * 2.39996, r = R * t * 0.97; l.push({ p: V(Math.cos(a) * r, y0 + h * (1 - t) - 0.02, Math.sin(a) * r), n: V(Math.cos(a), 0.55, Math.sin(a)) }); }
+    const n = Math.round(230 * R); for (let j = 0; j < n; j++) { const t = Math.sqrt((j + 0.5) / n), a = j * 2.39996, r = R * t * 0.97; l.push({ p: V(Math.cos(a) * r, y0 + h * (1 - t) - 0.02, Math.sin(a) * r), n: V(Math.cos(a), t > 0.86 && j % 5 < 2 ? 1.1 : 0.22, Math.sin(a)) }); } // (la neve resta solo sulle punte: l'albero di Natale è verde)
   }
-  verde(g, l, 0.3, ['#255a34', '#5f9a52'], 'aghi', 0.2);
+  verde(g, l, 0.3, ['#1f5a30', '#62a552'], 'aghi', 0.2);
 });
 
 // ---------- in fondo ai sentieri ----------

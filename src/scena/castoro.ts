@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { castoroNuovo } from './nuovo/castoro-nuovo';
 import { batti, occhi, type Viso } from './nuovo/corpo';
 import { bastone, Cantiere } from './nuovo/cantiere';
+import { condiviso } from './nuovo/luce';
 import { NUOVO } from './nuovo/stile';
+import { tronco } from './nuovo/piccoli';
 import { avanzamento, type Castoro } from '../lib/castoro';
 import { geo, mat, mesh } from './modelli';
 import { contorno, ombra } from './ps1';
@@ -174,11 +176,17 @@ export class CastoroInScena {
     // il segno dei denti sul tronco: una fascia di legno chiaro, sempre più profonda
     if (this.morso.parent) this.morso.parent.remove(this.morso);
     this.albero.add(this.morso);
+    if (NUOVO.attivo) { const q = tronco(this.albero, 0.46); this.morso.children[0].scale.set(q.r * 1.13, 1, q.r * 1.13); this.morso.children[0].position.set(q.x, 0, q.z); }
   }
 
   /** La fascia rosicchiata sul tronco (in coordinate dell'albero). */
   private morso = (() => {
     const g = new THREE.Group();
+    if (NUOVO.attivo) { // legno chiaro a sgorbiate, tutto intorno (raggio 1: si misura sul tronco)
+      const p: THREE.Vector2[] = []; for (let i = 0; i <= 14; i++) { const t = (i / 14) * 2 - 1; p.push(new THREE.Vector2(1.04 - 0.3 * t * t, 0.46 + t * 0.16)); }
+      const b = new THREE.LatheGeometry(p, 40), q = b.attributes.position; for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), y = q.getY(i), k = 1 - 0.06 * Math.abs(Math.sin(a * 6 + Math.floor((y - 0.3) / 0.08) * 1.3)); q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); } b.computeVertexNormals();
+      const o = new THREE.Mesh(b, condiviso({ colore: '#e6bd80', morbido: 0.3, terra: false, forzaRilievo: 0.02, grana: 'float v = rum3(vec3(vLocale.x * 9., vLocale.y * 60., vLocale.z * 9.)); rilievo = v; c *= .72 + .5 * v;' })); o.receiveShadow = true; o.userData.senzaContorno = true; g.add(o); return g;
+    }
     const legno = mat('#f0d8a8', { rim: 0.2 });
     // due coni punta contro punta: la "clessidra" che fanno i castori
     const sopra = mesh(geo.cono(0.235, 0.12, 10), legno, 0, 0.36, 0);

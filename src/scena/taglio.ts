@@ -3,6 +3,8 @@
 // opposta a chi guarda, rimbalza, e al suo posto resta una catasta di legna che dopo qualche secondo sparisce.
 // Lo spazio si libera davvero: l'albero esce dal bosco e non ricresce.
 import * as THREE from 'three';
+import { tronco } from './nuovo/piccoli';
+import { NUOVO } from './nuovo/stile';
 import { contorno } from './ps1';
 import { corteccia, geo, mat, mesh } from './modelli';
 
@@ -168,12 +170,13 @@ export class Taglio {
     // la tacca nel tronco: una fetta chiara che si allarga a ogni colpo
     if (this.cosa === 'albero') {
       if (!this.tacca) {
-        this.tacca = mesh(new THREE.CylinderGeometry(1, 1, 1, 10, 1, false, -0.7, 1.4), mat('#f3d9a6', { rim: 0 }));
+        this.tacca = mesh(NUOVO.attivo ? new THREE.SphereGeometry(1, 16, 8, Math.PI / 2 - 0.95, 1.9).scale(1.05, 0.85, 1.05) : new THREE.CylinderGeometry(1, 1, 1, 10, 1, false, -0.7, 1.4), mat(NUOVO.attivo ? '#e6bd80' : '#f3d9a6', { rim: 0 }));
         this.tacca.rotation.y = Math.atan2(-this.verso.x, -this.verso.z) - this.bersaglio.rotation.y;
         this.bersaglio.add(this.tacca);
       }
       const s = this.bersaglio.scale.x || 1;
-      const r = (this.raggioTronco / s) * 1.02;
+      const q = NUOVO.attivo ? tronco(this.bersaglio, quota / s) : null, r = q ? q.r : (this.raggioTronco / s) * 1.02;
+      if (q) { this.tacca.position.x = q.x; this.tacca.position.z = q.z; }
       this.tacca.scale.set(r, (0.06 + 0.035 * this.colpi) / s, r);
       this.tacca.position.y = quota / s;
     }
@@ -242,7 +245,7 @@ export class Taglio {
       this.tremo = Math.max(0, this.tremo - dt * 3);
       const w = Math.sin(this.tremo * 40) * this.tremo * (this.cosa === 'albero' ? 0.05 : 0.12);
       this.bersaglio.rotation.set(this.base.x, this.base.y, this.base.z);
-      this.bersaglio.rotateOnWorldAxis(this.asse, w);
+      if (this.tremo > 0) this.bersaglio.rotateOnWorldAxis(this.asse, w); // (finito il tremito torna com'era, girato giusto)
     }
     // i trucioli
     for (let i = this.pezzetti.length - 1; i >= 0; i--) {

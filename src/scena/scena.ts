@@ -2699,7 +2699,7 @@ export class Scena {
     const rosicchiato = this.castoro.alberoRosicchiato;
     for (let i = 0; i < this.bosco.children.length; i += 1) {
       const o = this.bosco.children[i];
-      if (o === rosicchiato) continue;
+      if (o === rosicchiato || this.tagli.some((x) => x.bersaglio === o)) continue; // (quello sotto l'accetta lo muove l'accetta)
       if (vento) o.rotation.z = Math.sin(t * 1.6 + i * 0.7) * 0.035 * vento;
       else if (o.rotation.z !== 0) o.rotation.z = 0;
     }
@@ -4946,7 +4946,7 @@ export class Scena {
         { x: this.grande!.position.x, z: this.grande!.position.z, r: 1.3 }, { x: this.castagno.position.x, z: this.castagno.position.z, r: 1.5 }];
       const lago = this.strutture.get('laghetto');
       const w = lago ? { x: lago.position.x, z: lago.position.z, c: Math.cos(lago.rotation.y), s: Math.sin(lago.rotation.y) } : null;
-      this.erba!.aggiorna(this.arredo, this.chiaveTerreno, [...this.improntePiazzate(true).filter((i) => i.nome !== 'c:laghetto'), ...this.pavimenti()], alberi,
+      this.erba!.aggiorna(this.arredo, this.chiaveTerreno, [...this.improntePiazzate(true).filter((i) => i.nome !== 'c:laghetto'), ...this.pavimenti(), ...this.sentieri.perTerra()], alberi,
         w ? (x, z) => { const dx = x - w.x, dz = z - w.z; return fuoriDalLago(dx * w.c - dz * w.s, dx * w.s + dz * w.c, 1.13) ? -1 : 1; } : null);
     }
     this.istanze!.passo(this.scene, this.camera);

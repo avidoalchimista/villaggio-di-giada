@@ -6,8 +6,8 @@ import { mascheraSentiero } from '../ps1';
 import type { Impronta } from '../spazio';
 import { COLORE_PRATO, materiale, PASSI, U } from './luce';
 
-/** La maschera di cosa c'è per terra: 64 m di lato, R = qui niente erba, G = ombra d'appoggio delle cose. */
-const LATO = 64, N = 512;
+/** La maschera di cosa c'è per terra: 96 m di lato (ci stanno anche i sentieri lontani), R = qui niente erba, G = ombra d'appoggio delle cose. */
+const LATO = 96, N = 768;
 const dati = new Uint8Array(N * N * 4);
 const texMaschera = new THREE.DataTexture(dati, N, N);
 texMaschera.magFilter = texMaschera.minFilter = THREE.LinearFilter;
@@ -38,7 +38,7 @@ float viaBase(vec2 p, float r) {
   float viale = (1. - smoothstep(.38, .56, abs(p.x + (r - .5) * .3))) * step(1.9, p.y) * (1. - smoothstep(9., 11., p.y));
   return max(uSentiero * max(anello, viale), (1. - smoothstep(.7, 1.9, d)) * .55);
 }
-vec2 cosaSopra(vec2 p) { vec4 m = texture2D(tMacchia, p / 64. + .5); return m.rg; }`;
+vec2 cosaSopra(vec2 p) { vec4 m = texture2D(tMacchia, p / 96. + .5); return m.rg; }`;
 
 export function materialeTerrenoNuovo() {
   const m = materiale({
@@ -163,7 +163,7 @@ export class Erba {
     const sfuma = (d: number, largo: number) => { const t = THREE.MathUtils.clamp(1 - d / largo, 0, 1); return t * t; };
     for (const i of cose) {
       const piatta = i.soloPosto;
-      if (i.tipo === 'cerchio') macchia(i.x, i.z, i.r + 0.6, (x, z) => { const d = Math.hypot(x - i.x, z - i.z) - i.r; return [!piatta && d < -0.05, piatta ? 0 : 0.62 * sfuma(Math.max(0, d), 0.5)]; });
+      if (i.tipo === 'cerchio') macchia(i.x, i.z, i.r + 0.6, (x, z) => { const d = Math.hypot(x - i.x, z - i.z) - i.r; return [i.nome === 'pavimento' ? d < 0.25 * Math.sin(Math.atan2(z - i.z, x - i.x) * 5) : !piatta && d < -0.05, piatta ? 0 : 0.62 * sfuma(Math.max(0, d), 0.5)]; });
       else {
         const c = Math.cos(i.rot), s = Math.sin(i.rot);
         macchia(i.x, i.z, Math.hypot(i.hx, i.hz) + 0.7, (x, z) => {

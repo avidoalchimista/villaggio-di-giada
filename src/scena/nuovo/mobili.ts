@@ -32,8 +32,8 @@ export const nidoNuovo = () => mobile(31, (k) => {
   for (let i = 0; i < 40; i++) { const a = k.tra(0, 6.3), r = k.tra(0.1, 0.6), b = k.tra(0, 6.3), l = k.tra(0.12, 0.22); k.metti(bastone([[Math.cos(a) * r, 0.1, Math.sin(a) * r], [Math.cos(a) * r + Math.cos(b) * l * 0.5, 0.125, Math.sin(a) * r + Math.sin(b) * l * 0.5], [Math.cos(a) * r + Math.cos(b) * l, 0.11, Math.sin(a) * r + Math.sin(b) * l]], [0.008, 0.007], 4, 3), k.varia('#dcbc74', 0.06), 'liscio'); }
 });
 export const paloNuovo = () => mobile(17, (k) => { // il trespolo del corvo: un tronchetto storto coi suoi rami tagliati e il muschio al piede
-  k.metti(bastone([[0.02, -0.05, 0], [0.03, 0.4, 0.02], [-0.03, 0.9, -0.01], [0, 1.52, 0]], [0.18, 0.13, 0.12, 0.13], 11, 14), '#7a583c', 'legno');
-  k.a(cil(0.125, 0.125, 0.03, 14), '#d2a873', 'liscio', 0, 1.52, 0); for (const r of [0.04, 0.08]) k.a(toro(r, 0.005, 16), '#b08350', 'liscio', 0, 1.537, 0, PI / 2);
+  k.metti(bastone([[0.02, -0.05, 0], [0.03, 0.4, 0.02], [-0.03, 0.9, -0.01], [0, 1.585, 0]], [0.18, 0.13, 0.12, 0.13], 11, 14), '#7a583c', 'legno');
+  k.a(cil(0.125, 0.125, 0.03, 14), '#d2a873', 'liscio', 0, 1.585, 0); for (const r of [0.04, 0.08]) k.a(toro(r, 0.005, 16), '#b08350', 'liscio', 0, 1.6, 0, PI / 2);
   k.metti(bastone([[0, 0.8, 0], [0.16, 0.92, 0.05], [0.24, 1.06, 0.07]], [0.05, 0.038, 0.032], 7, 6), '#7a583c', 'legno'); k.a(cil(0.031, 0.031, 0.012, 10), '#d2a873', 'liscio', 0.243, 1.064, 0.071, 0.1, 0, -0.45);
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; k.metti(bastone([[Math.cos(a) * 0.08, 0.16, Math.sin(a) * 0.08], [Math.cos(a) * 0.18, 0.05, Math.sin(a) * 0.18], [Math.cos(a) * 0.3, -0.02, Math.sin(a) * 0.3]], [0.055, 0.045, 0.02], 6, 5), '#6e4e35', 'legno'); }
 });
