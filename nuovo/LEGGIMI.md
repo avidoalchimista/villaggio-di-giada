@@ -3,3 +3,10 @@
 Scena a parte, non collegata al gioco: non usa niente di `src/` e il gioco non usa niente di qui.
 - Vederla: `npx vite` e aprire `/nuovo/index.html` (`?ora=sera`, `?t=12` = istante fermo).
 - Un solo file da aprire ovunque: `node nuovo/impacchetta.mjs <file.html>`.
+
+
+# L'aspetto nuovo nel gioco intero
+
+- Codice in `src/scena/nuovo/`; interruttore `NUOVO.attivo` (`?nuovo=no` = tutto com'era). Le meccaniche non cambiano.
+- Pagine di controllo (con `npx vite`): `nuovo/animali.html`, `nuovo/abitanti.html`, `nuovo/cose.html?f=...`, `nuovo/stanze.html?tipo=casa|tana|legna|torta|tornio|foto|stelle|moto`.
+- Copia da aprire col telefono, con un villaggio di cinque mesi già pronto e il tastino «Prova»: `npx vite build --mode anteprima --outDir <cartella>` (vedi `src/anteprima.ts`). La build normale non la contiene.
