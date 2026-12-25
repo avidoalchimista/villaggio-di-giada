@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { ANISOTROPIA } from './qualita';
 import { OMBRA_PARS_GLSL, ombraTintaGlsl, OMBRE, preparaOmbre, uniformOmbra } from './ombre';
-import { ACQUA_FRAG, ACQUA_VERT, EFFETTI_PARS, FOGLIE_GLSL, GRAFICA, uniformEffetti, VENTO_GLSL } from './effetti';
+import { ACQUA_FRAG, ACQUA_VERT, EFFETTI, EFFETTI_PARS, FOGLIE_GLSL, GRAFICA, uniformEffetti, VENTO_GLSL } from './effetti';
 
 import { ARIA, RUMORE, U } from './nuovo/luce';
 import { NUOVO } from './nuovo/stile';
@@ -21,6 +21,7 @@ export const NEVE = { valore: 0 };
 // i materiali nuovi leggono da qui la curva del mondo e la neve
 Object.defineProperty(U.uCurva, 'value', { get: () => CURVA.valore });
 Object.defineProperty(U.uNeve, 'value', { get: () => NEVE.valore });
+Object.defineProperty(U.uForza, 'value', { get: () => EFFETTI.vento });
 
 let gradiente: THREE.DataTexture | null = null;
 function gradientMap(): THREE.DataTexture {

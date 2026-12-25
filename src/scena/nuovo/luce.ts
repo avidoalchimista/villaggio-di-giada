@@ -1,6 +1,9 @@
 // La luce della scena nuova: un solo modo di illuminare e colorare, uguale per tutto (prato, foglie, casa, animali).
 import * as THREE from 'three';
 
+/** Quanti animali alla volta piegano l'erba dove camminano. */
+export const PASSI = 8;
+
 export const U = {
   uT: { value: 0 },
   uNotte: { value: 0 },
@@ -14,7 +17,11 @@ export const U = {
   uAria: { value: 0 },
   uMaschera: { value: null as THREE.Texture | null },
   /** chi cammina nell'erba: x, z, raggio, forza */
-  uPassi: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+  uPassi: { value: Array.from({ length: PASSI }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  /** forza del vento (1 = brezza) */
+  uForza: { value: 1 },
+  /** 0 = primavera e estate, 1 = autunno, 2 = inverno */
+  uStagione: { value: 0 },
 };
 
 type Ora = {
@@ -63,15 +70,20 @@ float fbm2(vec2 p) { return rum2(p) * .55 + rum2(p * 2.1 + 7.) * .3 + rum2(p * 4
 `;
 
 /** Il colore del prato in un punto: lo usano sia il terreno sia i fili d'erba, così si fondono. */
+export const COLORE_PRATO = /* glsl */ `
+vec3 colorePrato(vec2 p) {
+  float a = fbm2(p * .32), b = rum2(p * 1.3 + 20.);
+  float au = 1. - abs(clamp(uStagione, 0., 2.) - 1.), inv = clamp(uStagione - 1., 0., 1.);
+  vec3 scuro = mix(vec3(.105, .235, .045), vec3(.15, .20, .05), au), chiaro = mix(vec3(.20, .365, .085), vec3(.33, .34, .09), au), secco = mix(vec3(.38, .42, .12), vec3(.52, .40, .13), au);
+  scuro = mix(scuro, vec3(.115, .195, .075), inv); chiaro = mix(chiaro, vec3(.235, .31, .125), inv); secco = mix(secco, vec3(.43, .42, .22), inv);
+  vec3 c = mix(scuro, chiaro, smoothstep(.25, .75, a));
+  c = mix(c, secco, smoothstep(.55, .95, b) * .38);
+  return mix(c, mix(vec3(.09, .24, .085), vec3(.10, .18, .10), max(au, inv)), smoothstep(.6, .2, a) * .4);
+}`;
 export const PRATO = /* glsl */ `
 uniform sampler2D uMaschera;
 vec4 maschera(vec2 p) { return texture2D(uMaschera, p / 40.0 + 0.5); }
-vec3 colorePrato(vec2 p) {
-  float a = fbm2(p * .32), b = rum2(p * 1.3 + 20.);
-  vec3 c = mix(vec3(.105, .235, .045), vec3(.20, .365, .085), smoothstep(.25, .75, a));
-  c = mix(c, vec3(.38, .42, .12), smoothstep(.55, .95, b) * .38);
-  return mix(c, vec3(.09, .24, .085), smoothstep(.6, .2, a) * .4);
-}`;
+` + COLORE_PRATO;
 
 /** L'aria del villaggio: un velo appena accennato sul bosco, poi la nebbia vera solo al confine. */
 export const ARIA = /* glsl */ `
@@ -84,7 +96,7 @@ const VENTO = /* glsl */ `
 vec3 vento(vec3 p, float quanto) {
   float raffica = .55 + .45 * sin(uT * .35 + p.x * .12 + p.z * .08);
   float f = uT * 1.5 + p.x * .75 + p.z * .5;
-  return vec3(sin(f) * .7 + sin(f * 2.4 + p.y) * .3, -abs(sin(f)) * .12, cos(f * .8) * .45) * quanto * raffica;
+  return vec3(sin(f) * .7 + sin(f * 2.4 + p.y) * .3, -abs(sin(f)) * .12, cos(f * .8) * .45) * quanto * raffica * uForza;
 }`;
 
 export type Opzioni = {
@@ -117,7 +129,7 @@ export function materiale(o: Opzioni) {
     Object.assign(sh.uniforms, U, o.uniformi);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uT; uniform float uCurva; uniform vec4 uPassi[2]; varying vec3 vMondo; varying vec3 vLocale;
+        uniform float uT; uniform float uCurva; uniform vec4 uPassi[${PASSI}]; uniform float uForza; uniform float uStagione; uniform float uNeve; varying vec3 vMondo; varying vec3 vLocale;
         ${RUMORE}${VENTO}${o.testaV ?? ''}`)
       .replace('#include <beginnormal_vertex>', o.normale ?? '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLocale = position;\n${o.prima ?? ''}`)
@@ -145,7 +157,7 @@ export function materiale(o: Opzioni) {
     if (!luce.includes('contro')) throw new Error('three ha cambiato la luce lambert');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uT; uniform float uNotte; uniform float uNeve; uniform float uAria; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
+        uniform float uT; uniform float uNotte; uniform float uNeve; uniform float uAria; uniform float uStagione; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
         ${RUMORE}${o.testaF ?? ''}`)
       .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + ARIA)
       .replace('#include <lights_lambert_pars_fragment>', luce)

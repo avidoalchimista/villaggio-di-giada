@@ -24,6 +24,8 @@ import {
 import { CURVA, GUSCI, NEVE, materiale, materialeTerreno, spriteTesto } from './ps1';
 import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
+import { Erba, materialeTerrenoNuovo } from './nuovo/prato';
+import { Istanze } from './nuovo/verde';
 import { NUOVO } from './nuovo/stile';
 import { U } from './nuovo/luce';
 import { Finale, luceNuova } from './nuovo/finale';
@@ -286,6 +288,8 @@ export class Scena {
   private miniatura: ShaderPass[] = [];
   /** l'aspetto nuovo: colori, sfocatura e alone in un passaggio solo (vedi nuovo/finale.ts) */
   private finale: Finale | null = null;
+  private erba: Erba | null = null;
+  private istanze: Istanze | null = null;
   private raggi = new Raggi();
   private atmosfera = new Atmosfera();
   /** com'è la luce adesso (la calcola luceDelGiorno) */
@@ -497,7 +501,7 @@ export class Scena {
 
   private costruisciFissi() {
     // suolo: erba e terra mescolate in coordinate del mondo (niente piastrelle che si ripetono)
-    this.matTerreno = materialeTerreno();
+    this.matTerreno = NUOVO.attivo ? materialeTerrenoNuovo() : materialeTerreno();
     terrenoMuse(this.matTerreno); // PROVA (?muse): prato e sentieri dipinti da Muse
     // il prato lontano (quadri da 2,5 m) ha un buco in mezzo: lì c'è il terreno che Giada modella con la pala
     // (un vertice ogni mezzo metro), così si possono scavare laghetti e alzare montagnole
@@ -518,6 +522,7 @@ export class Scena {
     this.terreno = new THREE.Mesh(new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, N_TERRENO, N_TERRENO), this.matTerreno);
     this.terreno.rotation.x = -Math.PI / 2;
     this.scene.add(this.terreno);
+    if (NUOVO.attivo) { this.erba = new Erba(GRAFICA.piena); this.scene.add(this.erba.mesh); this.istanze = new Istanze(); this.scene.add(this.istanze.gruppo); }
     // l'acqua dei laghetti scavati: un velo appena sotto il prato, si vede solo dove il terreno è più basso
     this.acquaScavata = new THREE.Mesh(
       new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, 60, 60),
@@ -563,7 +568,8 @@ export class Scena {
     pomello.position.set(0.08, 0, 0.02);
     porticina.add(pomello);
     porticina.scale.y = 1.25;
-    porticina.position.set(Math.sin(0.6) * 0.235, 0.17, Math.cos(0.6) * 0.235);
+    const fuori = NUOVO.attivo ? 0.215 : 0.235;
+    porticina.position.set(Math.sin(0.6) * fuori, 0.17, Math.cos(0.6) * fuori);
     porticina.rotation.y = 0.6;
     grande.add(porticina);
 
@@ -755,7 +761,7 @@ export class Scena {
     };
     // (prima era tutto troppo fitto: meno fiori e ciuffi sparsi, così c'è spazio per arredare)
     metti(Math.round(area * 0.11), (i) => { const f = creaFiore(colori[i % colori.length]); f.scale.setScalar(1 + (i % 3) * 0.2); return f; }, 1);
-    metti(Math.round(area * (MUSE.attivo ? 0.2 : 0.06)), (i) => creaCiuffo(0.9 + (i % 4) * 0.2), 2); // nella prova di Muse il prato è più folto
+    metti(Math.round(area * (MUSE.attivo || NUOVO.attivo ? 0.2 : 0.06)), (i) => creaCiuffo(0.9 + (i % 4) * 0.2), 2); // nella prova di Muse il prato è più folto
     metti(Math.round(area * 0.025), (i) => creaCespuglio(0.8 + (i % 3) * 0.25, i), 3, 5);
     metti(Math.round(area * 0.02), (i) => creaFungo(1 + (i % 3) * 0.4), 4, 4);
     metti(Math.round(area * 0.012), () => creaTronco(), 5, 6);
@@ -2753,6 +2759,7 @@ export class Scena {
 
     if (++this.contaFotogrammi % 12 === 0) this.contorniLontani();
     if (this.contaFotogrammi % 60 === 2) this.segnaOmbre();
+    if (this.istanze) this.natura();
     this.seguiSole(cin);
     // le ombre si ridisegnano un fotogramma sì e uno no (uno su tre se il telefono fatica): non si nota e costa la metà
     this.renderer.shadowMap.needsUpdate = this.contaFotogrammi % (this.qualita.scala <= this.qualita.min ? 3 : 2) === 0;
@@ -4905,6 +4912,22 @@ export class Scena {
    * Durante il primo piano (schiusa, "mentre eri via") niente deve stare tra la telecamera
    * e quello che si guarda: alberi, case e animali di passaggio si tolgono di mezzo finché dura.
    */
+  /** La natura nuova: piante disegnate a gruppi, erba che segue la vista e si piega sotto chi cammina. */
+  private natura() {
+    if (this.contaFotogrammi % 20 === 1) {
+      this.istanze!.raccogli(this.scene);
+      const alberi = [...this.bosco.children.filter((c) => c.visible && c.userData.cosa !== 'piccolo').map((c) => ({ x: c.position.x, z: c.position.z, r: c.userData.cosa === 'albero' ? 0.95 * c.scale.x : 0.7 })),
+        { x: this.grande!.position.x, z: this.grande!.position.z, r: 1.3 }, { x: this.castagno.position.x, z: this.castagno.position.z, r: 1.5 }];
+      const lago = this.strutture.get('laghetto');
+      const w = lago ? { x: lago.position.x, z: lago.position.z, c: Math.cos(lago.rotation.y), s: Math.sin(lago.rotation.y) } : null;
+      this.erba!.aggiorna(this.arredo, this.chiaveTerreno, this.improntePiazzate(true).filter((i) => i.nome !== 'c:laghetto'), alberi,
+        w ? (x, z) => { const dx = x - w.x, dz = z - w.z; return fuoriDalLago(dx * w.c - dz * w.s, dx * w.s + dz * w.c, 1.13) ? -1 : 1; } : null);
+    }
+    this.istanze!.passo(this.scene, this.camera);
+    const c = this.guardaCam, p = this.camera.position, k = this.aPiedi ? 0.4 : 0.2;
+    this.erba!.passo(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, [...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => ({ x: a.m.gruppo.position.x, z: a.m.gruppo.position.z, r: 0.42 })));
+  }
+
   private liberaVista(bersaglio?: THREE.Object3D) {
     if (!bersaglio) return;
     const cam = this.posCam;

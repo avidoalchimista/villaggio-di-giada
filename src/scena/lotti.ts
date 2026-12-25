@@ -181,7 +181,7 @@ export class Lotti {
     const gruppi = new Map<string, { mat: THREE.Material; pezzi: Pezzo[]; guscio: boolean; dipinto: boolean; ordine: number }>();
     for (const p of l.pezzi) {
       const m = p.m;
-      if (!p.vis || this.mobili.has(m) || Array.isArray(m.material) || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) continue;
+      if (!p.vis || this.mobili.has(m) || m.userData.istanziata || m.userData.nonLotto || Array.isArray(m.material) || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) continue;
       if (m.geometry.morphAttributes && Object.keys(m.geometry.morphAttributes).length) continue;
       if (!m.frustumCulled || m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) continue;
       const g = m.geometry;

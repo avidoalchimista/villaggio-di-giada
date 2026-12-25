@@ -12,6 +12,8 @@ import { creaAttrezzoInMano, mettiCapo, mettiOcchiali, type Attacchi } from './s
 import { creaAttrezziMestiere, creaInsegnaMestiere } from './botteghe';
 import { contorno, macchie, materiale, ombra, spriteTesto, strisce, texture } from './ps1';
 import { creaAmpliamenti, creaGiardinetto } from './esterni';
+import { NUOVO } from './nuovo/stile';
+import { alberoNuovo, castagnoNuovo, cespuglioNuovo, ciuffoNuovo, fioreNuovo, fungoNuovo, pinoNuovo, sassoNuovo, troncoNuovo } from './nuovo/verde';
 
 export const geo = {
   palla: (r: number, s = 18) => new THREE.SphereGeometry(r, s, Math.round(s * 0.75)),
@@ -241,6 +243,7 @@ let _corteccia: THREE.MeshToonMaterial | null = null;
 export const corteccia = () => (_corteccia ??= mat('#ffffff', { map: texture(64, macchie(['#8a5a36', '#6d4428', '#a06a40'], 1, 11)) }));
 
 export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Group {
+  if (NUOVO.attivo) return alberoNuovo(scala, tinta);
   const muse = naturaMuse(['albero', 'alberello', 'albero', 'albero_cavo', 'alberello', 'albero'][Math.abs(tinta) % 6], scala) ?? naturaMuse('albero', scala);
   if (muse) return muse;
   const g = new THREE.Group();
@@ -255,6 +258,7 @@ export function creaAlbero(scala = 1, tinta = 0, conContorno = true): THREE.Grou
 }
 
 export function creaPino(scala = 1, conContorno = true): THREE.Group {
+  if (NUOVO.attivo) return pinoNuovo(scala);
   const muse = (MUSE.stagione === 'inverno' ? naturaMuse('pino_neve', scala) : null) ?? (scala < 0.9 ? naturaMuse('pino_basso', scala * 1.3) : null) ?? naturaMuse('pino', scala);
   if (muse) return muse;
   const g = new THREE.Group();
@@ -267,6 +271,7 @@ export function creaPino(scala = 1, conContorno = true): THREE.Group {
 }
 
 export function creaFiore(colore: string): THREE.Group {
+  if (NUOVO.attivo) return fioreNuovo(colore);
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.02, 0.02, 0.25, 5), mat('#3c8a3c', { rim: 0, vento: 3 }), 0, 0.12, 0));
   for (let i = 0; i < 5; i++) {
@@ -281,6 +286,7 @@ export function creaFiore(colore: string): THREE.Group {
 // ---------- castagno e castagne ----------
 
 export function creaCastagno(): THREE.Group {
+  if (NUOVO.attivo) return castagnoNuovo();
   const museC = naturaMuse('castagno', 1);
   if (museC) return museC;
   const g = new THREE.Group();
@@ -316,6 +322,7 @@ export function creaCanna(): THREE.Group {
 // ---------- natura selvatica della radura ----------
 
 export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
+  if (NUOVO.attivo) return cespuglioNuovo(scala, tinta);
   const muse = naturaMuse(['cespuglio', 'cespuglio_bacche', 'cespuglio_fiorito'][Math.abs(tinta) % 3], scala) ?? naturaMuse('cespuglio', scala);
   if (muse) return muse;
   const g = new THREE.Group();
@@ -334,6 +341,7 @@ export function creaCespuglio(scala = 1, tinta = 0): THREE.Group {
 
 let contaFunghi = 0;
 export function creaFungo(scala = 1): THREE.Group {
+  if (NUOVO.attivo) return fungoNuovo(scala);
   const muse = naturaMuse(contaFunghi++ % 3 === 2 ? 'fungo_amanita' : 'fungo', scala) ?? naturaMuse('fungo', scala);
   if (muse) return muse;
   const g = new THREE.Group();
@@ -352,6 +360,7 @@ export function creaFungo(scala = 1): THREE.Group {
 }
 
 export function creaTronco(): THREE.Group {
+  if (NUOVO.attivo) return troncoNuovo();
   const museT = naturaMuse('tronco', 1);
   if (museT) return museT;
   const g = new THREE.Group();
@@ -372,6 +381,7 @@ export function creaTronco(): THREE.Group {
 
 /** Ciuffi d'erba alta: tanti fili sottili che spuntano dal prato. */
 export function creaCiuffo(scala = 1): THREE.Group {
+  if (NUOVO.attivo) return ciuffoNuovo(scala);
   if (MUSE.attivo) return ciuffoMuse(scala);
   const g = new THREE.Group();
   const m = mat('#5f9a44', { rim: 0.2, side: THREE.DoubleSide, vento: 3 });
@@ -426,6 +436,7 @@ function ciuffoMuse(scala: number): THREE.Group {
 }
 
 export function creaSasso(scala = 1): THREE.Object3D {
+  if (NUOVO.attivo) return sassoNuovo(scala);
   const museS = naturaMuse('masso', scala * 0.8);
   if (museS) return museS;
   const s = mesh(new THREE.DodecahedronGeometry(0.4, 1), mat('#b4aea4', { rim: 0.3 }));
