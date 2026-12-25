@@ -3,12 +3,16 @@
 // Davanti, ai lati dei gradini, due vetrinette con dentro un fungo e un cristallo.
 // Qui c'è anche la "cosa che brilla": il ritrovamento del giorno, per terra nel villaggio.
 import * as THREE from 'three';
+import { fungoGrande } from './nuovo/piccoli';
+import { museoVero } from './nuovo/luoghi';
+import { NUOVO } from './nuovo/stile';
 import { FUNGO, type DefFungo } from '../lib/funghi';
 import { geo, mat, mesh } from './modelli';
 import { contorno, macchie, ombra, spriteTesto, texture } from './ps1';
 
 /** Un fungo in 3D (cappello e gambo), più o meno come la sua specie. Alto circa 1. */
 export function creaFungo3D(d: DefFungo): THREE.Group {
+  if (NUOVO.attivo) { const n = fungoGrande(d); if (n) return n; }
   const g = new THREE.Group();
   const cap = mat(d.cappello, { rim: 0.35 });
   const gam = mat(d.gambo, { rim: 0.2 });
@@ -116,68 +120,70 @@ export class MuseoInScena {
     const colonna = mat('#f8f4ec', { rim: 0.35 });
     const rame = mat('#5aa890', { rim: 0.4 });
     const legno = mat('#6a3e24');
-    // lo zoccolo e i gradini
-    g.add(mesh(geo.scatola(6.2, 0.3, 4.2), pietra, 0, 0.15, -0.1));
-    for (let i = 0; i < 3; i++) g.add(mesh(geo.scatola(2.4 - i * 0.2, 0.12, 0.35), pietra, 0, 0.06 + i * 0.1, 2.35 - i * 0.25));
-    // la sala
-    g.add(mesh(geo.scatola(5.2, 2.6, 2.8), muro, 0, 1.6, -0.6));
-    // le colonne del portico
-    for (let i = 0; i < 6; i++) {
-      const x = -2.3 + i * 0.92;
-      g.add(mesh(geo.scatola(0.42, 0.14, 0.42), pietra, x, 0.37, 1.25));
-      g.add(mesh(geo.cil(0.15, 0.17, 2.3, 10), colonna, x, 1.55, 1.25));
-      g.add(mesh(geo.scatola(0.42, 0.14, 0.42), pietra, x, 2.75, 1.25));
+    if (NUOVO.attivo) g.add(museoVero());
+    else {
+      // lo zoccolo e i gradini
+      g.add(mesh(geo.scatola(6.2, 0.3, 4.2), pietra, 0, 0.15, -0.1));
+      for (let i = 0; i < 3; i++) g.add(mesh(geo.scatola(2.4 - i * 0.2, 0.12, 0.35), pietra, 0, 0.06 + i * 0.1, 2.35 - i * 0.25));
+      // la sala
+      g.add(mesh(geo.scatola(5.2, 2.6, 2.8), muro, 0, 1.6, -0.6));
+      // le colonne del portico
+      for (let i = 0; i < 6; i++) {
+        const x = -2.3 + i * 0.92;
+        g.add(mesh(geo.scatola(0.42, 0.14, 0.42), pietra, x, 0.37, 1.25));
+        g.add(mesh(geo.cil(0.15, 0.17, 2.3, 10), colonna, x, 1.55, 1.25));
+        g.add(mesh(geo.scatola(0.42, 0.14, 0.42), pietra, x, 2.75, 1.25));
+      }
+      // l'architrave con la scritta, il tetto e il frontone
+      g.add(mesh(geo.scatola(5.5, 0.42, 0.6), pietra, 0, 3.03, 1.2));
+      g.add(mesh(geo.scatola(5.6, 0.18, 3.9), pietra, 0, 3.32, -0.1));
+      const triangolo = new THREE.Shape();
+      triangolo.moveTo(-2.8, 0);
+      triangolo.lineTo(2.8, 0);
+      triangolo.lineTo(0, 1.0);
+      triangolo.closePath();
+      const frontone = mesh(new THREE.ExtrudeGeometry(triangolo, { depth: 0.5, bevelEnabled: false }), pietra, 0, 3.41, 1.0);
+      g.add(frontone);
+      // un fungo dipinto nel frontone (è anche il museo dei funghi)
+      const disegno = mesh(geo.palla(0.22, 10), mat('#d84a3a'), 0, 3.7, 1.52);
+      disegno.scale.set(1.2, 0.6, 0.2);
+      g.add(disegno);
+      g.add(mesh(geo.scatola(0.1, 0.18, 0.05), mat('#f4ecd8'), 0, 3.55, 1.52));
+      // la cupola di rame verde con il lanternino e il fungo in cima
+      const cupola = mesh(new THREE.SphereGeometry(1.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), rame, 0, 3.41, -0.9);
+      g.add(cupola);
+      g.add(mesh(geo.cil(1.2, 1.2, 0.18, 18), pietra, 0, 3.45, -0.9));
+      // la porta grande in mezzo e le finestre ad arco
+      g.add(mesh(geo.scatola(1.05, 1.75, 0.06), legno, 0, 1.18, 0.82));
+      g.add(mesh(geo.palla(0.08, 6), mat('#f2c94c'), 0.32, 1.1, 0.88));
+      for (const x of [-1.7, 1.7]) {
+        g.add(mesh(geo.scatola(0.75, 1.0, 0.05), mat('#8ac8e0', { rim: 0.6, emissive: '#4a90b0', emissiveIntensity: 0.15 }), x, 1.55, 0.82));
+        g.add(mesh(geo.scatola(0.9, 0.1, 0.12), pietra, x, 1.0, 0.86));
+        const arco = mesh(geo.cil(0.38, 0.38, 0.06, 10, ), mat('#8ac8e0', { rim: 0.6 }), x, 2.05, 0.82);
+        arco.rotation.x = Math.PI / 2;
+        arco.scale.y = 1;
+        g.add(arco);
+      }
+      // due stendardi ai lati
+      for (const [x, c] of [[-2.75, '#c8443a'], [2.75, '#3a7a5a']] as const) {
+        g.add(mesh(geo.cil(0.03, 0.03, 1.6, 5), legno, x, 2.0, 1.45));
+        g.add(mesh(geo.scatola(0.5, 0.9, 0.02), mat(c), x, 2.25, 1.5));
+      }
     }
-    // l'architrave con la scritta, il tetto e il frontone
     const insegna = mat('#ffffff', { map: texture(256, (c, l) => {
       c.fillStyle = '#efe6d2'; c.fillRect(0, 0, l, l);
       c.fillStyle = '#5a3a1e'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = `900 ${l * 0.16}px 'Nunito Variable', sans-serif`;
       c.save(); c.scale(1, 4); c.fillText('M U S E O', l / 2, l / 8 + 3); c.restore();
     }), rim: 0 });
-    g.add(mesh(geo.scatola(5.5, 0.42, 0.6), pietra, 0, 3.03, 1.2));
-    const scritta = mesh(geo.scatola(3.0, 0.3, 0.02), insegna, 0, 3.03, 1.51);
-    g.add(scritta);
-    g.add(mesh(geo.scatola(5.6, 0.18, 3.9), pietra, 0, 3.32, -0.1));
-    const triangolo = new THREE.Shape();
-    triangolo.moveTo(-2.8, 0);
-    triangolo.lineTo(2.8, 0);
-    triangolo.lineTo(0, 1.0);
-    triangolo.closePath();
-    const frontone = mesh(new THREE.ExtrudeGeometry(triangolo, { depth: 0.5, bevelEnabled: false }), pietra, 0, 3.41, 1.0);
-    g.add(frontone);
-    // un fungo dipinto nel frontone (è anche il museo dei funghi)
-    const disegno = mesh(geo.palla(0.22, 10), mat('#d84a3a'), 0, 3.7, 1.52);
-    disegno.scale.set(1.2, 0.6, 0.2);
-    g.add(disegno);
-    g.add(mesh(geo.scatola(0.1, 0.18, 0.05), mat('#f4ecd8'), 0, 3.55, 1.52));
-    // la cupola di rame verde con il lanternino e il fungo in cima
-    const cupola = mesh(new THREE.SphereGeometry(1.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), rame, 0, 3.41, -0.9);
-    g.add(cupola);
-    g.add(mesh(geo.cil(1.2, 1.2, 0.18, 18), pietra, 0, 3.45, -0.9));
+    g.add(mesh(geo.scatola(3.0, 0.3, 0.02), insegna, 0, 3.03, NUOVO.attivo ? 1.485 : 1.51));
     this.finale = creaFungo3D(FUNGO.muscaria);
     this.finale.scale.setScalar(0.55);
-    this.finale.position.set(0, 4.5, -0.9);
+    this.finale.position.set(0, NUOVO.attivo ? 4.88 : 4.5, -0.9);
     g.add(this.finale);
-    // la porta grande in mezzo e le finestre ad arco
-    g.add(mesh(geo.scatola(1.05, 1.75, 0.06), legno, 0, 1.18, 0.82));
-    g.add(mesh(geo.palla(0.08, 6), mat('#f2c94c'), 0.32, 1.1, 0.88));
-    for (const x of [-1.7, 1.7]) {
-      g.add(mesh(geo.scatola(0.75, 1.0, 0.05), mat('#8ac8e0', { rim: 0.6, emissive: '#4a90b0', emissiveIntensity: 0.15 }), x, 1.55, 0.82));
-      g.add(mesh(geo.scatola(0.9, 0.1, 0.12), pietra, x, 1.0, 0.86));
-      const arco = mesh(geo.cil(0.38, 0.38, 0.06, 10, ), mat('#8ac8e0', { rim: 0.6 }), x, 2.05, 0.82);
-      arco.rotation.x = Math.PI / 2;
-      arco.scale.y = 1;
-      g.add(arco);
-    }
-    // due stendardi ai lati
-    for (const [x, c] of [[-2.75, '#c8443a'], [2.75, '#3a7a5a']] as const) {
-      g.add(mesh(geo.cil(0.03, 0.03, 1.6, 5), legno, x, 2.0, 1.45));
-      g.add(mesh(geo.scatola(0.5, 0.9, 0.02), mat(c), x, 2.25, 1.5));
-    }
     // le vetrinette davanti: un fungo e un cristallo
     for (const [x, cosa] of [[-2.0, 'fungo'], [2.0, 'cristallo']] as const) {
-      g.add(mesh(geo.scatola(0.6, 0.55, 0.6), legno, x, 0.57, 2.05));
+      if (!NUOVO.attivo) g.add(mesh(geo.scatola(0.6, 0.55, 0.6), legno, x, 0.57, 2.05));
       const dentro = cosa === 'fungo' ? creaFungo3D(FUNGO.porcino) : mesh(new THREE.OctahedronGeometry(0.16), mat('#b48ae8', { rim: 0.8, emissive: '#7a4ab0', emissiveIntensity: 0.3 }));
       dentro.scale.multiplyScalar(cosa === 'fungo' ? 0.42 : 1);
       dentro.position.set(x, cosa === 'fungo' ? 0.86 : 1.05, 2.05);

@@ -2,11 +2,21 @@
 // man mano (in una settimana) e sotto si ammucchiano i trucioli; dove è caduto un albero resta il ceppo
 // con il tronco per terra. Di notte dorme acciambellato accanto al suo albero.
 import * as THREE from 'three';
+import { castoroNuovo } from './nuovo/castoro-nuovo';
+import { batti, occhi, type Viso } from './nuovo/corpo';
+import { bastone, Cantiere } from './nuovo/cantiere';
+import { NUOVO } from './nuovo/stile';
 import { avanzamento, type Castoro } from '../lib/castoro';
 import { geo, mat, mesh } from './modelli';
 import { contorno, ombra } from './ps1';
 
 export function creaCastoro(): THREE.Group {
+  if (NUOVO.attivo) {
+    const { gruppo, viso } = castoroNuovo();
+    gruppo.add(ombra(0.45)); gruppo.scale.setScalar(1.2);
+    gruppo.userData.bersaglio = { tipo: 'castoro' }; gruppo.userData.viso = viso; occhi(viso, 0, 0, 0);
+    return gruppo;
+  }
   const g = new THREE.Group();
   const pelo = mat('#7a4e2e', { rim: 0.45 });
   const chiaro = mat('#a8774e', { rim: 0.4 });
@@ -61,6 +71,13 @@ export function creaCastoro(): THREE.Group {
 /** Il ceppo rimasto e l'albero caduto, con qualche truciolo. */
 function creaCeppo(): THREE.Group {
   const g = new THREE.Group();
+  if (NUOVO.attivo) { // il ceppo rosicchiato a punta e il tronco steso, coi rami spezzati e i trucioli
+    const k = new Cantiere(7); k.a(new THREE.CylinderGeometry(0.19, 0.28, 0.3, 14, 3), '#7a583c', 'legno', 0, 0.15, 0); k.a(new THREE.ConeGeometry(0.19, 0.2, 14, 4), '#e3c08c', 'legno', 0, 0.4, 0);
+    k.metti(bastone([[-0.05, 0.2, 0.3], [0.08, 0.2, 0.8], [0.18, 0.18, 1.4], [0.33, 0.16, 2.0]], [0.2, 0.18, 0.15, 0.08], 11, 14), '#7a583c', 'legno'); k.a(new THREE.ConeGeometry(0.19, 0.22, 14, 4), '#e3c08c', 'legno', -0.07, 0.2, 0.2, -Math.PI / 2, 0, 0.2);
+    for (const [x, y, z, a] of [[0.42, 0.5, 1.5, 1], [-0.12, 0.45, 1.75, -1], [0.55, 0.12, 2.0, 1]]) k.metti(bastone([[0.17, 0.18, 1.35], [(x + 0.17) / 2 + a * 0.04, y * 0.6, (z + 1.35) / 2], [x, y, z]], [0.06, 0.04, 0.015], 7, 6), '#7a583c', 'legno');
+    for (let i = 0; i < 26; i++) { const a = i * 2.4, q = 0.28 + (i % 6) * 0.06; k.a(new THREE.TetrahedronGeometry(0.035), k.varia('#e3c08c', 0.05), 'liscio', Math.cos(a) * q, 0.012, Math.sin(a) * q, 0, a, 0, 1.2, 0.35, 0.8); }
+    g.add(...k.chiudi()); for (const [x, y, z, r] of [[0.42, 0.42, 1.95, 0.32], [0.05, 0.42, 1.9, 0.27]]) g.add(mesh(geo.palla(r, 8), mat('#5f9a4a', { rim: 0.3 }), x, y, z)); return contorno(g);
+  }
   const corteccia = mat('#7a5232');
   g.add(mesh(geo.cil(0.2, 0.26, 0.3, 9), corteccia, 0, 0.15, 0));
   const punta = mesh(geo.cono(0.2, 0.18, 9), mat('#e8c890'), 0, 0.39, 0);
@@ -192,6 +209,8 @@ export class CastoroInScena {
     const corpo = this.castoro.getObjectByName('corpo')!;
     const testa = this.castoro.getObjectByName('testa')!;
     const coda = this.castoro.getObjectByName('coda')!;
+    const v = this.castoro.userData.viso as Viso | undefined;
+    if (v) occhi(v, this.dorme ? 1 : batti(t, 1.7), Math.sin(t * 0.5) * 0.12, 0);
     // l'albero si piega piano piano verso la radura; i trucioli aumentano
     const lean = Math.pow(this.avanti, 2) * 0.16;
     const p = this.albero.position;

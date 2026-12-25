@@ -2,6 +2,8 @@
 // (i pesci si vedono nuotare anche passando lì vicino), la sala con la fascia blu e, sopra,
 // una sfera di vetro come quella degli acquari sul porto. Sulla cima gira un pesciolino-banderuola.
 import * as THREE from 'three';
+import { acquarioVero } from './nuovo/luoghi';
+import { NUOVO } from './nuovo/stile';
 import { PESCE, type PesceInVasca } from '../lib/acquario';
 import type { DefPesce } from '../lib/pesca';
 import { geo, mat, mesh } from './modelli';
@@ -163,43 +165,44 @@ export class AcquarioInScena {
     const muro = mat('#ffffff', { map: texture(64, macchie(['#f4f1ea', '#e8e4da', '#faf8f2'], 0.6, 52)), rim: 0.2 });
     const blu = mat('#2a6fb0', { rim: 0.3 });
     const bluScuro = mat('#1d4a7a', { rim: 0.2 });
+    const fermi = new THREE.Group(); // le parti che nell'aspetto nuovo si rifanno
     // lo zoccolo di pietra con i gradini
-    g.add(mesh(geo.scatola(6.8, 0.25, 4.4), pietra, 0, 0.125, 0));
-    for (let i = 0; i < 2; i++) g.add(mesh(geo.scatola(1.3, 0.12, 0.3), pietra, 2.35, 0.06 + i * 0.06, 2.35 - i * 0.22));
+    fermi.add(mesh(geo.scatola(6.8, 0.25, 4.4), pietra, 0, 0.125, 0));
+    for (let i = 0; i < 2; i++) fermi.add(mesh(geo.scatola(1.3, 0.12, 0.3), pietra, 2.35, 0.06 + i * 0.06, 2.35 - i * 0.22));
     // la sala, con la fascia blu ondulata
-    g.add(mesh(geo.scatola(6.0, 2.5, 2.4), muro, 0, 1.5, -0.8));
-    g.add(mesh(geo.scatola(6.1, 0.28, 2.5), blu, 0, 2.3, -0.8));
+    fermi.add(mesh(geo.scatola(6.0, 2.5, 2.4), muro, 0, 1.5, -0.8));
+    fermi.add(mesh(geo.scatola(6.1, 0.28, 2.5), blu, 0, 2.3, -0.8));
     for (let i = 0; i < 9; i++) {
       const onda = mesh(geo.cil(0.22, 0.22, 0.12, 10, ), blu, -2.7 + i * 0.68, 2.62, 0.42);
       onda.rotation.x = Math.PI / 2;
       onda.scale.y = 1;
-      g.add(onda);
+      fermi.add(onda);
     }
     // il tetto piatto e la sfera di vetro con le costole
-    g.add(mesh(geo.scatola(6.2, 0.16, 2.6), bluScuro, 0, 2.82, -0.8));
+    fermi.add(mesh(geo.scatola(6.2, 0.16, 2.6), bluScuro, 0, 2.82, -0.8));
     const vetro = mat('#9ad8f4', { transparent: true, opacity: 0.45, rim: 0.9, emissive: '#3a9ad0', emissiveIntensity: 0.15, depthWrite: false });
     const sfera = mesh(geo.palla(1.35, 20), vetro, 0, 3.6, -0.8);
     sfera.userData.senzaContorno = true;
     g.add(sfera);
     // dentro la sfera: un alberello tropicale (come nelle serre dell'acquario vero)
-    g.add(mesh(geo.cil(0.06, 0.09, 1.1, 6), mat('#8a6a4a'), 0, 3.4, -0.8));
+    fermi.add(mesh(geo.cil(0.06, 0.09, 1.1, 6), mat('#8a6a4a'), 0, 3.4, -0.8));
     for (let i = 0; i < 6; i++) {
       const foglia = mesh(geo.palla(0.38, 8), mat('#4aa860', { rim: 0.3 }), Math.cos(i) * 0.35, 4.0, -0.8 + Math.sin(i) * 0.35);
       foglia.scale.y = 0.35;
       foglia.rotation.z = Math.cos(i) * 0.4;
       foglia.userData.senzaContorno = true;
-      g.add(foglia);
+      fermi.add(foglia);
     }
     for (let i = 0; i < 4; i++) {
       const costola = mesh(new THREE.TorusGeometry(1.36, 0.035, 4, 28, Math.PI), mat('#e8f0f4', { rim: 0.4 }), 0, 3.6, -0.8);
       costola.rotation.y = (i / 4) * Math.PI;
       costola.userData.senzaContorno = true;
-      g.add(costola);
+      fermi.add(costola);
     }
     const anello = mesh(new THREE.TorusGeometry(1.36, 0.06, 5, 32), mat('#e8f0f4'), 0, 3.6, -0.8);
     anello.rotation.x = Math.PI / 2;
-    g.add(anello);
-    g.add(mesh(geo.cil(0.025, 0.025, 0.5, 5), bluScuro, 0, 5.15, -0.8));
+    fermi.add(anello);
+    fermi.add(mesh(geo.cil(0.025, 0.025, 0.5, 5), bluScuro, 0, 5.15, -0.8));
     // la banderuola a forma di pesce, in cima
     const pesceB = creaPesce3D({ id: 'banderuola', nome: '', colore: '#f2a030', pancia: '#ffd070', pinne: '#e06a2a', forma: 'normale', cm: [1, 1], raro: 1, frase: '' });
     pesceB.scale.setScalar(2.2);
@@ -217,28 +220,28 @@ export class AcquarioInScena {
     insegna.scale.y = 1;
     g.add(insegna);
     // la porta d'ingresso (a destra della vasca) con la tenda a strisce
-    g.add(mesh(geo.scatola(0.95, 1.55, 0.06), mat('#2a5a8a'), 2.35, 1.03, 0.42));
-    g.add(mesh(geo.scatola(0.82, 1.4, 0.05), mat('#9ad8f4', { rim: 0.6, emissive: '#5ab0e0', emissiveIntensity: 0.15 }), 2.35, 1.0, 0.45));
+    fermi.add(mesh(geo.scatola(0.95, 1.55, 0.06), mat('#2a5a8a'), 2.35, 1.03, 0.42));
+    fermi.add(mesh(geo.scatola(0.82, 1.4, 0.05), mat('#9ad8f4', { rim: 0.6, emissive: '#5ab0e0', emissiveIntensity: 0.15 }), 2.35, 1.0, 0.45));
     const tenda = mesh(geo.scatola(1.3, 0.08, 0.6), mat('#ffffff', { map: texture(64, (c, l) => { for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#2a7ab8'; c.fillRect((i * l) / 6, 0, l / 6, l); } }) }), 2.35, 1.95, 0.7);
     tenda.rotation.x = 0.25;
-    g.add(tenda);
+    fermi.add(tenda);
     // la vasca: cornice blu, vetro, acqua, sabbia, sassi, coralli e alghe
     const cx = (VASCA.x0 + VASCA.x1) / 2, larga = VASCA.x1 - VASCA.x0 + 0.5;
     const zc = (VASCA.z0 + VASCA.z1) / 2, prof = VASCA.z1 - VASCA.z0 + 0.4;
-    g.add(mesh(geo.scatola(larga + 0.2, 0.18, prof + 0.15), bluScuro, cx, 0.34, zc));
-    g.add(mesh(geo.scatola(larga + 0.2, 0.16, prof + 0.15), bluScuro, cx, 2.25, zc));
-    for (const x of [VASCA.x0 - 0.3, VASCA.x1 + 0.3]) for (const z of [VASCA.z0 - 0.25, VASCA.z1 + 0.25]) g.add(mesh(geo.scatola(0.12, 1.95, 0.12), bluScuro, x, 1.3, z));
-    g.add(mesh(geo.scatola(larga, 0.12, prof), mat('#f2dca0', { map: texture(64, macchie(['#f2dca0', '#e6cc8a', '#faeac0'], 1, 53)) }), cx, VASCA.fondo - 0.02, zc));
+    fermi.add(mesh(geo.scatola(larga + 0.2, 0.18, prof + 0.15), bluScuro, cx, 0.34, zc));
+    fermi.add(mesh(geo.scatola(larga + 0.2, 0.16, prof + 0.15), bluScuro, cx, 2.25, zc));
+    for (const x of [VASCA.x0 - 0.3, VASCA.x1 + 0.3]) for (const z of [VASCA.z0 - 0.25, VASCA.z1 + 0.25]) fermi.add(mesh(geo.scatola(0.12, 1.95, 0.12), bluScuro, x, 1.3, z));
+    fermi.add(mesh(geo.scatola(larga, 0.12, prof), mat('#f2dca0', { map: texture(64, macchie(['#f2dca0', '#e6cc8a', '#faeac0'], 1, 53)) }), cx, VASCA.fondo - 0.02, zc));
     for (const [x, z, r] of [[-2.3, 0.8, 0.18], [-1.1, 1.5, 0.12], [0.6, 0.75, 0.2], [0.95, 1.45, 0.1]]) {
       const s = mesh(geo.palla(r, 8), mat('#8a8a94'), x, VASCA.fondo + r * 0.4, z);
       s.scale.y = 0.6;
-      g.add(s);
+      fermi.add(s);
     }
     for (const [x, z, c] of [[-1.7, 0.72, '#ff7a8a'], [-0.2, 0.7, '#ffa04a'], [0.3, 1.5, '#e85aa0'], [-2.6, 1.4, '#ff8a6a']] as const) {
       for (let k = 0; k < 4; k++) {
         const ramo = mesh(geo.cil(0.025, 0.04, 0.3 + k * 0.05, 5), mat(c, { rim: 0.4 }), x + Math.cos(k * 1.7) * 0.06, VASCA.fondo + 0.15, z + Math.sin(k * 1.7) * 0.04);
         ramo.rotation.z = Math.cos(k * 2.1) * 0.5;
-        g.add(ramo);
+        fermi.add(ramo);
       }
     }
     for (let i = 0; i < 12; i++) {
@@ -264,6 +267,7 @@ export class AcquarioInScena {
       this.bolle.push(b);
       g.add(b);
     }
+    g.add(NUOVO.attivo ? acquarioVero(VASCA) : fermi);
     contorno(g);
     g.add(this.vasca);
     // l'acqua e il vetro (dopo il contorno: niente bordi scuri dentro l'acqua)
