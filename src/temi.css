@@ -20,7 +20,7 @@
   --legno: #bcd3a0; --legno-scuro: #94b277; --inchiostro: #3f5138; --testo: #3f5138; --testo-tenue: #72836a;
   --foglia: #5f9f56; --foglia-scura: #47823f; --muschio: #47823f; --brace: #e8697a; --oro: #f6c95a; --notte-blu: #6f86c9; --cielo: #cfeaf5;
   --evidenza: #ffe59a; --cielo-pagina: linear-gradient(#dff2f8, #f3f8e2 50%, #d5ebba);
-  --barra: #fffdf7; --barra-bordo: #bcd3a0; --su-barra: #5f7556;
+  --barra: #fffdf7; --barra-bordo: #bcd3a0; --su-barra: #5f7556; --insegna: #3f6a38;
   --finestra: linear-gradient(180deg, rgba(255, 253, 247, 0.98), rgba(240, 247, 226, 0.98)); --finestra-bordo: #bcd3a0; --finestra-fuori: #ffffff;
   --finestra-testo: #3f5138; --finestra-tenue: #6b7d62; --finestra-riga: rgba(120, 155, 95, 0.45); --finestra-voce: rgba(120, 165, 90, 0.13);
   --finestra-oro: #b0572e; --finestra-si: #3f7f38; --finestra-pronta: #ffe59a80;
@@ -49,7 +49,7 @@
   --legno: #6f6257; --legno-scuro: #cbbda6; --inchiostro: #453c36; --testo: #453c36; --testo-tenue: #7c7066;
   --foglia: #5c9a86; --foglia-scura: #437a69; --muschio: #437a69; --brace: #d9695a; --oro: #ecc15b; --notte-blu: #5c7bab; --cielo: #cfe3ea;
   --evidenza: #ffe79c; --cielo-pagina: linear-gradient(90deg, transparent 34px, #e58a7c55 34px 36px, transparent 36px), repeating-linear-gradient(#fbf6e8 0 29px, #a9c3d466 29px 30px);
-  --bordo: 2px solid var(--legno); --barra: #fffcf3; --barra-bordo: #6f6257; --su-barra: #7c7066;
+  --bordo: 2px solid var(--legno); --barra: #fffcf3; --barra-bordo: #6f6257; --su-barra: #6b6057; --insegna: #453c36;
   --finestra: linear-gradient(180deg, rgba(255, 252, 243, 0.98), rgba(247, 240, 222, 0.98)); --finestra-bordo: #6f6257; --finestra-fuori: #fffcf3;
   --finestra-testo: #453c36; --finestra-tenue: #7c7066; --finestra-riga: rgba(111, 98, 87, 0.4); --finestra-voce: rgba(111, 98, 87, 0.07);
   --finestra-oro: #b34a3c; --finestra-si: #437a69; --finestra-pronta: #ffe79c80;
@@ -61,3 +61,4 @@
 /* i cerchi bianchi dello sfondo di sempre qui non servono */
 [data-tema] #app { background: var(--cielo-pagina); }
 [data-tema='lanterna'] .data-pagina { color: #a8641c; }
+[data-tema='prato'] .tavola, [data-tema='quaderno'] .tavola { text-shadow: none; }

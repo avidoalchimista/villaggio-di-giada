@@ -31,6 +31,7 @@
   --barra: var(--legno);
   --barra-bordo: var(--legno-scuro);
   --su-barra: #f6e3c4;
+  --insegna: #fff8e7;
   --evidenza: #ffe08a;
   --cielo-pagina: linear-gradient(#cfeaf5, #e4f3d6 55%, #bfe3a8);
   /* le finestre da gioco (Costruisci, Arreda, bottino...) */

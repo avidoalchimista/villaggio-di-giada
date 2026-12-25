@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { condiviso, materiale } from './luce';
 import { campo, distanza, geometria, maxMorbido, type Pezzo } from './forma';
+import { beccoFine, beccoForte, beccoSpatola, penneAla, penneCoda } from './uccelli';
 import { C, lega, mix, N, OSSA, pelo, scheletro, sm, stoffa, viso, type Osso, type Scheletro, type V, type Viso } from './corpo';
 
 export type Bestia = { gr: THREE.Group; sk: Scheletro; v: Viso; scala: number };
@@ -11,7 +12,7 @@ export type Scheda = {
   scala: number; gambe?: number; largo?: number; cranio: V; guance?: [number, number, number, number]; muso: [V, V, number, number]; pezzi: (agg: Agg) => void;
   colore: (p: Punto) => V; pelo: number; occhi: [number, number, number]; iride: [string, string]; palpebra: string; ciglio: string;
   naso: [number, number]; narici?: V; bocca: [number, number]; veste?: { tipo: 'maglia' | 'gilet'; a: string; b: string; passo: number; riga: number }; sciarpa?: [string, string];
-  sopra?: (testa: THREE.Group, corpo: THREE.Group) => void; uccello?: boolean; zoccoli?: boolean; becco?: boolean;
+  sopra?: (testa: THREE.Group, corpo: THREE.Group, tono: (c: string) => string) => void; /** le penne lunghe delle ali: colore, bordo, lunghezza */ ali?: [string, string, number]; /** collo degli uccelli: quanto è alto in più */ collo?: number; uccello?: boolean; zoccoli?: boolean; becco?: boolean;
   /** dove stanno gli aculei (y senza le gambe, h sopra il collo) */
   aculei?: (x: number, y: number, z: number, n: V, h: number) => boolean;
 };
@@ -96,23 +97,23 @@ const SCHEDE: Record<string, Scheda> = {
     sopra: (_t, co) => { const p: V[] = []; for (let i = 0; i <= 26; i++) { const a = i * 0.5, r = 0.028 * Math.min(1, i / 6); p.push([Math.cos(a) * r, -0.02 + Math.sin(a) * r, -0.15 - i * 0.0042]); } const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q))), 60, 0.0115, 7); co.add(oggetto([g], '#e59c96')); },
   },
   papera: {
-    scala: 0.8, largo: 1.25, cranio: [0.165, 0.165, 0.165], muso: [[0, 0.1, 0.05], [0, 0.1, 0.08], 0.1, 0.1], pelo: 0.75, occhi: [0.082, 0.165, 0.042], iride: ['#5b7f9e', '#213a4e'], palpebra: '#e9e2d2', ciglio: '#c2b69f', naso: [0.02, 0.1], bocca: [0.04, 0.06], uccello: true, becco: true,
-    pezzi: ({ t }) => { t('c1', [0, 0, -0.1], [0, 0.08, -0.24], 0.075, 0.018); },
+    scala: 0.8, largo: 1.28, collo: 0.085, cranio: [0.142, 0.138, 0.148], guance: [0.062, 0.085, 0.05, 0.085], muso: [[0, 0.105, 0.06], [0, 0.098, 0.125], 0.085, 0.058], pelo: 0.75, occhi: [0.106, 0.17, 0.034], iride: ['#4a3526', '#17100d'], palpebra: '#e9e2d2', ciglio: '#d3c8b3', naso: [0.02, 0.1], bocca: [0.04, 0.06], uccello: true, becco: true, ali: ['#ddd4c3', '#fbf7ee', 1.05],
+    pezzi: ({ t, m }) => { m('bacino', [0, -0.05, -0.075], [0.17, 0.13, 0.15], { k: 0.09 }); m('busto', [0, 0.06, 0.045], [0.145, 0.13, 0.13], { k: 0.08 }); t('c1', [0, 0.01, -0.14], [0, 0.1, -0.25], 0.085, 0.03, { k: 0.06 }); },
     colore: ({ tipo, n }) => tipo === 'zampa' ? C('#e58a2c') : mix(C('#c5baa6'), C('#ece5d7'), sm(n[1], -0.7, 0.3)),
     sciarpa: ['#5e88b4', '#f3ead6'],
-    sopra: (te) => { te.add(oggetto([new THREE.SphereGeometry(1, 20, 12).scale(0.072, 0.022, 0.1).rotateX(0.05).translate(0, 0.112, 0.2), new THREE.SphereGeometry(1, 20, 12).scale(0.058, 0.016, 0.078).rotateX(0.24).translate(0, 0.084, 0.18)], '#ee9332')); },
+    sopra: (te, co, tono) => { te.add(beccoSpatola()); co.add(penneCoda([0, 0.065, -0.2], 5, 0.135, 0.032, 0.62, 0.62, tono('#e6decf'), '#fbf7ee'), oggetto([tubo([[0, 0.1, -0.2], [0, 0.16, -0.25], [0, 0.2, -0.225], [0, 0.185, -0.185]], [0.02, 0.018, 0.013, 0.003], '')], tono('#ece5d7'))); },
   },
   pettirosso: {
-    scala: 0.62, largo: 1.36, cranio: [0.175, 0.168, 0.17], muso: [[0, 0.1, 0.05], [0, 0.1, 0.08], 0.1, 0.1], pelo: 0.8, occhi: [0.09, 0.165, 0.043], iride: ['#5a3a20', '#20110a'], palpebra: '#b9592f', ciglio: '#4f3a2b', naso: [0.02, 0.1], bocca: [0.04, 0.06], uccello: true, becco: true,
-    pezzi: ({ t }) => { t('c1', [0, 0, -0.1], [0, 0.0, -0.22], 0.06, 0.04, { piatto: 0.9 }); t('c2', [0, 0, -0.22], [0, 0.02, -0.34], 0.042, 0.022); },
-    colore: ({ tipo, ax, z, h, n, y, testa }) => { if (tipo === 'zampa') return C('#8a5a3c'); let c = mix(C('#6b4f39'), C('#8d6c50'), sm(n[1], -0.6, 0.5)); const petto = testa ? sm(z + 0.02, 0.05, 0.085) * (1 - sm(h, 0.215, 0.245)) : tipo === 'bacino' || tipo === 'busto' || tipo === 'collo' ? sm(z, 0.0, 0.045) * (1 - sm(ax, 0.12, 0.15)) : 0; c = mix(c, C('#dd6a34'), petto); if (!testa && petto > 0.1 && y < 0.42) c = mix(c, C('#efe2cb'), 1 - sm(y, 0.36, 0.42)); return c; },
-    sopra: (te) => { te.add(oggetto([new THREE.ConeGeometry(0.034, 0.12, 14).scale(1, 1, 0.8).rotateX(Math.PI / 2 + 0.1).translate(0, 0.115, 0.225)], '#4b3f3a')); },
+    scala: 0.62, largo: 1.4, collo: -0.05, cranio: [0.172, 0.16, 0.168], guance: [0.08, 0.075, 0.03, 0.105], muso: [[0, 0.112, 0.06], [0, 0.108, 0.155], 0.09, 0.032], pelo: 0.85, occhi: [0.119, 0.158, 0.034], iride: ['#3a2616', '#120b07'], palpebra: '#a8653f', ciglio: '#6b4f39', naso: [0.02, 0.1], bocca: [0.04, 0.06], uccello: true, becco: true, ali: ['#6e5039', '#c09a72', 0.9],
+    pezzi: ({ t, m }) => { m('bacino', [0, 0.0, 0.03], [0.17, 0.15, 0.14], { k: 0.07 }); t('c1', [0, -0.01, -0.12], [0, -0.05, -0.22], 0.075, 0.04, { k: 0.06 }); },
+    colore: ({ tipo, ax, z, h, n, y, testa }) => { if (tipo === 'zampa') return C('#8a5a3c'); let c = mix(C('#6b4f39'), C('#8d6c50'), sm(n[1], -0.6, 0.5)); const corpo = tipo === 'bacino' || tipo === 'busto' || tipo === 'collo', petto = testa ? sm(z - ax * 0.35, 0.0, 0.04) * (1 - sm(h, 0.195, 0.225)) : corpo ? sm(z, 0.0, 0.045) * (1 - sm(ax, 0.13, 0.17)) : 0, pancia = corpo ? (1 - sm(y, 0.4, 0.46)) * sm(z, -0.09, -0.03) : 0; c = mix(c, C('#dd6a34'), petto); return mix(c, C('#efe2cb'), pancia); },
+    sopra: (te, co, tono) => { te.add(beccoFine()); co.add(penneCoda([0, -0.035, -0.17], 5, 0.21, 0.029, 0.3, -0.3, tono('#6b4f39'), tono('#a98560'))); },
   },
   corvo: {
-    scala: 0.8, largo: 1.0, cranio: [0.17, 0.165, 0.168], muso: [[0, 0.1, 0.05], [0, 0.1, 0.08], 0.1, 0.1], pelo: 0.8, occhi: [0.088, 0.165, 0.046], iride: ['#c98c2c', '#5f3a10'], palpebra: '#3a3f55', ciglio: '#171922', naso: [0.02, 0.1], bocca: [0.04, 0.06], uccello: true, becco: true,
-    pezzi: ({ t }) => { t('c1', [0, 0, -0.1], [0, -0.06, -0.24], 0.065, 0.045); t('c2', [0, -0.06, -0.24], [0, -0.11, -0.36], 0.046, 0.026); },
-    colore: ({ tipo, n, ax }) => tipo === 'zampa' ? C('#c58a35') : mix(mix(C('#2c3048'), C('#555d82'), sm(n[1], -0.5, 0.7)), C('#3b5470'), (tipo.startsWith('av') || ax > 0.16) ? 0.4 : 0), sciarpa: ['#b8453c', '#ecd9ae'],
-    sopra: (te) => { te.add(oggetto([tubo([[0, 0.12, 0.13], [0, 0.12, 0.24], [0, 0.07, 0.345]], [0.062, 0.046, 0.007], ''), tubo([[0, 0.09, 0.13], [0, 0.08, 0.21], [0, 0.066, 0.29]], [0.048, 0.03, 0.006], '')], '#837c80')); const ca = new THREE.Group(); ca.add(oggetto([new THREE.LatheGeometry([[0, 0.135], [0.07, 0.14], [0.1, 0.115], [0.112, 0.02], [0.2, 0.006], [0.205, -0.004], [0.11, 0.0]].map(([a, b]) => new THREE.Vector2(a, b)), 30)], '#7a5638'), oggetto([new THREE.CylinderGeometry(0.108, 0.114, 0.035, 28, 1, true).translate(0, 0.036, 0)], '#b8453c')); const pi = oggetto([new THREE.SphereGeometry(1, 10, 8).scale(0.02, 0.09, 0.007).rotateZ(-0.45).translate(0.145, 0.11, 0.02)], '#e39a3c'); ca.add(pi); ca.position.set(0, 0.262, -0.02); ca.rotation.set(-0.1, 0, 0.09); te.add(ca); },
+    scala: 0.8, largo: 1.06, collo: 0.0, cranio: [0.158, 0.152, 0.168], guance: [0.07, 0.075, 0.03, 0.095], muso: [[0, 0.112, 0.06], [0, 0.105, 0.15], 0.092, 0.05], pelo: 0.8, occhi: [0.111, 0.163, 0.036], iride: ['#c98c2c', '#3c2409'], palpebra: '#3a3f55', ciglio: '#20232f', naso: [0.02, 0.1], bocca: [0.04, 0.06], uccello: true, becco: true, ali: ['#2f3a58', '#6f7ea6', 1.2],
+    pezzi: ({ t }) => { t('c1', [0, -0.02, -0.1], [0, -0.09, -0.23], 0.085, 0.045, { k: 0.06 }); },
+    colore: ({ tipo, n, ax }) => tipo === 'zampa' ? C('#4a4650') : mix(mix(C('#2c3048'), C('#555d82'), sm(n[1], -0.5, 0.7)), C('#3b5470'), (tipo.startsWith('av') || ax > 0.16) ? 0.4 : 0), sciarpa: ['#b8453c', '#ecd9ae'],
+    sopra: (te, co) => { te.add(beccoForte()); co.add(penneCoda([0, -0.06, -0.17], 7, 0.27, 0.036, 0.36, -0.52, '#2c3550', '#66749c')); const ca = new THREE.Group(); ca.add(oggetto([new THREE.LatheGeometry([[0, 0.135], [0.07, 0.14], [0.1, 0.115], [0.112, 0.02], [0.2, 0.006], [0.205, -0.004], [0.11, 0.0]].map(([a, b]) => new THREE.Vector2(a, b)), 30)], '#7a5638'), oggetto([new THREE.CylinderGeometry(0.108, 0.114, 0.035, 28, 1, true).translate(0, 0.036, 0)], '#b8453c')); const pi = oggetto([new THREE.SphereGeometry(1, 10, 8).scale(0.02, 0.09, 0.007).rotateZ(-0.45).translate(0.145, 0.11, 0.02)], '#e39a3c'); ca.add(pi); ca.position.set(0, 0.262, -0.02); ca.rotation.set(-0.1, 0, 0.09); te.add(ca); },
   },
 };
 export const NOMI = Object.keys(SCHEDE);
@@ -128,18 +129,20 @@ export type Progetto = {
 const PROGETTI = new Map<string, Progetto>();
 export function progetta(nome: string): Progetto {
   const fatto = PROGETTI.get(nome); if (fatto) return fatto;
-  const S = SCHEDE[nome], dl = S.gambe ?? 0, w = S.largo ?? 1, u = !!S.uccello, T = (u ? 0.7 : 0.76) + dl, P: Pezzo[] = [];
+  const S = SCHEDE[nome], dl = S.gambe ?? 0, w = S.largo ?? 1, u = !!S.uccello, T = (u ? 0.7 + (S.collo ?? 0) : 0.76) + dl, P: Pezzo[] = [];
   const t = (o: Osso, a: V, b: V, ra: number, rb: number, k?: number, x: Partial<Pezzo> = {}) => P.push({ osso: N[o], a, b, ra, rb, k, tipo: o, ...x }), m = (o: Osso, a: V, r: V, k?: number, x: Partial<Pezzo> = {}) => P.push({ osso: N[o], a, ra: 0, r, k, tipo: o, ...x });
-  m('bacino', [0, 0.39 + dl, 0], [0.142 * w, 0.15, 0.125 * w], 0.05); m('busto', [0, 0.545 + dl, 0], [0.132 * (0.5 + w / 2), 0.16, 0.112 * (0.4 + w * 0.6)], 0.05); t('collo', [0, 0.66 + dl, 0], [0, (u ? 0.69 : 0.75) + dl, 0.01], u ? 0.112 : 0.08, u ? 0.128 : 0.086, 0.05);
+  if (u) { // corpo a uovo, petto in fuori e collo che si allarga senza strozzature
+    m('bacino', [0, 0.36, -0.015], [0.132 * w, 0.155, 0.13 * w], 0.05); m('busto', [0, 0.53, 0.018], [0.12 * w, 0.165, 0.116 * w], 0.07); t('collo', [0, 0.6, 0.012], [0, T + 0.08, 0.005], 0.128, S.cranio[0] * 0.8, 0.075);
+  } else { m('bacino', [0, 0.39 + dl, 0], [0.142 * w, 0.15, 0.125 * w], 0.05); m('busto', [0, 0.545 + dl, 0], [0.132 * (0.5 + w / 2), 0.16, 0.112 * (0.4 + w * 0.6)], 0.05); t('collo', [0, 0.66 + dl, 0], [0, 0.75 + dl, 0.01], 0.08, 0.086, 0.05); }
   m('testa', [0, T + 0.14, 0.01], S.cranio, 0.06); if (S.guance) for (const s of [1, -1]) m('testa', [s * S.guance[0], T + S.guance[1], S.guance[2]], [S.guance[3], S.guance[3] * 0.8, S.guance[3]], 0.05);
-  const alza = (a: V): V => [a[0], a[1] + T, a[2]]; if (!u) t('testa', alza(S.muso[0]), alza(S.muso[1]), S.muso[2], S.muso[3], 0.055);
+  const alza = (a: V): V => [a[0], a[1] + T, a[2]]; t('testa', alza(S.muso[0]), alza(S.muso[1]), S.muso[2], S.muso[3], 0.055);
   // gli arti (le ali sono braccia schiacciate; gli uccelli hanno zampe sottili)
   const spx = 0.108 * (0.5 + w / 2), ma = S.zoccoli ? 0.85 : 1;
   for (const [s, b, a, c, st] of [[1, 'brS', 'avS', 'coS', 'stS'], [-1, 'brD', 'avD', 'coD', 'stD']] as [number, Osso, Osso, Osso, Osso][]) {
-    if (u) { t(b, [s * spx, 0.62 + dl, 0], [s * 0.225, 0.55 + dl, -0.005], 0.05, 0.062, 0.03, { piatto: 0.7 }); t(a, [s * 0.225, 0.55 + dl, -0.005], [s * 0.35, 0.445 + dl, -0.015], 0.062, 0.022, 0.02, { piatto: 0.6 }); }
+    if (u) { t(b, [s * spx, 0.62 + dl, 0], [s * 0.225, 0.55 + dl, -0.005], 0.034, 0.042, 0.03, { piatto: 2.1 }); t(a, [s * 0.225, 0.55 + dl, -0.005], [s * 0.335, 0.455 + dl, -0.03], 0.04, 0.02, 0.02, { piatto: 2.2 }); }
     else { t(b, [s * spx, 0.62 + dl, 0], [s * 0.215, 0.56 + dl, 0.005], 0.046, 0.042, 0.03); t(a, [s * 0.215, 0.56 + dl, 0.005], [s * 0.325, 0.475 + dl, 0.025], 0.041, 0.037, 0.02); m(a, [s * 0.342, 0.462 + dl, 0.03], [0.048 * ma, 0.046 * ma, 0.043 * ma], 0.02, { tipo: 'mano' }); }
     const lx = 0.075 * (0.4 + w * 0.6);
-    if (u) { t(c, [s * lx, 0.32, 0], [s * lx, 0.17, 0.01], 0.055, 0.021, 0.04); t(st, [s * lx, 0.17, 0.01], [s * lx, 0.03, 0], 0.0185, 0.0185, 0.01, { tipo: 'zampa' }); for (const d of [-0.5, 0, 0.5]) t(st, [s * lx, 0.02, 0], [s * lx + Math.sin(d) * 0.095, 0.014, Math.cos(d) * 0.1], 0.019, 0.013, 0.012, { tipo: 'zampa' }); if (nome === 'papera') m(st, [s * lx, 0.012, 0.052], [0.05, 0.012, 0.05], 0.012, { tipo: 'zampa' }); }
+    if (u) { t(c, [s * lx, 0.275, 0], [s * lx, 0.17, 0.01], 0.07, 0.019, 0.06); t(st, [s * lx, 0.165, 0.01], [s * lx, 0.03, 0], 0.0185, 0.0185, 0.01, { tipo: 'zampa' }); for (const d of [-0.5, 0, 0.5]) t(st, [s * lx, 0.02, 0], [s * lx + Math.sin(d) * 0.095, 0.014, Math.cos(d) * 0.1], 0.019, 0.013, 0.012, { tipo: 'zampa' }); if (nome === 'papera') m(st, [s * lx, 0.012, 0.052], [0.05, 0.012, 0.05], 0.012, { tipo: 'zampa' }); }
     else { const g = 0.195 + dl * 0.55; t(c, [s * lx, 0.34 + dl, 0], [s * (lx + 0.007), g, 0.012], 0.074 * (0.5 + w / 2), 0.055, 0.035); t(st, [s * (lx + 0.007), g, 0.012], [s * (lx + 0.009), 0.07, 0], 0.053, 0.046, 0.02); m(st, [s * (lx + 0.011), S.zoccoli ? 0.045 : 0.04, S.zoccoli ? 0.016 : 0.036], S.zoccoli ? [0.06, 0.048, 0.068] : [0.053, 0.04, 0.086], 0.02, { tipo: S.zoccoli ? 'zoccolo' : 'piede' }); }
   }
   // pezzi propri: testa e orecchie dal collo, coda dal bacino
@@ -188,6 +191,10 @@ export function visoDi(pr: Progetto, testa: THREE.Bone, colori: { palpebra?: str
   const { S, T, f } = pr, eo = S.occhi, ir = colori.iride ?? S.iride;
   return viso(testa, [0, T, 0], f, { x: eo[0], y: T + eo[1], r: eo[2], iride: ir[0], scuro: ir[1], diverso: colori.diverso, folte: colori.folte, cuore: colori.cuore, palpebra: colori.palpebra ?? S.palpebra, ciglio: colori.ciglio ?? S.ciglio, naso: [S.naso[0], T + S.naso[1], 0], narici: S.narici ? [S.narici[0], T + S.narici[1], S.narici[2]] : undefined, becco: S.becco, bocca: S.bocca[0], boccaY: T + S.bocca[1] });
 }
+/** Le penne lunghe delle ali, attaccate agli avambracci. */
+export function mettiPenne({ S, P }: Progetto, sk: Scheletro, tono = (c: string) => c, manica = false) {
+  if (S.ali) for (const [s, o] of [[1, 'avS'], [-1, 'avD']] as [number, Osso][]) { const p = P.find((q) => q.tipo === o)!; sk.b[o].add(penneAla(p.a, p.b!, s, tono(S.ali[0]), tono(S.ali[1]), S.ali[2], manica)); }
+}
 /** Aculei veri: coni sottili, scuri alla base e chiari in punta, legati alle stesse ossa. */
 export function reteAculei(pr: Progetto, base: V, punta: V) {
   const g = pr.rete, dove = pr.S.aculei!, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, A = { p: [] as number[], n: [] as number[], c: [] as number[], i: [] as number[], w: [] as number[] }, usati = new Map<string, V[]>(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), q0 = 0.022;
@@ -209,6 +216,6 @@ export function creaSpecie(nome: string): Bestia {
   if (S.veste && vs) { gr.add(lega(reteVeste(pr, vs), stoffa(S.veste.a, S.veste.b, S.veste.passo, S.veste.riga), sk)); if (S.veste.tipo === 'gilet') sk.b.busto.add(bottoni(pr, vs)); }
   if (S.sciarpa) gr.add(lega(reteSciarpa(pr), stoffa(S.sciarpa[0], S.sciarpa[1], 11, 0.2), sk));
   if (S.aculei) gr.add(lega(reteAculei(pr, C('#6a4630'), C('#f4e3c0')), materiale({ coloriVertice: true, lati: THREE.DoubleSide, normaleFissa: true, morbido: 0.4, terra: false }), sk));
-  const v = visoDi(pr, sk.b.testa); if (S.sopra) { const te = new THREE.Group(), co = new THREE.Group(); sk.b.testa.add(te); (nome === 'mucca' ? sk.b.busto : sk.b.bacino).add(co); S.sopra(te, co); }
+  const v = visoDi(pr, sk.b.testa); mettiPenne(pr, sk); if (S.sopra) { const te = new THREE.Group(), co = new THREE.Group(); sk.b.testa.add(te); (nome === 'mucca' ? sk.b.busto : sk.b.bacino).add(co); S.sopra(te, co, (c) => c); }
   gr.traverse((q) => { q.userData.vivo = true; }); return { gr, sk, v, scala: S.scala };
 }

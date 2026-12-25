@@ -40,7 +40,6 @@ export async function preparaVillaggio() {
 
 /** Il tastino «Prova» col suo pannello. */
 export function tastinoProva() {
-  document.documentElement.dataset.tema = scelta('tema') ?? 'prato';
   const stile = document.createElement('style');
   stile.textContent = `
 .prova{position:fixed;left:8px;top:42%;z-index:9999;font:600 14px Nunito Variable,system-ui,sans-serif;color:#2b3468}
@@ -70,7 +69,6 @@ export function tastinoProva() {
   };
   riga('Che ora è', 'ora', [['Adesso', 'vera'], ['Giorno', '12'], ['Tramonto', '19'], ['Sera', '21.5']], 'vera', applica);
   riga('Che tempo fa', 'tempo', [['Sole', 'sole'], ['Neve', 'neve'], ['Pioggia', 'pioggia']], 'vero', applica);
-  riga('Interfaccia', 'tema', [['Prato', 'prato'], ['Bottega', 'bottega'], ['Lanterna', 'lanterna'], ['Quaderno', 'quaderno']], 'prato', (t) => { document.documentElement.dataset.tema = t; });
   riga('Stagione (ricarica)', 'stagione', [['Estate', 'estate'], ['Autunno', 'autunno'], ['Inverno', 'inverno']], STAGIONE.valore || 'estate', null);
   setInterval(applica, 1000);
 }

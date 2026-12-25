@@ -11,6 +11,7 @@ import '@fontsource/delius';
 import './stile.css';
 import './temi.css';
 import { scelta } from './scena/nuovo/scelte';
+import { preparaVestito } from './lib/tema';
 import { impostaStagione, NUOVO } from './scena/nuovo/stile';
 
 // L'app installata sul telefono resta aperta in sottofondo per giorni: così non si accorgeva delle versioni nuove.
@@ -26,7 +27,7 @@ if (!ANTEPRIMA) registerSW({
   },
 });
 preparaInstallazione();
-{ const t = scelta('tema'); if (t) document.documentElement.dataset.tema = t; } // i vestiti dell'interfaccia (temi.css)
+preparaVestito();
 
 // App Android: il browser interno non fa vibrare il telefono, lo fa l'app
 {

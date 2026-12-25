@@ -47,8 +47,8 @@ export function pelo(g: THREE.BufferGeometry, strati: number, lungo: number, fit
 
 // OCCHI: iride grande, bianco che si vede appena, due punti di luce; la palpebra è una calotta che scende
 const disegniOcchio = new Map<string, THREE.Texture>();
-function disegnoOcchio(iride: string, scuro: string) {
-  const k = iride + scuro; if (disegniOcchio.has(k)) return disegniOcchio.get(k)!; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#fbf6ec'; x.fillRect(0, 0, 512, 256);
+function disegnoOcchio(iride: string, scuro: string, tutto = false) {
+  const k = iride + scuro + tutto; if (disegniOcchio.has(k)) return disegniOcchio.get(k)!; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = tutto ? scuro : '#fbf6ec'; x.fillRect(0, 0, 512, 256);
   // il davanti della palla (asse z) sta a u = 0.25 nella sfera di three girata
   const cx = 256, cy = 128, e = (rx: number, col: string | CanvasGradient, dx = 0, dy = 0, ry = rx) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx + dx, cy + dy, rx, ry, 0, 0, 7); x.fill(); };
   e(66, scuro); const g = x.createRadialGradient(cx, cy + 26, 4, cx, cy, 62); g.addColorStop(0, '#ffe2a0'); g.addColorStop(0.45, iride); g.addColorStop(1, scuro); e(60, g); for (let i = 0; i < 40; i++) { const a = i * 0.157; x.strokeStyle = i % 2 ? '#ffffff22' : '#00000018'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); x.lineTo(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58); x.stroke(); }
@@ -61,9 +61,9 @@ export function insieme(pezzi: [THREE.BufferGeometry, string][]) {
   return new THREE.Mesh(g, condiviso({ coloriVertice: true, lati: THREE.DoubleSide, morbido: 0.45, terra: false }));
 }
 const matOcchi = new Map<string, THREE.Material>();
-function matOcchio(iride: string, scuro: string) {
-  const k = iride + scuro, gia = matOcchi.get(k); if (gia) return gia;
-  const om = new THREE.MeshBasicMaterial({ map: disegnoOcchio(iride, scuro) }); om.customProgramCacheKey = () => 'occhio-nuovo';
+function matOcchio(iride: string, scuro: string, tutto = false) {
+  const k = iride + scuro + tutto, gia = matOcchi.get(k); if (gia) return gia;
+  const om = new THREE.MeshBasicMaterial({ map: disegnoOcchio(iride, scuro, tutto) }); om.customProgramCacheKey = () => 'occhio-nuovo';
   om.onBeforeCompile = (s) => { s.uniforms.uNotte = U.uNotte; s.uniforms.uCurva = U.uCurva; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uCurva;').replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.y -= mvPosition.z * mvPosition.z * uCurva; gl_Position = projectionMatrix * mvPosition;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNotte;').replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(.95), vec3(.5, .5, .62), uNotte);\n#include <fog_fragment>'); };
   matOcchi.set(k, om); return om;
 }
@@ -73,10 +73,10 @@ export function viso(testa: THREE.Bone, centro: V, f: (x: number, y: number, z: 
   const v: Viso = { occhi: [], ciglia: [], su };
   for (const s of [1, -1]) {
     const z = su(s * o.x, o.y), n = pendenza(f, s * o.x, o.y, z), socket = new THREE.Group(); socket.position.set(s * o.x - n[0] * o.r * 0.42, o.y - n[1] * o.r * 0.42, z - n[2] * o.r * 0.42); socket.rotation.set(-n[1] * 0.35, Math.atan2(n[0], n[2]) * 0.72, 0); socket.scale.set(1, 1.14, 0.82); gr.add(socket);
-    const palla = new THREE.Mesh(new THREE.SphereGeometry(o.r, 28, 20).rotateY(-Math.PI / 2), o.diverso?.[0] === s ? matOcchio(o.diverso[1], o.diverso[2]) : matOcchio(o.iride, o.scuro)); socket.add(palla);
+    const palla = new THREE.Mesh(new THREE.SphereGeometry(o.r, 28, 20).rotateY(-Math.PI / 2), o.diverso?.[0] === s ? matOcchio(o.diverso[1], o.diverso[2], o.becco) : matOcchio(o.iride, o.scuro, o.becco)); socket.add(palla);
     const calotta = () => new THREE.SphereGeometry(o.r * 1.07, 24, 10, 0, 6.2832, 0, Math.PI * 0.5), a = insieme([[calotta(), o.palpebra], [new THREE.TorusGeometry(o.r * 1.07, o.r * 0.075, 6, 30, Math.PI).rotateX(Math.PI / 2), NERO]]), b = insieme([[calotta(), o.palpebra]]); b.scale.y = -1; socket.add(a, b);
     v.occhi.push({ palla, su: a, giu: b });
-    const cy = o.y + o.r * 1.62, cg = insieme([[new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, 0, 1].map((k) => { const x = s * o.x * 1.02 + k * o.r * 0.68, y = -Math.abs(k) * o.r * 0.24 + s * k * -o.r * 0.12; return new THREE.Vector3(x - s * o.x, y, su(x, cy + y) + 0.013); })), 10, o.r * (o.folte ? 0.3 : 0.17), 7), o.ciglio]]); const fine = new THREE.Group(); fine.position.set(s * o.x, cy, 0); fine.add(cg); gr.add(fine); v.ciglia.push(fine);
+    const cy = o.y + o.r * 1.62, cg = insieme([[new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, 0, 1].map((k) => { const x = s * o.x * 1.02 + k * o.r * 0.68, y = -Math.abs(k) * o.r * 0.24 + s * k * -o.r * 0.12; return new THREE.Vector3(x - s * o.x, y, su(x, cy + y) + 0.013); })), 10, o.r * (o.folte ? 0.3 : o.becco ? 0.13 : 0.17), 7), o.ciglio]]); const fine = new THREE.Group(); fine.position.set(s * o.x, cy, 0); fine.add(cg); gr.add(fine); v.ciglia.push(fine);
   }
   const fatto = () => { gr.traverse((q) => { q.userData.vivo = true; if ((q as THREE.Mesh).isMesh) { q.receiveShadow = true; q.raycast = () => {}; } }); return v; };
   if (o.becco) return fatto();
