@@ -140,6 +140,8 @@ export function creaLampione(x: number, z: number) {
   const lam = creaLampada(); lam.position.set(0.25, 1.08, 0); lam.scale.setScalar(1.05); g.add(lam); g.position.set(x, altezza(x, z), z); g.updateMatrixWorld(); g.userData.luce = lam.getWorldPosition(new THREE.Vector3()); APPOGGI.push([x, z, 0.3, 0.5]);
   return g;
 }
+/** le staccionate: ogni punto è un palo */
+export const PALI: [number, number][][] = [[[-6.1, 1.5], [-5.1, 1.95], [-4.1, 2.25], [-3.1, 2.65], [-2.2, 3.3]], [[4.9, -1.75], [5.85, -1.3], [6.7, -0.6], [7.3, 0.35]]];
 export function creaStaccionata(punti: [number, number][]) {
   const parti: THREE.BufferGeometry[] = [], alti: THREE.Vector3[] = [];
   for (const [x, z] of punti) { const y = altezza(x, z); alti.push(new THREE.Vector3(x, y, z)); parti.push(ramo([[x, y - 0.1, z], [x + tra(-0.02, 0.02), y + 0.3, z], [x + tra(-0.04, 0.04), y + 0.62, z]], [0.05, 0.046, 0.042], 8, 6), new THREE.SphereGeometry(0.044, 8, 6).translate(x, y + 0.62, z) as THREE.BufferGeometry); APPOGGI.push([x, z, 0.25, 0.5]); }

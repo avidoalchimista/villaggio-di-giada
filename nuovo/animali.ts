@@ -1,87 +1,16 @@
 // Volpe, riccio e papere, da zero: pelle liscia, pelo corto e pettinato, occhi vivi, vestiti sulla forma del corpo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GRANA, U, materiale } from './luce';
-import { campo, geometria, maxMorbido, pendenza, type Pezzo } from './forma';
+import { GRANA, materiale } from './luce';
+import { campo, geometria, maxMorbido, type Pezzo } from './forma';
+import { batti, C, giuPasso, L, lega, mix, muoviBipede, N, occhi, OSSA, pelo, scheletro, sm, stoffa, viso, type Osso, type V } from './corpo';
+import { creaSpecie, type Bestia } from './specie';
+import { CASA } from './terreno';
+import { PALI } from './casa';
 import { altezza, LAGO, SENTIERO } from './terreno';
 
-type V = [number, number, number];
-const C = (h: string) => { const c = new THREE.Color(h); return [c.r, c.g, c.b] as V; };
-const mix = (a: V, b: V, t: number) => a.map((q, i) => q + (b[i] - q) * t) as V;
-const sm = THREE.MathUtils.smoothstep, L = THREE.MathUtils.lerp;
-
-// ossa comuni
-const OSSA = ['bacino', 'busto', 'collo', 'testa', 'orS', 'orD', 'brS', 'avS', 'brD', 'avD', 'coS', 'stS', 'coD', 'stD', 'c1', 'c2', 'c3', 'c4'] as const;
-type Osso = (typeof OSSA)[number]; const N = Object.fromEntries(OSSA.map((o, i) => [o, i])) as Record<Osso, number>;
-const PADRE: Record<Osso, Osso | null> = { bacino: null, busto: 'bacino', collo: 'busto', testa: 'collo', orS: 'testa', orD: 'testa', brS: 'busto', avS: 'brS', brD: 'busto', avD: 'brD', coS: 'bacino', stS: 'coS', coD: 'bacino', stD: 'coD', c1: 'bacino', c2: 'c1', c3: 'c2', c4: 'c3' };
-type Scheletro = { b: Record<Osso, THREE.Bone>; s: THREE.Skeleton; radice: THREE.Bone };
-function scheletro(dove: Record<Osso, V>): Scheletro {
-  const b = {} as Record<Osso, THREE.Bone>; for (const o of OSSA) { b[o] = new THREE.Bone(); b[o].name = o; }
-  for (const o of OSSA) { const p = PADRE[o], d = dove[o], q = p ? dove[p] : ([0, 0, 0] as V); b[o].position.set(d[0] - q[0], d[1] - q[1], d[2] - q[2]); if (p) b[p].add(b[o]); }
-  b.bacino.updateMatrixWorld(true); return { b, s: new THREE.Skeleton(OSSA.map((o) => b[o])), radice: b.bacino };
-}
-const lega = (g: THREE.BufferGeometry, m: THREE.Material, sk: Scheletro, ombra = true) => { const o = new THREE.SkinnedMesh(g, m); o.castShadow = ombra; o.receiveShadow = true; o.frustumCulled = false; o.bind(sk.s, new THREE.Matrix4()); return o; };
-
-// PELO: strati della stessa pelle in un disegno solo; ogni pelo è un punto sparso a caso, pettinato verso il basso e all'indietro
-function pelo(g: THREE.BufferGeometry, strati: number, lungo: number, fitto: number) {
-  const n = g.attributes.position.count, out = new THREE.BufferGeometry(), idx: number[] = [], st = new Float32Array(n * strati), gi = g.index!.array;
-  for (const k of ['position', 'normal', 'color', 'aPelo', 'skinIndex', 'skinWeight']) { const a = g.attributes[k], A = a.array as Float32Array, B = new (A.constructor as Float32ArrayConstructor)(A.length * strati); for (let s = 0; s < strati; s++) B.set(A, A.length * s); out.setAttribute(k, new THREE.BufferAttribute(B, a.itemSize)); }
-  for (let s = 0; s < strati; s++) { st.fill((s + 1) / strati, n * s, n * (s + 1)); for (let i = 0; i < gi.length; i++) idx.push(gi[i] + n * s); }
-  // dove non c'è pelo (viso, sotto i vestiti) gli strati non servono
-  const lu = g.attributes.aPelo.array, utili = idx.filter((_, i) => { const q = i - (i % 3); return Math.max(lu[idx[q] % n], lu[idx[q + 1] % n], lu[idx[q + 2] % n]) > 0.12; });
-  out.setAttribute('aStrato', new THREE.BufferAttribute(st, 1)); out.setIndex(utili);
-  const m = materiale({ coloriVertice: true, morbido: 0.5, passa: 0.12, copertura: true, terra: false,
-    testaV: 'attribute float aPelo; attribute float aStrato; varying float vK, vPe; varying vec3 vPet;',
-    prima: `{ float k = aStrato; vK = k; vPe = aPelo; vec3 giu = vec3(0., -.75, -.65); vec3 pet = giu - normal * dot(giu, normal); vPet = pet; vec3 ar = vec3(sin(uT * 1.9 + position.y * 7. + position.x * 5.), 0., cos(uT * 1.5 + position.z * 6.)) * .12;
-      transformed += (normal * k * .85 + (pet * .75 + ar) * k * k) * ${lungo.toFixed(4)} * aPelo; }`,
-    testaF: 'varying float vK, vPe; varying vec3 vPet;',
-    grana: `{ vec3 q = (vLocale - vPet * vK * .006) * ${fitto.toFixed(1)}; float px = length(fwidth(vLocale)) * ${fitto.toFixed(1)}; vec3 b = floor(q - .5); float dm = 9.; float id = 0.;
-      for (int i = 0; i < 8; i++) { vec3 ce = b + vec3(float(i & 1), float((i >> 1) & 1), float(i >> 2)); vec3 h = h33(ce); float d = length(q - ce - .5 - (h - .5) * .75); if (d < dm) { dm = d; id = h.x; } }
-      float rag = .66 * (1. - vK * .78) * smoothstep(vK - .28, vK, .5 + .55 * id); float a = smoothstep(rag + .1 + px * .5, rag - .1 - px * .5, dm); a = mix(a, 1. - vK * .8, smoothstep(.9, 2.2, px));
-      if (vPe < .12) discard; diffuseColor.a = a; if (a < .06) discard;
-      c *= mix(.66, 1.1, vK) * mix(.93 + .14 * id, 1., smoothstep(.8, 2., px)); }` });
-  return { g: out, m };
-}
-
-// OCCHI: iride grande, bianco che si vede appena, due punti di luce; la palpebra è una calotta che scende
-const disegniOcchio = new Map<string, THREE.Texture>();
-function disegnoOcchio(iride: string, scuro: string) {
-  const k = iride + scuro; if (disegniOcchio.has(k)) return disegniOcchio.get(k)!; const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#fbf6ec'; x.fillRect(0, 0, 512, 256);
-  // il davanti della palla (asse z) sta a u = 0.25 nella sfera di three girata
-  const cx = 256, cy = 128, e = (rx: number, col: string | CanvasGradient, dx = 0, dy = 0, ry = rx) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx + dx, cy + dy, rx, ry, 0, 0, 7); x.fill(); };
-  e(66, scuro); const g = x.createRadialGradient(cx, cy + 26, 4, cx, cy, 62); g.addColorStop(0, '#ffe2a0'); g.addColorStop(0.45, iride); g.addColorStop(1, scuro); e(60, g); for (let i = 0; i < 40; i++) { const a = i * 0.157; x.strokeStyle = i % 2 ? '#ffffff22' : '#00000018'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + Math.cos(a) * 30, cy + Math.sin(a) * 30); x.lineTo(cx + Math.cos(a) * 58, cy + Math.sin(a) * 58); x.stroke(); }
-  e(35, '#17100f'); e(17, '#ffffff', -23, -27, 19); e(8, '#ffffffdd', 24, 24); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; disegniOcchio.set(k, t); return t;
-}
-type Viso = { occhi: { palla: THREE.Object3D; su: THREE.Object3D; giu: THREE.Object3D }[]; ciglia: THREE.Object3D[] };
-function viso(testa: THREE.Bone, centro: V, f: (x: number, y: number, z: number) => number, o: { x: number; y: number; r: number; iride: string; scuro: string; palpebra: string; ciglio: string; naso: V; bocca: number; boccaY: number }): Viso {
-  const gr = new THREE.Group(); gr.position.set(-centro[0], -centro[1], -centro[2]); testa.add(gr);
-  const su = (x: number, y: number) => { let z = 0.6; for (let i = 0; i < 60; i++) { const d = f(x, y, z); if (d < 0.0005) break; z -= d * 0.8; } return z; };
-  const luce: THREE.Mesh[] = []; const pm = materiale({ colore: o.palpebra, lati: THREE.DoubleSide, morbido: 0.5, terra: false }), cm = materiale({ colore: o.ciglio, morbido: 0.5, terra: false }), nero = materiale({ colore: '#2a1c1a', morbido: 0.4, terra: false });
-  const om = new THREE.MeshBasicMaterial({ map: disegnoOcchio(o.iride, o.scuro) }); om.onBeforeCompile = (s) => { s.uniforms.uNotte = U.uNotte; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNotte;').replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(vec3(.95), vec3(.42, .42, .55), uNotte);'); };
-  const v: Viso = { occhi: [], ciglia: [] };
-  for (const s of [1, -1]) {
-    const z = su(s * o.x, o.y), n = pendenza(f, s * o.x, o.y, z), socket = new THREE.Group(); socket.position.set(s * o.x - n[0] * o.r * 0.42, o.y - n[1] * o.r * 0.42, z - n[2] * o.r * 0.42); socket.rotation.set(-n[1] * 0.35, Math.atan2(n[0], n[2]) * 0.72, 0); socket.scale.set(1, 1.14, 0.82); gr.add(socket);
-    const palla = new THREE.Mesh(new THREE.SphereGeometry(o.r, 28, 20).rotateY(-Math.PI / 2), om); socket.add(palla); luce.push(palla);
-    const calotta = new THREE.SphereGeometry(o.r * 1.07, 24, 10, 0, 6.2832, 0, Math.PI * 0.5), a = new THREE.Mesh(calotta, pm), b = new THREE.Mesh(calotta, pm); b.scale.y = -1; const bordo = new THREE.Mesh(new THREE.TorusGeometry(o.r * 1.07, o.r * 0.075, 6, 30, Math.PI).rotateX(Math.PI / 2), nero); a.add(bordo); socket.add(a, b);
-    v.occhi.push({ palla, su: a, giu: b });
-    const cy = o.y + o.r * 1.62, cg = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([-1, 0, 1].map((k) => { const x = s * o.x * 1.02 + k * o.r * 0.72, y = -Math.abs(k) * o.r * 0.2; return new THREE.Vector3(x - s * o.x, y, su(x, cy + y) + 0.008); })), 10, o.r * 0.14, 7), cm); const fine = new THREE.Group(); fine.position.set(s * o.x, cy, 0); fine.add(cg); gr.add(fine); v.ciglia.push(fine);
-  }
-  const zn = su(0, o.naso[1]); const naso = new THREE.Mesh(new THREE.SphereGeometry(o.naso[0], 18, 14).scale(1.25, 0.9, 0.9), nero); naso.position.set(0, o.naso[1], zn + o.naso[0] * 0.25); gr.add(naso);
-  const lucido = new THREE.Mesh(new THREE.SphereGeometry(o.naso[0] * 0.26, 8, 6).scale(1.4, 0.7, 0.5), new THREE.MeshBasicMaterial({ color: '#c9b8b2' })); lucido.position.set(-o.naso[0] * 0.3, o.naso[1] + o.naso[0] * 0.5, zn + o.naso[0] * 0.95); gr.add(lucido);
-  for (const s of [-1, 1]) { const p: THREE.Vector3[] = []; for (let i = 0; i <= 6; i++) { const t = i / 6, x = s * o.bocca * t, y = o.boccaY - Math.sin(t * Math.PI) * o.bocca * 0.24 + t * t * o.bocca * 0.32; p.push(new THREE.Vector3(x, y, su(x, y) + 0.004)); } gr.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 14, 0.0052, 6), nero)); }
-  gr.traverse((q) => { q.userData.vivo = true; if ((q as THREE.Mesh).isMesh) q.receiveShadow = true; }); return v;
-}
-/** chiudi: 0 aperti, 1 chiusi; guarda: x, y */
-function occhi(v: Viso, chiudi: number, gx: number, gy: number, ciglia = 0) {
-  for (const o of v.occhi) { o.su.rotation.x = L(-0.92, 0.28, chiudi); o.giu.rotation.x = L(1.0, 0.1, chiudi); o.palla.rotation.set(-gy, gx, 0); }
-  v.ciglia.forEach((c, i) => { c.position.y = c.userData.y ??= c.position.y; c.position.y += ciglia * 0.012 - chiudi * 0.006; c.rotation.z = (i ? 1 : -1) * ciglia * -0.12; });
-}
-const batti = (t: number, f: number) => { const k = (t + f) % 4.3, d = (t * 0.37 + f) % 1 > 0.8 ? 0.32 : 9; const b = (x: number) => (x > 0 && x < 0.2 ? Math.sin((x / 0.2) * Math.PI) : 0); return Math.max(b(k), b(k - d)); };
-const stoffa = (base: string, riga: string, passo: number, larga: number) => materiale({ colore: base, morbido: 0.45, terra: false, forzaRilievo: 0.005, uniformi: { uRiga: { value: new THREE.Color(riga) } }, testaF: 'uniform vec3 uRiga;',
-  grana: `{ float an = atan(vLocale.x, vLocale.z); c = mix(c, uRiga, smoothstep(${larga.toFixed(2)}, ${(larga - 0.06).toFixed(2)}, abs(fract(vLocale.y * ${passo.toFixed(1)}) - .5) * 2.)); vec2 m = vec2(an * 24., vLocale.y * 95.); m.y += abs(fract(m.x) - .5) * 1.2; float mg = abs(fract(m.y) - .5) * 2. * (.5 + abs(fract(m.x) - .5)); c *= .84 + .24 * mg; rilievo = mg; }` });
-
 // ─────────────── VOLPE ───────────────
-function creaVolpe() {
+export function creaVolpe() {
   const P: Pezzo[] = [], m = (osso: Osso, a: V, r: V, k?: number, tipo?: string) => P.push({ osso: N[osso], a, ra: 0, r, k, tipo }), t = (osso: Osso, a: V, b: V, ra: number, rb: number, k?: number, x: Partial<Pezzo> = {}) => P.push({ osso: N[osso], a, b, ra, rb, k, ...x });
   m('bacino', [0, 0.39, 0], [0.142, 0.15, 0.125], 0.05); m('busto', [0, 0.545, 0], [0.132, 0.16, 0.112], 0.05); t('collo', [0, 0.66, 0], [0, 0.75, 0.01], 0.078, 0.085, 0.05);
   m('testa', [0, 0.9, 0.01], [0.2, 0.172, 0.178], 0.06); m('testa', [0.13, 0.85, 0.045], [0.092, 0.066, 0.09], 0.05); m('testa', [-0.13, 0.85, 0.045], [0.092, 0.066, 0.09], 0.05);
@@ -120,7 +49,7 @@ function creaVolpe() {
 }
 
 // ─────────────── RICCIO ───────────────
-function creaRiccio() {
+export function creaRiccio() {
   const P: Pezzo[] = [], m = (osso: Osso, a: V, r: V, k?: number) => P.push({ osso: N[osso], a, ra: 0, r, k }), t = (osso: Osso, a: V, b: V, ra: number, rb: number, k?: number, x: Partial<Pezzo> = {}) => P.push({ osso: N[osso], a, b, ra, rb, k, ...x });
   m('bacino', [0, 0.25, 0], [0.15, 0.135, 0.14], 0.05); m('busto', [0, 0.35, -0.005], [0.135, 0.13, 0.125], 0.05); t('collo', [0, 0.43, 0], [0, 0.48, 0.01], 0.09, 0.095, 0.05);
   m('testa', [0, 0.575, 0], [0.172, 0.15, 0.155], 0.05); t('testa', [0, 0.545, 0.1], [0, 0.545, 0.215], 0.078, 0.03, 0.05); for (const s of [1, -1]) m('testa', [s * 0.1, 0.525, 0.05], [0.075, 0.062, 0.08], 0.05);
@@ -164,6 +93,31 @@ function creaPapera(piccola: boolean) {
   if (piccola) gr.scale.setScalar(0.46); gr.userData.testa = testa; return gr;
 }
 
+/** Il resto del villaggio: chi passeggia in tondo, chi sta seduto, chi chiacchiera, chi si appollaia. */
+function creaVicini() {
+  const gr = new THREE.Group(), curva = (p: [number, number][]) => new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z)), true);
+  const prato = curva([[-2.4, 1.2], [-4.2, 0.9], [-5.4, 0.2], [-6.6, -0.9], [-5.6, -1.6], [-4.7, 0.1], [-3.5, 0.2]]), davanti = curva([[0.7, 4.3], [2.4, 4.7], [4.6, 4.6], [5.9, 3.4], [6.2, 4.6], [4.2, 5.6], [1.6, 5.6]]), dietro = curva([[2.2, -2.9], [3.7, -1.9], [4.6, -3.6], [6.6, -3.4], [6.9, -4.9], [4.9, -5.4], [1.6, -5.2], [0.7, -4.0]]);
+  type Vicino = { b: Bestia; via?: THREE.CatmullRomCurve3; vel?: number; da?: number; x?: number; z?: number; y?: number; giro?: number; seduto?: boolean; parla?: number; saluta?: number };
+  const v: Vicino[] = [
+    { b: creaSpecie('cavallo'), via: dietro, vel: 0.42, da: 0.12 }, { b: creaSpecie('daino'), via: dietro, vel: 0.38, da: 0.62 },
+    { b: creaSpecie('lepre'), via: prato, vel: 0.4, da: 0.1 }, { b: creaSpecie('asino'), via: davanti, vel: 0.34, da: 0.05 },
+    { b: creaSpecie('mucca'), x: -3.95, z: 3.35, giro: 0.95, parla: 0 }, { b: creaSpecie('maiale'), x: -3.05, z: 3.8, giro: -0.75, parla: 3.1 },
+    { b: creaSpecie('scoiattolo'), x: 1.35, z: -0.55, giro: -0.1, saluta: 8 }, { b: creaSpecie('papera'), x: 0.95, z: 3.45, giro: 0.7 }];
+  const c = Math.cos(CASA.giro), s = Math.sin(CASA.giro); v.push({ b: creaSpecie('tasso'), x: CASA.x + c * 0.72 + s * 1.47, z: CASA.z - s * 0.72 + c * 1.47, y: 0.055, giro: CASA.giro + 0.05, seduto: true });
+  const pc = PALI[0][3], pr = PALI[1][1]; v.push({ b: creaSpecie('corvo'), x: pc[0], z: pc[1], y: altezza(pc[0], pc[1]) + 0.655, giro: 0.7 }, { b: creaSpecie('pettirosso'), x: pr[0], z: pr[1], y: altezza(pr[0], pr[1]) + 0.655, giro: 0.1 });
+  for (const q of v) { gr.add(q.b.gr); q.b.gr.traverse((o) => { o.userData.vivo = true; }); }
+  const p = new THREE.Vector3(), tg = new THREE.Vector3();
+  return { gr, v, muovi(t: number) { v.forEach((q, i) => {
+    const g = q.b.gr, sguardo = Math.sin(t * 0.4 + i * 1.9) * 0.55 * Math.max(0, Math.sin(t * 0.23 + i * 2.3));
+    if (q.via) { const l = q.via.getLength(), d = t * q.vel!; q.via.getPointAt((q.da! + d / l) % 1, p); q.via.getTangentAt((q.da! + d / l) % 1, tg); const fase = d / (0.105 * q.b.scala); g.position.set(p.x, altezza(p.x, p.z) + 0.01 - giuPasso(fase, 0.9) * q.b.scala, p.z); g.rotation.y = Math.atan2(tg.x, tg.z); muoviBipede(q.b, t, fase, 0.9, 0, sguardo * 0.5, i); return; }
+    const k = q.saluta ? (t % q.saluta) - 2 : 9, sal = q.saluta ? sm(k, 0, 0.6) * (1 - sm(k, 2.8, 3.4)) : 0; g.position.set(q.x!, q.y ?? altezza(q.x!, q.z!) + 0.005, q.z!); g.rotation.y = q.giro!; muoviBipede(q.b, t, 0, 0, sal, sguardo, i);
+    const b = q.b.sk.b;
+    if (q.seduto) { g.position.y = 0.355 - 0.31 * q.b.scala; b.coS.rotation.set(-1.4, 0.12, 0); b.coD.rotation.set(-1.4, -0.12, 0); b.stS.rotation.x = 1.25 + Math.sin(t * 1.6) * 0.12; b.stD.rotation.x = 1.25 - Math.sin(t * 1.6) * 0.12; b.brS.rotation.set(-0.45, 0, -0.62); b.brD.rotation.set(-0.45, 0, 0.62); }
+    // chi parla muove le braccia e annuisce, a turno
+    if (q.parla !== undefined) { const o = sm(Math.sin(t * 0.55 + q.parla), 0.1, 0.5); b.testa.rotation.x += Math.sin(t * 5.2) * 0.05 * o; b.brS.rotation.set(-0.75 * o + Math.sin(t * 3.4) * 0.22 * o, 0, -0.72 + 0.3 * o); b.avS.rotation.set(-0.9 * o, 0, -0.22 + Math.sin(t * 3.4 + 1) * 0.2 * o); b.brD.rotation.set(-0.45 * o - Math.sin(t * 2.9) * 0.18 * o, 0, 0.72 - 0.2 * o); b.avD.rotation.set(-0.7 * o, 0, 0.22); }
+  }); } };
+}
+
 export function creaAnimali(pontile: THREE.Object3D) {
   const gruppo = new THREE.Group(), volpe = creaVolpe(), riccio = creaRiccio(); volpe.gr.scale.setScalar(1.0);
   gruppo.add(volpe.gr, riccio.gr);
@@ -172,6 +126,7 @@ export function creaAnimali(pontile: THREE.Object3D) {
   const canna = new THREE.Group(); canna.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.05, -0.12], [0, 0.16, 0.24], [0, 0.42, 0.62], [0, 0.55, 0.98]].map((p) => new THREE.Vector3(...(p as V)))), 20, 0.0085, 6), materiale({ colore: '#a8743f', grana: GRANA.legno, terra: false }))); canna.children[0].castShadow = true; canna.position.set(0, 0.3, 0.17); riccio.gr.add(canna);
   const filo = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: '#f5efe2', transparent: true, opacity: 0.75 })); filo.frustumCulled = false; gruppo.add(filo);
   const gall = new THREE.Group(), su = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 8, 0, 7, 0, 1.571), materiale({ colore: '#d8402f', terra: false })), giu = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 8, 0, 7, 1.571, 1.571), materiale({ colore: '#fbf4e6', terra: false })); gall.add(su, giu); gruppo.add(gall);
+  const vicini = creaVicini(); gruppo.add(vicini.gr);
   const papere = [creaPapera(false), creaPapera(true), creaPapera(true)]; gruppo.add(...papere);
   gruppo.traverse((o) => { o.userData.vivo = true; });
 
@@ -189,23 +144,21 @@ export function creaAnimali(pontile: THREE.Object3D) {
       if (t < primaT) st.v = 0; primaT = t;
       // VOLPE
       const s = tappe(t); SENTIERO.getPointAt(s.u, p); SENTIERO.getTangentAt(s.u, tg); st.v += (s.va - st.v) * Math.min(1, dt * 6); const mira = s.dir === 0 ? 0.12 : Math.atan2(tg.x * s.dir, tg.z * s.dir); let dg = mira - st.giro; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); st.giro += dg * Math.min(1, dt * 5);
-      const b = volpe.sk.b, fase = (s.u * lung) / 0.105, v = st.v, sw = Math.sin(fase), res = Math.sin(t * 2.1);
-      volpe.gr.position.set(p.x, altezza(p.x, p.z) + 0.012 - (1 - Math.cos(0.54 * sw)) * 0.3 * v, p.z); volpe.gr.rotation.y = st.giro;
+      const fase = (s.u * lung) / 0.105, v = st.v;
+      volpe.gr.position.set(p.x, altezza(p.x, p.z) + 0.012 - giuPasso(fase, v), p.z); volpe.gr.rotation.y = st.giro;
       const k = ((t % GIRO) + GIRO) % GIRO, sal = sm(k, 1.0, 1.7) * (1 - sm(k, 5.2, 5.9));
-      b.bacino.rotation.set(0, sw * 0.07 * v, Math.sin(fase) * 0.03 * v + (1 - v) * 0.03); b.busto.rotation.set(0.05 * v + res * 0.012, -sw * 0.12 * v, -(1 - v) * 0.02); b.busto.scale.setScalar(1 + res * 0.008);
-      const guardo = Math.sin(t * 0.43) * 0.5 * Math.max(0, Math.sin(t * 0.21 + 1)) * (1 - v); b.collo.rotation.set(0, guardo * 0.4, 0); b.testa.rotation.set(-0.03 + res * 0.012 - sal * 0.05, guardo * 0.6 * (1 - sal), sal * 0.13 + Math.sin(t * 0.7) * 0.03);
-      b.coS.rotation.x = -sw * 0.54 * v; b.coD.rotation.x = sw * 0.54 * v; b.stS.rotation.x = Math.max(0, Math.cos(fase)) * 0.75 * v; b.stD.rotation.x = Math.max(0, -Math.cos(fase)) * 0.75 * v;
-      b.brS.rotation.set(sw * 0.5 * v, 0, L(-0.72, 0.78, sal)); b.avS.rotation.set(-0.35 * v, 0, L(-0.22, 1.05 + Math.sin(t * 8.5) * 0.38, sal)); b.brD.rotation.set(-sw * 0.5 * v, 0, 0.72); b.avD.rotation.set(-0.35 * v, 0, 0.22);
-      const co = Math.sin(t * 1.7) * 0.16 + sal * Math.sin(t * 6) * 0.14; b.c1.rotation.set(0, co * 0.6 - sw * 0.1 * v, 0); b.c2.rotation.set(0.05 * Math.sin(t * 1.3), co, 0); b.c3.rotation.set(0, co * 1.1, 0); b.c4.rotation.set(0, co * 1.2, 0);
-      const orr = Math.max(0, Math.sin(t * 0.9) - 0.93) * 4; b.orS.rotation.set(0, 0, -0.05 - orr - v * 0.05); b.orD.rotation.set(0, 0, 0.05 + v * 0.05); occhi(volpe.v, Math.max(batti(t, 0), sal * 0.12), guardo * 0.3, 0, sal);
+      muoviBipede(volpe, t, fase, v, sal, Math.sin(t * 0.43) * 0.5 * Math.max(0, Math.sin(t * 0.21 + 1)) * (1 - v));
       // RICCIO
       const r = riccio.sk.b, res2 = Math.sin(t * 1.8 + 1), tira = Math.max(0, Math.sin(t * 0.5) - 0.94) * 14; r.bacino.rotation.set(-0.06, 0, 0); r.busto.rotation.set(0.06 + res2 * 0.012 - tira * 0.06, 0, 0); r.busto.scale.setScalar(1 + res2 * 0.01); r.collo.rotation.set(0.06, 0, 0); r.testa.rotation.set(0.1 + Math.sin(t * 0.6) * 0.03, 0.3 * Math.sin(t * 0.33 + 1), Math.sin(t * 0.5) * 0.06);
       r.coS.rotation.set(-1.36, 0.16, 0); r.coD.rotation.set(-1.36, -0.16, 0); r.stS.rotation.x = 1.0 + Math.sin(t * 2.2) * 0.28; r.stD.rotation.x = 1.0 - Math.sin(t * 2.2) * 0.28;
       r.brS.rotation.set(-0.75, -0.55, -0.35); r.avS.rotation.set(-0.7, -0.5, -0.2); r.brD.rotation.set(-0.85, 0.55, 0.35); r.avD.rotation.set(-0.7, 0.5, 0.2); occhi(riccio.v, batti(t, 1.7), Math.sin(t * 0.33 + 1) * 0.25, -0.12);
       canna.rotation.x = -tira * 0.12 + Math.sin(t * 0.9) * 0.015; riccio.gr.updateMatrixWorld(); const punta = canna.localToWorld(new THREE.Vector3(0, 0.55, 0.98)); gall.position.set(punta.x + 0.12, LAGO.acqua + 0.008 + Math.sin(t * 2.3) * 0.006 - tira * 0.02, punta.z + 0.1); gall.rotation.z = Math.sin(t * 1.9) * 0.15; const fa = filo.geometry.attributes.position; fa.setXYZ(0, punta.x, punta.y, punta.z); fa.setXYZ(1, gall.position.x, gall.position.y + 0.034, gall.position.z); fa.needsUpdate = true;
+      vicini.muovi(t);
       // PAPERE in fila
       papere.forEach((q, i) => { const a = t * 0.16 + 3.9 - i * 0.42 - (i ? 0.12 : 0), [x, z] = giro(a), [x2, z2] = giro(a + 0.05); q.position.set(x, LAGO.acqua - 0.012 + Math.sin(t * 2 + i) * 0.005, z); q.rotation.set(Math.sin(t * 1.7 + i) * 0.02, Math.atan2(x2 - x, z2 - z), Math.sin(t * 2.3 + i * 2) * 0.03); const te = q.userData.testa as THREE.Object3D; te.rotation.set(Math.sin(t * 1.1 + i) * 0.06, Math.sin(t * 0.6 + i * 2) * 0.35, 0); });
     },
-    passi(a: THREE.Vector4[], c: THREE.Vector4[]) { const f = volpe.gr.position; a[0].set(f.x, f.z, 0.42, 1); a[1].set(0, 0, 0, 0); c[0].set(papere[0].position.x, papere[0].position.z, 0.75, 0.7); c[1].set(gall.position.x, gall.position.z, 0.42, 0.6); c[2].set(papere[2].position.x, papere[2].position.z, 0.45, 0.5); },
+    /** da lontano bastano pochi strati di pelo */
+    lontani(cam: THREE.Vector3) { gruppo.traverse((o) => { if (o.name !== 'pelo') return; const g = (o as THREE.Mesh).geometry, d = o.parent!.position.distanceTo(cam); g.setDrawRange(0, d > 13 ? Math.floor(g.userData.pieno * 0.5 / 3) * 3 : Infinity); }); },
+    passi(a: THREE.Vector4[], c: THREE.Vector4[]) { const f = volpe.gr.position; a[0].set(f.x, f.z, 0.42, 1); { const g = vicini.v[3].b.gr.position; a[1].set(g.x, g.z, 0.42, 1); }; c[0].set(papere[0].position.x, papere[0].position.z, 0.75, 0.7); c[1].set(gall.position.x, gall.position.z, 0.42, 0.6); c[2].set(papere[2].position.x, papere[2].position.z, 0.45, 0.5); },
   };
 }

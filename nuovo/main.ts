@@ -8,7 +8,7 @@ import { GIORNO, RUMORE, SERA, U, ombreMorbide } from './luce';
 import { altezza, creaErba, creaFiori, creaMaschera, creaSassi, creaTerreno, LAGO, rumore } from './terreno';
 import { betulla, cespuglio, creaLegni, creaVerde, pino, quercia } from './verde';
 import { CERCHI, creaLago, creaPontile, LUCI } from './lago';
-import { creaCasa, creaLampione, creaStaccionata } from './casa';
+import { creaCasa, creaLampione, creaStaccionata, PALI } from './casa';
 import { creaAnimali } from './animali';
 
 const q = new URLSearchParams(location.search);
@@ -41,8 +41,7 @@ cielo.frustumCulled = false; sc.add(cielo);
 // la scena
 const casa = creaCasa(); sc.add(casa);
 const lampione = creaLampione(0.62, 2.72); sc.add(lampione);
-sc.add(creaStaccionata([[-6.1, 1.5], [-5.1, 1.95], [-4.1, 2.25], [-3.1, 2.65], [-2.2, 3.3]]));
-sc.add(creaStaccionata([[4.9, -1.75], [5.85, -1.3], [6.7, -0.6], [7.3, 0.35]]));
+for (const p of PALI) sc.add(creaStaccionata(p));
 quercia(-5.4, -3.3, 1.35, 0.5);
 quercia(2.9, -4.6, 1.2, 2.2, '#35612a', '#9db652');
 quercia(8.4, -4.2, 1.25, 4.1, '#2c5628', '#8db149'); quercia(-9.6, -0.4, 1.3, 1.1, '#33602a', '#9ab74a');
@@ -113,7 +112,7 @@ tasto.onclick = () => { meta = meta ? 0 : 1; dici(); };
 let giri = 0;
 function passo(t: number, dt: number) {
   r.shadowMap.needsUpdate = !dt || giri++ % 2 === 0; // le ombre si ridisegnano un fotogramma sì e uno no
-  U.uT.value = t; animali.muovi(t, dt); animali.passi(U.uPassi.value, CERCHI.value);
+  U.uT.value = t; animali.muovi(t, dt); animali.lontani(cam.position); animali.passi(U.uPassi.value, CERCHI.value);
   ctl.target.y = Math.max(ctl.target.y, 0.3); if (!q.get('cam')) cam.position.y = Math.max(cam.position.y, altezza(cam.position.x, cam.position.z) + 0.5);
   r.info.reset(); comp.render(dt);
 }
