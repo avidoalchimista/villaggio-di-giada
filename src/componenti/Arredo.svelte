@@ -141,7 +141,7 @@
         fai((st) => sposta(st, e.chiave, e.posto));
         break;
       case 'togli':
-        if (fai((st, oggi) => togliNatura(st, e.x, e.z, e.costo, oggi))) dici(`${NOMI_COSA[e.cosa] ?? 'Fatto'}${e.costo ? ` (🌰 ${e.costo})` : ''}.`);
+        if (fai((st, oggi) => togliNatura(st, e.x, e.z, e.costo, oggi, e.cosa !== 'albero'))) dici(`${NOMI_COSA[e.cosa] ?? 'Fatto'}${e.costo ? ` (🌰 ${e.costo})` : ''}.`);
         break;
       case 'poche':
         dici(`Servono 🌰 ${e.costo} per ${e.cosa === 'albero' ? "abbattere quest'albero" : 'toglierlo'}. Scrivi nel diario per averne altre!`);

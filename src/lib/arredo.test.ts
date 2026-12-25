@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   compraSemi, dipingiSentiero, fasePianta, giorniAllaFioritura, metteVia, nuovaAiuola, nuovoOggetto, pianta, PREZZI, sposta, togliNatura,
-  altezzaTerreno, arredoDi, arredoVuoto, conAcqua, FILA, GIORNI_RICRESCITA, LIVELLO_ACQUA, nuovaFila, palata, pezziFila, togliAcqua, toltoAncora, versaAcqua,
+  altezzaTerreno, arredoDi, arredoVuoto, conAcqua, FILA, GIORNI_RICRESCITA, LIVELLO_ACQUA, nuovaFila, palata, pezziFila, spazioTolto, togliAcqua, toltoAncora, versaAcqua,
 } from './arredo';
 import { aggiungiGiorni } from './date';
 import { emozioneDellaPagina, normalizzaStato, nuovoStato } from './gioco';
@@ -176,5 +176,14 @@ describe("l'acqua nelle buche e le cose in fila", () => {
     expect(s.ghiande).toBe(1);
     expect(s.arredo!.oggetti.map((o) => o.tipo)).toEqual(['recinto', 'recinto']);
     expect(FILA.lampione.costo).toBeGreaterThan(FILA.paletti.costo);
+  });
+
+  it("raccogliere un fiore non libera anche il posto dell'albero accanto", () => {
+    const s = partita();
+    togliNatura(s, 5, 5, 0, OGGI, true);
+    togliNatura(s, 9, 5, 0, OGGI);
+    const [fiore, albero] = s.arredo!.tolti;
+    expect(spazioTolto(fiore, 1.7)).toBeLessThan(0.5);
+    expect(spazioTolto(albero, 1.7)).toBe(1.7);
   });
 });

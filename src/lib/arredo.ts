@@ -11,6 +11,8 @@ export interface Quadretto extends Posto { id: string; disegno: string; cornice:
 export type TipoFila = 'recinto' | 'siepe' | 'muretto' | 'lampione' | 'paletti';
 export interface Oggetto extends Posto { id: string; tipo: 'cartello' | TipoFila; testo?: string }
 
+export type Tolto = [x: number, z: number, giorno?: string, piccolo?: 'p'];
+
 export interface Arredo {
   /** dove Giada ha messo le cose: 'c:panchina', 'e:chiosco', 'b:<id animale>', 'castagno' */
   posti: Record<string, Posto>;
@@ -18,7 +20,8 @@ export interface Arredo {
    * punti dove ha tolto alberi, fiori, sassi, cespugli: lì resta libero per tanto tempo
    * (con la data: dopo GIORNI_RICRESCITA giorni, se non c'è stato costruito niente, la natura ritorna)
    */
-  tolti: [number, number, string?][];
+  /** x, z, giorno; 'p' = era una cosa piccola (un fiore, un cespuglio, un sasso): libera solo il suo posticino */
+  tolti: Tolto[];
   /** il terreno modellato con la pala: vertici ogni mezzo metro "i,j" → altezza in centimetri (sotto zero = acqua) */
   terreno?: Record<string, number>;
   /** dove Giada ha versato l'acqua nelle buche scavate: vertici "i,j" (la pala fa solo buche asciutte) */
@@ -115,11 +118,16 @@ export function nuovaFila(s: StatoGioco, tipo: TipoFila, pezzi: Posto[]): Oggett
   return out;
 }
 
+/** Quanto spazio libera una cosa tolta: un fiore raccolto non deve far sparire l'albero o il sasso lì accanto. */
+export function spazioTolto(t: Tolto, raggio: number): number {
+  return t[3] === 'p' ? Math.min(raggio, 0.3) : raggio;
+}
+
 /** Dopo quanti giorni dove è stato abbattuto un albero ricresce qualcosa (se è ancora libero). */
 export const GIORNI_RICRESCITA = 120;
 
 /** Il punto (x, z) è ancora sgombro? (tolto da meno di GIORNI_RICRESCITA giorni, o da prima che si segnasse la data) */
-export function toltoAncora(t: [number, number, string?], oggi: string): boolean {
+export function toltoAncora(t: Tolto, oggi: string): boolean {
   return !t[2] || giorniTra(t[2], oggi) < GIORNI_RICRESCITA;
 }
 
@@ -281,11 +289,12 @@ export function allargaCase(a: Arredo, minimo = 8): number {
 }
 
 /** Abbatte un albero o toglie un cespuglio, un sasso, dei fiori. Costa qualche castagna. */
-export function togliNatura(s: StatoGioco, x: number, z: number, costo: number, oggi?: string): boolean {
+export function togliNatura(s: StatoGioco, x: number, z: number, costo: number, oggi?: string, piccolo = false): boolean {
   if (s.ghiande < costo) return false;
   s.ghiande -= costo;
-  const t: [number, number, string?] = [Math.round(x * 10) / 10, Math.round(z * 10) / 10];
+  const t: Tolto = [Math.round(x * 10) / 10, Math.round(z * 10) / 10];
   if (oggi) t.push(oggi);
+  if (oggi && piccolo) t.push('p');
   arredoDi(s).tolti.push(t);
   return true;
 }

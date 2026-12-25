@@ -12,7 +12,7 @@ import { creaBici, creaMoto, creaVasiFuori, trovaPostazione } from './botteghe';
 import { geometriaVaso } from './minigiochi/tornio';
 import { CastoroInScena } from './castoro';
 import { animaCostruzioneNuova, COSTRUZIONI_NUOVE, creaCostruzioneNuova, creaPezzoFila, fantasma, USO_COSTRUZIONE } from './esterni';
-import { altezzaTerreno, arredoVuoto, conAcqua, FILA, pezziFila, type TipoFila, fasePianta, LATO_TERRENO, LIVELLO_ACQUA, N_TERRENO, PASSO_TERRENO, toltoAncora, LATO_SENTIERO, CELLA, PIANTE, PREZZI, type Arredo, type Posto } from '../lib/arredo';
+import { altezzaTerreno, arredoVuoto, conAcqua, FILA, pezziFila, type TipoFila, fasePianta, LATO_TERRENO, LIVELLO_ACQUA, N_TERRENO, PASSO_TERRENO, spazioTolto, toltoAncora, LATO_SENTIERO, CELLA, PIANTE, PREZZI, type Arredo, type Posto } from '../lib/arredo';
 import type { Animale, StatoGioco, Virtu } from '../lib/tipi';
 import {
   aggiornaMestiere, creaAiuola, creaAlbero, creaAnimale, creaCasaAnimale, creaCartello, creaChiosco, creaCorvo, creaFalo, SIMBOLI_MESTIERE,
@@ -672,12 +672,15 @@ export class Scena {
     this.chiaveBosco = chiave;
     r = arrotondato;
     this.raggio = arrotondato;
+    // le piante già prese a colpi (sotto l'accetta, o lasciate a metà) restano proprio loro: non si rifanno,
+    // altrimenti sparirebbero da sotto l'accetta con i colpi già dati
+    const tenute = this.bosco.children.filter((o) => o.userData.colpiDati || this.tagli.some((t) => t.aperto && t.bersaglio === o));
     this.bosco.clear();
     // dove Giada ha tolto qualcosa non ricresce niente
     // dove passano i sentieri verso i posti lontani il bosco si apre
     // (dove è stato abbattuto qualcosa resta libero a lungo: GIORNI_RICRESCITA giorni)
     const attivi = this.arredo.tolti.filter((t) => toltoAncora(t, this.oggi));
-    const tolto = (x: number, z: number, d = 0.9) => attivi.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < d) || sulSentiero(this.angoliSentieri, x, z, r - 1.2, 1.5 + d * 0.6);
+    const tolto = (x: number, z: number, d = 0.9) => attivi.some((t) => Math.hypot(x - t[0], z - t[1]) < spazioTolto(t, d)) || sulSentiero(this.angoliSentieri, x, z, r - 1.2, 1.5 + d * 0.6);
     // dove c'è già qualcosa (case con i loro attrezzi, costruzioni, il nido...) la natura si fa da parte
     const piazzate = this.improntePiazzate(true);
     const sopra = (x: number, z: number, r: number) => piazzate.some((i) => !!spintaFuori(x, z, r + 0.1, i));
@@ -687,6 +690,11 @@ export class Scena {
       o.position.y = (o.userData.y0 as number) + hy;
       o.visible = !tolto(o.position.x, o.position.z, 1.2) && !sopra(o.position.x, o.position.z, 0.45) && hy > LIVELLO_ACQUA + 0.04;
     }
+    for (const o of tenute) {
+      const sotto = this.tagli.some((t) => t.bersaglio === o);
+      if (sotto || (!tolto(o.position.x, o.position.z, 0.9) && !sopra(o.position.x, o.position.z, 0.45))) this.bosco.add(o);
+    }
+    const cePianta = (x: number, z: number, d: number) => this.bosco.children.some((o) => tenute.includes(o) && Math.hypot(o.position.x - x, o.position.z - z) < d);
     const varchi: [number, number, number, number][] = [];
     for (const [, b] of this.botteghe) {
       const d = Math.hypot(b.position.x, b.position.z);
@@ -707,7 +715,7 @@ export class Scena {
         const jitter = ((i * 13) % 7) / 10 - 0.3;
         const x = Math.cos(a) * (ra + jitter), z = Math.sin(a) * (ra + jitter);
         if (tolto(x, z, 1.7)) continue; // lo spazio di un albero abbattuto resta libero davvero
-        if (this.tagli.some((tg) => Math.hypot(tg.bersaglio.position.x - x, tg.bersaglio.position.z - z) < 1)) continue; // quello che si sta tagliando
+        if (cePianta(x, z, 1) || this.tagli.some((tg) => Math.hypot(tg.bersaglio.position.x - x, tg.bersaglio.position.z - z) < 1)) continue; // quello che si sta tagliando
         if (this.altezza(x, z) < LIVELLO_ACQUA + 0.05) continue;
         // niente alberi sopra le case (e le loro postazioni) che stanno al limite del bosco
         if (occupati.some(([px, pz, d]) => d >= 3 && Math.hypot(x - px, z - pz) < d + 0.4)) continue;
@@ -733,7 +741,7 @@ export class Scena {
       for (let i = 0; i < n; i++) {
         const a = (i + seme) * 2.39996, d = min + (((i * 37 + seme * 11) % 100) / 100) * (r - min - 0.5);
         const x = Math.cos(a) * d, z = Math.sin(a) * d;
-        if (!libero(x, z)) continue;
+        if (!libero(x, z) || cePianta(x, z, 0.3)) continue;
         // e le cose della natura non si mettono una dentro l'altra (un sasso dentro un cespuglio)
         const rr = seme === 3 ? 0.55 : seme === 5 ? 0.9 : seme === 6 ? 0.45 : 0;
         if (rr && grosse.some(([gx, gz, gr]) => Math.hypot(x - gx, z - gz) < rr + gr)) continue;
@@ -1779,7 +1787,7 @@ export class Scena {
         if (performance.now() - this.ultimoTrascina > 90 || t?.dipinge || t?.fila || t?.ruota) this.velCentro.set(0, 0, 0); // fermo prima di lasciare: non scivola
         if (t?.fila && e.type === 'pointerup') { this.finisciFila(t, e.clientX, e.clientY); return; }
         if (t?.fila) this.mostraFantasmi([]);
-        if (t && t.mosso < 8 && e.type === 'pointerup' && !t.dipinge && !t.ruota) {
+        if (t && t.mosso < (this.modo === 'togli' ? 16 : 8) && e.type === 'pointerup' && !t.dipinge && !t.ruota) {
           if (this.modo) this.toccaArredo(e.clientX, e.clientY);
           else this.tocca(e.clientX, e.clientY);
         }
@@ -2054,8 +2062,8 @@ export class Scena {
       const d = Math.hypot(x - (base.x + sx * t), y - (base.y + sy * t));
       let quanto = d / (larghezza + 18); // < 1: il dito è sopra
       // l'albero che si sta già tagliando vince sempre; fiori e funghi contano meno degli alberi e dei sassi
-      if (this.tagli.some((tg) => tg.bersaglio === o)) quanto *= 0.4;
-      else if (o.userData.cosa === 'piccolo') quanto *= 1.8;
+      if (this.tagli.some((tg) => tg.aperto && tg.bersaglio === o)) quanto = (d / (larghezza + 30)) * 0.6;
+      else if (o.userData.cosa === 'piccolo') quanto *= 2.4;
       if (quanto < punteggio) { punteggio = quanto; meglio = o; }
     }
     return meglio;
@@ -2075,13 +2083,21 @@ export class Scena {
       ];
       // gli alberi si vedono "curvati" (lo shader abbassa le cose lontane): il tocco si confronta
       // con quello che si vede sullo schermo, tronco e chioma, non con la geometria vera
-      const o = this.naturaSottoIlDito(x, y, natura.map(([, n]) => n));
+      let o = this.naturaSottoIlDito(x, y, natura.map(([, n]) => n));
+      // tocchi in fila nello stesso punto: sono colpi per la stessa pianta, anche se intanto la vista si è avvicinata
+      const u = this.ultimoColpo, ora = performance.now();
+      const lontano = u ? Math.hypot(x - u.x, y - u.y) : Infinity, altroAlbero = !!o && o.userData.cosa !== 'piccolo';
+      if (u && u.taglio.aperto && ora - u.t < 1600 && lontano < (altroAlbero ? 22 : 48)) o = u.taglio.bersaglio;
       if (!o) return;
       const cosa = (o.userData.cosa as string) ?? (o instanceof THREE.Mesh ? 'sasso' : 'albero');
       const costo = cosa === 'albero' ? PREZZI.albero : cosa === 'piccolo' ? PREZZI.piccolo : PREZZI.cespuglio;
       // già sotto l'accetta: un altro colpo
       const inCorso = this.tagli.find((t) => t.bersaglio === o);
-      if (inCorso) { inCorso.colpo(); return; }
+      if (inCorso) {
+        inCorso.colpo();
+        this.ultimoColpo = { taglio: inCorso, x, y, t: ora };
+        return;
+      }
       if (this.ghiande < costo) return this.onArredo({ tipo: 'poche', costo, cosa });
       if (cosa === 'piccolo') {
         // fiori e ciuffi: si raccolgono con le mani, subito
@@ -2095,6 +2111,7 @@ export class Scena {
       const imp = improntaDi(o, { tonda: true, quota: tipo === 'albero' ? 0.3 : 0.5 });
       const r = imp && imp.tipo === 'cerchio' ? imp.r : 0.3;
       const x0 = o.position.x, z0 = o.position.z;
+      for (const altro of this.tagli) altro.lascia(); // l'accetta è una sola: va dove tocca Giada
       const t = new Taglio(this.scene, o, tipo, r, this.camera.position, () => {
         // cade: si paga, e il posto resta libero per sempre
         this.ghiande -= costo;
@@ -2103,6 +2120,7 @@ export class Scena {
       });
       this.tagli.push(t);
       t.colpo();
+      this.ultimoColpo = { taglio: t, x, y, t: ora };
       // la vista si avvicina un po' all'albero, così il colpo si vede bene
       this.centroVoluto.lerp(new THREE.Vector3(x0, 0, z0), 0.35);
       return;
@@ -2681,7 +2699,7 @@ export class Scena {
     const rosicchiato = this.castoro.alberoRosicchiato;
     for (let i = 0; i < this.bosco.children.length; i += 1) {
       const o = this.bosco.children[i];
-      if (o === rosicchiato) continue;
+      if (o === rosicchiato || this.tagli.some((x) => x.bersaglio === o)) continue; // (quello sotto l'accetta lo muove l'accetta)
       if (vento) o.rotation.z = Math.sin(t * 1.6 + i * 0.7) * 0.035 * vento;
       else if (o.rotation.z !== 0) o.rotation.z = 0;
     }
@@ -3092,6 +3110,8 @@ export class Scena {
 
   private ostacoli: Impronta[] = [];
   private tagli: Taglio[] = [];
+  /** L'ultimo tocco con l'accetta: dove e su cosa. */
+  private ultimoColpo: { taglio: Taglio; x: number; y: number; t: number } | null = null;
   private ostacoliTra = 0;
 
   /** Raggio d'ingombro di un animale: mezza larghezza del corpo (i piccoli sono più piccoli). */
