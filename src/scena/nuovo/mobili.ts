@@ -67,15 +67,18 @@ export const tornioVero = (h: number) => mobile(47, (k) => { // il tornio a peda
 // ---------- la stanza ----------
 
 /** Pavimento d'assi, zoccolo di sassi, perlinato in basso, travi e pilastro d'angolo. I muri dipinti li mette l'interno. */
-export function stanzaVera(LX: number, LZ: number, ALTO: number, o: { terra: boolean; legno: string; perlina: string }) {
+export function stanzaVera(LX: number, LZ: number, ALTO: number, o: { terra: boolean; legno: string; perlina: string; pavimento?: string; piastrelle?: boolean }) {
   return mobile(5, (k) => {
     const X = LX * 2 + 0.3, Z = LZ * 2 + 0.3, x0 = -X / 2, z0 = -Z / 2;
     k.a(new THREE.BoxGeometry(X, 0.1, Z), '#4c3626', 'liscio', 0, -0.07, 0);
     if (o.terra) { // terra battuta con qualche lastra di pietra
-      const g = new THREE.PlaneGeometry(X, Z, 40, 30).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, 0.006 * Math.sin(p.getX(i) * 5 + p.getZ(i) * 3) - 0.008); g.computeVertexNormals(); k.metti(g, '#b08a60', 'intonaco');
+      const g = new THREE.PlaneGeometry(X, Z, 40, 30).rotateX(-PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, 0.006 * Math.sin(p.getX(i) * 5 + p.getZ(i) * 3) - 0.008); g.computeVertexNormals(); k.metti(g, o.pavimento ?? '#b08a60', 'intonaco');
       for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.55 + 0.33 * Math.sqrt(i) * 1.7, x = 0.4 + Math.cos(a) * r * 1.25, z = 0.6 + Math.sin(a) * r; if (Math.abs(x) < LX - 0.3 && Math.abs(z) < LZ - 0.3) k.sasso(x, -0.03, z, k.tra(0.4, 0.62), 0.07, k.tra(0.32, 0.5), a); }
+    } else if (o.piastrelle) { // piastrelle di coccio a scacchi, con la fuga in mezzo
+      const n = 14, m = 10, w = X / n, d = Z / m, a = o.pavimento ?? '#d9a07a', b = '#' + new THREE.Color(a).lerp(new THREE.Color('#fffaf0'), 0.72).getHexString();
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) k.a(smusso(w - 0.014, 0.05, d - 0.014, 0.008), k.varia((i + j) % 2 ? a : b, 0.02), 'liscio', x0 + (i + 0.5) * w, -0.026, z0 + (j + 0.5) * d);
     } else {
-      const file = 17, d = Z / file; for (let r = 0; r < file; r++) { let x = x0 - k.tra(0, 1.2); while (x < x0 + X) { const w = k.tra(1.3, 2.3), a = Math.max(x, x0), b = Math.min(x + w, x0 + X); if (b - a > 0.06) k.a(smusso(b - a - 0.012, 0.05, d - 0.012, 0.008), k.varia('#b98757', 0.05), 'legno', (a + b) / 2, -0.026, z0 + (r + 0.5) * d); x += w; } }
+      const file = 17, d = Z / file; for (let r = 0; r < file; r++) { let x = x0 - k.tra(0, 1.2); while (x < x0 + X) { const w = k.tra(1.3, 2.3), a = Math.max(x, x0), b = Math.min(x + w, x0 + X); if (b - a > 0.06) k.a(smusso(b - a - 0.012, 0.05, d - 0.012, 0.008), k.varia(o.pavimento ?? '#b98757', 0.05), 'legno', (a + b) / 2, -0.026, z0 + (r + 0.5) * d); x += w; } }
     }
     // lo zoccolo di pietra, dove la casa è tagliata
     for (const [y, h] of [[-0.12, 0.16], [-0.27, 0.16]]) { k.fila(x0, -z0 + 0.04, -x0, -z0 + 0.04, y, h, 0.16, 0.34); k.fila(-x0 + 0.04, z0, -x0 + 0.04, -z0, y, h, 0.16, 0.34); }

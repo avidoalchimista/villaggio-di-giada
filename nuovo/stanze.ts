@@ -8,7 +8,7 @@ const chi = specie.map((s, i) => { const a = { id: s + i + g('seme'), nome: s, s
 // (il tempo lo diamo noi: qui il disegno al computer è lento)
 const vero = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = () => 0;
 const passi = +g('passi', '60'); let gioco: { passo?(dt: number, t: number): void; ciclo?(): void };
-if (casa) { const { Interno } = await import('../src/scena/interno'); gioco = new Interno(canvas, tipo as 'casa', chi, () => g('ora', 'lavoro') as Momento, tipo === 'casa' ? chi[0] : undefined) as never; }
+if (casa) { const { Interno } = await import('../src/scena/interno'); gioco = new Interno(canvas, tipo as 'casa', chi, () => g('ora', 'lavoro') as Momento, tipo === 'casa' ? chi[0] : undefined, {}, { dati: JSON.parse(g('dati', '{}')), festa: (g('festa') || undefined) as never }) as never; if (g('arreda')) { const i = gioco as never as { modoArredo(s: boolean): void; scegli(k: string): void }; i.modoArredo(true); if (g('arreda') !== '1') i.scegli(g('arreda')); } }
 else {
   const m = { legna: () => import('../src/scena/minigiochi/legna').then((x) => new x.Legna(canvas, chi[0], 2)), torta: () => import('../src/scena/minigiochi/torta').then((x) => new x.Torta(canvas, chi[0], 2)), tornio: () => import('../src/scena/minigiochi/tornio').then((x) => new x.Tornio(canvas, chi[0], 2)), foto: () => import('../src/scena/minigiochi/foto').then((x) => new x.Foto(canvas, chi[0], 2, chi)), stelle: () => import('../src/scena/minigiochi/stelle').then((x) => new x.Stelle(canvas, chi[0], 2, [])), moto: () => import('../src/scena/minigiochi/moto').then((x) => new x.Moto(canvas, chi[0], 2)) } as Record<string, () => Promise<unknown>>;
   gioco = (await m[tipo]()) as never;

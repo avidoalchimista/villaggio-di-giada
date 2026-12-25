@@ -1,6 +1,7 @@
 // Arredare il villaggio: Giada sposta le cose, toglie alberi e fiori, fa aiuole e semina,
 // dipinge quadretti e disegna il sentiero. Tutto salvato in `stato.arredo`.
 import { aggiungiGiorni, giorniTra } from './date';
+import type { InternoArredato } from './interni';
 import type { StatoGioco } from './tipi';
 
 export interface Posto { x: number; z: number; r: number }
@@ -37,6 +38,8 @@ export interface Arredo {
   caseLarghe?: boolean;
   /** celle da mezzo metro "i,j" → materiale (1 terra, 2 sassi, 3 mattoni, 4 ghiaia); null = sentiero di base */
   sentiero: Record<string, number> | null;
+  /** come Giada ha arredato le case da dentro: id dell'animale (o 'tana') → vedi interni.ts */
+  interni?: Record<string, InternoArredato>;
 }
 
 export function arredoVuoto(): Arredo {

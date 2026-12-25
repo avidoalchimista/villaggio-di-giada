@@ -17,3 +17,9 @@ Scena a parte, non collegata al gioco: non usa niente di `src/` e il gioco non u
 - `src/scena/nuovo/finale.ts`, `Angoli`: ombra negli angoli, letta dalla profondità dell'immagine a metà misura (solo grafica piena).
 - `src/scena/nuovo/sciolti.ts`: palla, gomitolo e pigne con peso, rimbalzo e galleggiamento. `passoCorpi` non tocca la grafica e ha i suoi test.
 - `scosta()` in `luce.ts`: foglie e fiori si scostano da chi passa.
+
+## Arredare le case da dentro (25 dicembre)
+
+- Dati in `src/lib/interni.ts` (`stato.arredo.interni`, per id dell'animale o 'tana'); mobili da spostare e dipingere in `src/scena/arreda-stanza.ts`; temi e addobbi delle feste in `src/scena/nuovo/addobbi-dentro.ts`; pannello in `src/componenti/ArredaCasa.svelte`.
+- In `interno.ts` ogni mobile nuovo va messo dentro `this.pezzo(chiave, nome, ...)`, se no non si può spostare. La chiave non si cambia più: è quella salvata.
+- Controllo: `nuovo/arreda.html?s=volpe&mestiere=cuoco`, `nuovo/stanze.html?tipo=casa&festa=natale&dati={"tema":"mare"}`.

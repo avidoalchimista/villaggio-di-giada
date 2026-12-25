@@ -10,7 +10,7 @@ import type { Animale, Specie, StatoGioco } from './tipi';
 export type Momento = 'mattina' | 'lavoro' | 'pranzo' | 'sera' | 'notte';
 
 /** I posti della casa dove un animale può stare. */
-export type Posto = 'letto' | 'tavolo' | 'finestra' | 'cucina' | 'hobby' | 'lavoro' | 'tappeto';
+export type Posto = 'letto' | 'tavolo' | 'finestra' | 'cucina' | 'hobby' | 'lavoro' | 'tappeto' | 'addobbi';
 
 /** Le cose che si vedono fare in casa (l'animazione la fa la scena dell'interno). */
 export type Gesto =

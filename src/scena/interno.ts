@@ -10,11 +10,15 @@ import { aggiornaMestiere, ampiezzaPasso, creaAnimale, espressione, geo as geoVi
 import { contorno, CURVA, macchie, ombra, spriteTesto, texture } from './ps1';
 import { conOmbra, disegnaA, ombreATutti, preparaDisegno } from './nuovo/luce-stanza';
 import { arrediDi, banchiScuola, HA_CUCINA, poltrona, scaffaleBottega, stufetta } from './nuovo/bottega-dentro';
+import { nomeAnimale } from '../lib/gioco';
 import { MESTIERI } from '../lib/mestieri';
 import { creaAttrezzo } from './botteghe';
 import { arredoVero, bancoVero, cassaVera, corniceVera, cucinaVera, finestraVera, lettinoVero, lettoVero, palloneVero, stanzaVera, tappetoVero, tavoloVero, vasettoFiorito } from './nuovo/mobili';
 import { NUOVO } from './nuovo/stile';
 import type { Torta, Vaso } from '../lib/minigiochi';
+import { stanzaDipinta, type InternoArredato, type Motivo, type StanzaDipinta } from '../lib/interni';
+import { Arredatore, giraX, giraZ, type Opzioni, type PezzoScelto } from './arreda-stanza';
+import { appesi, PER_LA_FESTA, PER_TERRA, type FestaInCasa } from './nuovo/addobbi-dentro';
 import { geometriaVaso } from './minigiochi/tornio';
 import { creaDecoro } from './minigiochi/torta';
 
@@ -45,6 +49,28 @@ function dentroStanza(p: THREE.Vector3): THREE.Vector3 {
   p.z = THREE.MathUtils.clamp(p.z, -LZ + 0.55, LZ - 0.35);
   return p;
 }
+
+/** Libera la memoria del telefono da pezzi che non servono più (i materiali sono condivisi e restano). */
+function butta(o: THREE.Object3D) { o.traverse((c) => (c as THREE.Mesh).geometry?.dispose()); }
+
+const NOMI_ARREDO: Record<Arredo, string> = {
+  telescopio: 'Il telescopio', grammofono: 'Il grammofono', scaffale: 'Lo scaffale dei barattoli', cuscinone: 'Il cuscinone', attrezzi: 'Gli attrezzi da ginnastica',
+  dondolo: 'La sedia a dondolo', vetrina: 'La vetrina', piante: 'Le piante',
+};
+const NOMI_ATTREZZI: Record<string, string> = {
+  incudine: "L'incudine", ferri: 'I ferri', tanica: 'La tanica', gomme: 'Le gomme', idrante: "L'idrante", secchio: 'Il secchio', ceppo: 'Il ceppo', legna: 'La legna', lanterna: 'La lanterna', zaino: 'Lo zaino',
+  mappamondo: 'Il mappamondo', botte: 'La botte', sacchi: 'I sacchi', torta: 'La torta', 'carretto-gelati': 'Il carretto dei gelati', erbe: 'Le erbe', panca: 'La panca', 'buca-lettere': 'La buca delle lettere',
+  pacchi: 'I pacchi', sedia: 'La sedia', 'cavalletto-sega': 'Il cavalletto', libri: 'I libri',
+  annaffiatoio: "L'annaffiatoio", bandiera: 'La bandiera', barattoli: 'I barattoli', bidoni: 'I bidoni', cassa: 'La cassa', 'cassette-frutta': 'Le cassette di frutta', cavalletto: 'Il cavalletto', contrabbasso: 'Il contrabbasso',
+  formaggi: 'I formaggi', ingranaggi: 'Gli ingranaggi', manichino: 'Il manichino', mattoni: 'I mattoni', orologio: "L'orologio", rete: 'La rete', rocchetti: 'I rocchetti', scarpe: 'Le scarpe', scope: 'Le scope',
+  sgabello: 'Lo sgabello', stivalone: 'Lo stivalone', tamburo: 'Il tamburo', tele: 'Le tele', telescopio: 'Il telescopio', treppiede: 'Il treppiede', vasetti: 'I vasetti', vasi: 'I vasi', 'vasi-fiori': 'I vasi di fiori', zucche: 'Le zucche',
+};
+/** Le decorazioni che si possono spostare: a che pezzo appartengono, come si chiamano. */
+const DECORI: Record<string, [chiave: string, nome: string, o?: Opzioni]> = {
+  poesie: ['poesie', 'Le poesie', { tipo: 'muro' }], orologio: ['orologio', "L'orologio", { tipo: 'muro' }], coppe: ['coppe', 'Le coppe', { tipo: 'muro' }], mappa: ['mappa', 'La mappa', { tipo: 'muro' }],
+  biscotti: ['tavolo', 'Il tavolo'], piume: ['tavolo', 'Il tavolo'], vasetti: ['finestra', 'La finestra', { tipo: 'fisso' }],
+  coperte: ['coperte', 'Le coperte'], palla: ['palla', 'La palla'], regali: ['regali', 'I regali'], libri: ['libri', 'I libri'],
+};
 
 interface Ospite {
   dati: Animale;
@@ -93,13 +119,20 @@ export class Interno {
   private raf = 0;
   private angolo = 0;
   private angoloVoluto = 0;
-  private trascina: { x: number; mosso: number } | null = null;
+  private alza = 0;
+  private trascina: { x: number; y: number; id: number; mosso: number; pezzo?: NonNullable<ReturnType<Arredatore['sotto']>>; preso?: boolean } | null = null;
   private resizeObs: ResizeObserver;
   private momentoAttuale: Momento;
   private lancette: THREE.Object3D | null = null;
   private grammofono: THREE.Object3D | null = null;
   onTocco: (id: string) => void = () => {};
   onCambio: () => void = () => {};
+  /** Mentre Giada arreda: quale mobile ha scelto, e com'è la stanza dopo averlo spostato (o perché non si può). */
+  onScelto: (p: PezzoScelto | null) => void = () => {};
+  onArredo: (d: InternoArredato | null, perche: string) => void = () => {};
+  private arredatore = new Arredatore(this.scene, this.ancore, LX, LZ, ALTO);
+  private dati: InternoArredato = {};
+  private festa?: FestaInCasa;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -108,6 +141,7 @@ export class Interno {
     private momento: () => Momento,
     proprietario?: Animale,
     private ricordi: { vasi?: Vaso[]; torta?: Torta } = {},
+    arredo: { dati?: InternoArredato; festa?: FestaInCasa } = {},
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -123,7 +157,11 @@ export class Interno {
     const chi = proprietario ?? abitanti[0];
     if (tipo === 'casa' && chi) this.arredaCasa(chi);
     else this.arredaTana(abitanti);
-    this.trovaMobili();
+    if (NUOVO.attivo) {
+      this.festa = arredo.festa;
+      if (this.festa) this.addobba(this.festa);
+      this.applica(arredo.dati ?? {});
+    } else this.trovaMobili();
     for (const a of abitanti) this.aggiungiOspite(a);
     this.luci();
 
@@ -141,8 +179,10 @@ export class Interno {
   /** Tutto quello che sta per terra ed è alto abbastanza da sbatterci contro (non i tappeti, i quadri, le mensole). */
   private trovaMobili() {
     const scatola = new THREE.Box3();
+    this.mobili = [];
+    this.scene.updateMatrixWorld(true);
     for (const c of this.scene.children) {
-      if ((c as THREE.Light).isLight) continue;
+      if ((c as THREE.Light).isLight || (c as THREE.Sprite).isSprite || !c.visible || c.userData.ospite || c.name === 'evidenza') continue;
       scatola.setFromObject(c);
       if (scatola.isEmpty()) continue;
       const lx = scatola.max.x - scatola.min.x, lz = scatola.max.z - scatola.min.z;
@@ -175,15 +215,95 @@ export class Interno {
     if (!toccato) o.giro = null;
   }
 
+  // ---------- arredare ----------
+
+  /** Un mobile che Giada può spostare e dipingere (vedi arreda-stanza.ts). */
+  private pezzo(chiave: string, nome: string, fai: () => void, o: Opzioni = {}) {
+    if (NUOVO.attivo) this.arredatore.pezzo(chiave, nome, fai, o); else fai();
+  }
+
+  /** Gli addobbi della festa: quello che sta per terra è un mobile come gli altri, il resto lo appende `applica`. */
+  private addobba(f: FestaInCasa) {
+    const [nome, fai] = PER_TERRA[f];
+    this.pezzo('festa:' + f, nome, () => {
+      const g = fai(), x = 2.75, z = 0.75;
+      g.position.set(x, 0, z);
+      this.scene.add(g);
+      this.ancore.set('addobbi', [x, z + 0.95, Math.PI]);
+    }, { nudo: true });
+  }
+
+  private addobbi: THREE.Group | null = null;
+  private addobbiPer = '';
+  /** Quello che pende dal soffitto e la fila di lucine: lasciano il posto agli addobbi del tema o della festa. */
+  private inAria = new THREE.Group();
+  /** La stanza com'è adesso: colori, mobili, tema, addobbi. */
+  applica(d: InternoArredato) {
+    this.dati = d;
+    this.dipingiStanza(stanzaDipinta(d));
+    this.arredatore.applica(d);
+    const per = this.festa ?? d.tema ?? '';
+    if (per !== this.addobbiPer) {
+      this.addobbiPer = per;
+      if (this.addobbi) { this.scene.remove(this.addobbi); butta(this.addobbi); }
+      this.addobbi = per ? appesi({ festa: this.festa, tema: d.tema }, LX, LZ, ALTO, this.tipo === 'casa') : null;
+      if (this.addobbi) this.scene.add(this.addobbi);
+      this.inAria.visible = !per;
+    }
+    this.trovaMobili();
+    this.liberaFinestra();
+  }
+  /** Se davanti alla finestra adesso c'è un mobile, si guarda fuori da un po' più in là. */
+  private liberaFinestra() {
+    const f = this.ancore.get('finestra');
+    if (!f || !NUOVO.attivo) return;
+    const occupato = (x: number, z: number) => this.mobili.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+    for (let dz = 0; dz < 2.4; dz += 0.2) for (const dx of [0, 0.35, -0.35, 0.7, -0.7]) if (!occupato(f[0] + dx, f[1] + dz)) { this.ancore.set('finestra', [f[0] + dx, f[1] + dz, f[2]]); return; }
+  }
+
+  private modo = false;
+  /** Si arreda: gli animali aspettano fuori, il dito sceglie e sposta i mobili. */
+  modoArredo(si: boolean) {
+    this.modo = si;
+    this.arredatore.evidenzia(null);
+    for (const o of this.ospiti) { o.m.gruppo.visible = !si; if (!si) this.destinazione(o, true); }
+    for (const e of this.effimeri) e.o.visible = !si;
+  }
+  scegli(chiave: string | null) {
+    this.arredatore.evidenzia(chiave ? this.arredatore.pezzi.get(chiave) ?? null : null);
+    this.onScelto(this.arredatore.scheda(chiave));
+  }
+  /** Tutto quello che si può spostare o dipingere. */
+  elenco() { return [...this.arredatore.pezzi.values()].filter((p) => p.g.visible).map((p) => ({ chiave: p.chiave, nome: p.nome })); }
+  scheda(chiave: string) { return this.arredatore.scheda(chiave); }
+  gira(chiave: string) { return this.arredatore.gira(chiave); }
+  alSuoPosto(chiave: string) { return this.arredatore.alSuoPosto(chiave); }
+
   // ---------- la stanza ----------
+
+  private guscio = new THREE.Group();
+  private stanzaPrima = { muro: null as THREE.Material | null, colore: '#c9a27a', motivo: 'liscia' as Motivo, legno: '#8a5a36' };
+  private stanzaFatta = '-';
+  /** Pareti, pavimento e travi nei colori scelti (quello che manca resta com'era). */
+  private dipingiStanza(d: StanzaDipinta) {
+    const chiave = JSON.stringify([d.parete, d.motivo, d.perlina, d.pavimento, d.piastrelle, d.legno]);
+    if (chiave === this.stanzaFatta) return;
+    this.stanzaFatta = chiave;
+    const prima = this.stanzaPrima;
+    for (const c of [...this.guscio.children]) { this.guscio.remove(c); butta(c); }
+    const muro = d.parete || d.motivo ? this.carta(d.parete ?? prima.colore, d.motivo ?? prima.motivo) : prima.muro!;
+    // (il disegno della carta da parati resta della stessa grandezza su tutti e due i muri)
+    const parete = (w: number, p: number) => { const b = geo.scatola(w, ALTO, p).clone(), uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (Math.max(w, p) / ALTO)); return b; };
+    this.guscio.add(mesh(parete(LX * 2 + 0.3, 0.2), muro, 0, ALTO / 2, -LZ - 0.1), mesh(parete(0.2, LZ * 2 + 0.3), muro, -LX - 0.1, ALTO / 2, 0));
+    this.guscio.add(stanzaVera(LX, LZ, ALTO, { terra: this.tipo === 'tana' && d.piastrelle === undefined, legno: d.legno ?? prima.legno, perlina: d.perlina ?? '#efe2ca', pavimento: d.pavimento, piastrelle: d.piastrelle }));
+    this.scene.add(this.guscio);
+  }
 
   private stanza(muro: THREE.Material, pavimento: THREE.Material, battiscopa: string) {
     if (NUOVO.attivo) {
-      // (il disegno della carta da parati resta della stessa grandezza su tutti e due i muri)
-      const parete = (w: number, d: number) => { const b = geo.scatola(w, ALTO, d).clone(), uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (Math.max(w, d) / ALTO)); return b; };
-      this.scene.add(mesh(parete(LX * 2 + 0.3, 0.2), muro, 0, ALTO / 2, -LZ - 0.1), mesh(parete(0.2, LZ * 2 + 0.3), muro, -LX - 0.1, ALTO / 2, 0));
-      this.scene.add(stanzaVera(LX, LZ, ALTO, { terra: this.tipo === 'tana', legno: battiscopa, perlina: '#efe2ca' }));
-      return;
+      this.stanzaPrima.muro = muro;
+      this.stanzaPrima.legno = battiscopa;
+      return; // (la costruisce `applica`, con i colori scelti)
     }
     const pav = mesh(geo.scatola(LX * 2 + 0.3, 0.2, LZ * 2 + 0.3), pavimento, 0, -0.1, 0);
     this.scene.add(pav);
@@ -257,17 +377,25 @@ export class Interno {
     this.scene.add(t);
   }
 
-  private carta(colore: string, motivo: 'pois' | 'righe' | 'fiori') {
-    const scuro = '#' + new THREE.Color(colore).offsetHSL(0, 0.02, -0.07).getHexString();
-    return mat('#ffffff', { rim: 0, map: texture(128, (c, l) => {
-      c.fillStyle = colore; c.fillRect(0, 0, l, l);
-      c.fillStyle = scuro; c.strokeStyle = scuro;
+  private carta(colore: string, motivo: Motivo) {
+    // (sui colori scuri il disegno è più chiaro del fondo, su quelli chiari più scuro)
+    const fondo = new THREE.Color(colore), buio = fondo.getHSL({ h: 0, s: 0, l: 0 }).l < 0.45;
+    const segno = '#' + (buio ? fondo.clone().lerp(new THREE.Color('#fff0c0'), motivo === 'stelle' ? 0.6 : 0.16) : fondo.clone().offsetHSL(0, 0.02, -0.07)).getHexString();
+    return mat('#ffffff', { rim: 0, map: texture(NUOVO.attivo ? 256 : 128, (c, lato) => {
+      c.fillStyle = colore; c.fillRect(0, 0, lato, lato);
+      c.scale(lato / 128, lato / 128);
+      const l = 128;
+      c.fillStyle = segno; c.strokeStyle = segno; c.lineCap = 'round';
+      /** Una figura ripetuta a file sfalsate (sul bordo si ripete dall'altra parte, così non si vede il taglio). */
+      const file = (n: number, m: number, fai: (i: number) => void) => { for (let j = 0; j < m; j++) for (let i = 0; i <= n; i++) for (const giu of j ? [0] : [0, 1]) { c.save(); c.translate(((i + (j % 2) * 0.5) * l) / n, ((j + 0.5 + giu * m) * l) / m); fai(i + j); c.restore(); } };
       if (motivo === 'righe') for (let i = 0; i < 8; i += 2) c.fillRect((i * l) / 8, 0, l / 16, l);
-      else if (motivo === 'pois') for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.beginPath(); c.arc((i + 0.5 + (j % 2) * 0.5) * l / 4, (j + 0.5) * l / 4, l * 0.025, 0, 7); c.fill(); }
-      else for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-        const x = (i + 0.5 + (j % 2) * 0.5) * l / 3, y = (j + 0.5) * l / 3;
-        for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.256) * 6, y + Math.sin(k * 1.256) * 6, 4.5, 0, 7); c.fill(); }
-      }
+      else if (motivo === 'pois') file(4, 4, () => { c.beginPath(); c.arc(0, 0, l * 0.025, 0, 7); c.fill(); });
+      else if (motivo === 'fiori') file(3, 4, () => { for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(Math.cos(k * 1.256) * 6, Math.sin(k * 1.256) * 6, 4.5, 0, 7); c.fill(); } });
+      else if (motivo === 'cuori') file(3, 4, () => { c.beginPath(); c.moveTo(0, 7); c.bezierCurveTo(-14, -3, -6, -11, 0, -4); c.bezierCurveTo(6, -11, 14, -3, 0, 7); c.fill(); });
+      else if (motivo === 'stelle') file(3, 4, (i) => { const g = i % 2 ? 4 : 7; c.beginPath(); for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5 - Math.PI / 2, q = k % 2 ? g * 0.45 : g; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.fill(); });
+      else if (motivo === 'foglie') file(3, 4, (i) => { c.rotate(i % 2 ? 0.7 : -0.7); c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 13); c.lineTo(0, -10); c.stroke(); for (const y of [-8, 0, 7]) for (const v of [-1, 1]) { c.beginPath(); c.ellipse(v * 5, y, 5.5, 2.6, v * -0.6, 0, 7); c.fill(); } });
+      else if (motivo === 'onde') { c.lineWidth = 3; for (let j = 0; j < 5; j++) { c.beginPath(); for (let x = -4; x <= l + 4; x += 2) c.lineTo(x, (j + 0.5) * l / 5 + Math.sin((x / l) * Math.PI * 6 + j * Math.PI) * 5); c.stroke(); } }
+      else if (motivo === 'quadri') { c.globalAlpha = 0.5; for (let i = 0; i < 6; i += 2) { c.fillRect((i * l) / 6, 0, l / 6, l); c.fillRect(0, (i * l) / 6, l, l / 6); } c.globalAlpha = 1; }
     }, 4) });
   }
 
@@ -286,24 +414,27 @@ export class Interno {
     const c = carattereDi(a);
     this.tenda = '#' + new THREE.Color(c.coperta).lerp(new THREE.Color('#fff4e4'), 0.45).getHexString();
     const terra = a.specie === 'tasso' || a.specie === 'riccio';
-    const muro = terra ? mat('#ffffff', { rim: 0, map: texture(128, macchie(['#c9a27a', '#b88f66', '#d8b58c'], 0.8, 7), 3) }) : this.carta(c.muro, (['pois', 'righe', 'fiori'] as const)[hash(a.id) % 3]);
+    const motivo = (['pois', 'righe', 'fiori'] as const)[hash(a.id) % 3];
+    if (!terra) { this.stanzaPrima.colore = c.muro; this.stanzaPrima.motivo = motivo; }
+    const muro = terra ? mat('#ffffff', { rim: 0, map: texture(128, macchie(['#c9a27a', '#b88f66', '#d8b58c'], 0.8, 7), 3) }) : this.carta(c.muro, motivo);
     this.stanza(muro, this.parquet(), '#8a5a36');
-    this.finestra(0.4, 1.9);
+    this.scene.add(this.inAria);
+    this.pezzo('finestra', 'La finestra', () => { this.finestra(0.4, 1.9); this.ancore.set('finestra', [0.4, -1.55, Math.PI]); }, { tipo: 'fisso', stoffa: true });
     this.lampada(0.3, 0.3);
-    this.tappeto(1.3, -0.3, c.coperta, '#fff4e0');
+    this.pezzo('tappeto', 'Il tappeto', () => { this.tappeto(1.3, -0.3, c.coperta, '#fff4e0'); this.ancore.set('tappeto', [1.3, -0.2, 0.4]); }, { tipo: 'terra', stoffa: true });
 
     // letto
     this.bottega = NUOVO.attivo && !!a.mestiere;
     if (this.bottega) this.arredaBottega(a.mestiere!, c.coperta);
-    else this.letto(-2.5, -1.6, c.coperta, 'letto');
+    else this.pezzo('letto', 'Il letto', () => this.letto(-2.5, -1.6, c.coperta, 'letto'), { stoffa: true });
     // tavolo con due sedie
-    if (!this.scuola) this.tavolo(0.2, 1.3, false, !this.bottega || HA_CUCINA.has(a.mestiere!), MESTIERI.find((m) => m.id === a.mestiere)?.colore);
+    if (!this.scuola) this.pezzo('tavolo', 'Il tavolo', () => this.tavolo(0.2, 1.3, false, !this.bottega || HA_CUCINA.has(a.mestiere!), MESTIERI.find((m) => m.id === a.mestiere)?.colore), { stoffa: true });
     // cucina sulla parete di sinistra
-    if (!this.bottega || HA_CUCINA.has(a.mestiere!)) this.cucina(-LX + 0.4, -0.1);
+    if (!this.bottega || HA_CUCINA.has(a.mestiere!)) this.pezzo('cucina', 'La cucina', () => this.cucina(-LX + 0.4, -0.1), { tipo: 'parete', scatole: [{ x: 0, z: 0, hx: 0.42, hz: 0.68, a: 0, y0: 0, y1: 1.35 }, { x: -0.22, z: 0, hx: 0.18, hz: 0.68, a: 0, y0: 1.5, y1: 2.25 }] });
     // il pezzo che racconta il carattere
     this.pezzoCarattere(this.bottega && c.arredo === 'cuscinone' ? 'scaffale' : c.arredo, 2.4, -1.6, 'hobby');
     // il banco del mestiere
-    if (a.mestiere) this.banco(a.mestiere, -LX + 0.5, 1.6);
+    if (a.mestiere) this.pezzo('banco', 'Il banco da lavoro', () => this.banco(a.mestiere!, -LX + 0.5, 1.6), { tipo: 'parete', scatole: [{ x: 0, z: 0, hx: 0.42, hz: 0.82, a: 0, y0: 0, y1: 1.2 }, { x: -0.36, z: 0, hx: 0.06, hz: 0.33, a: 0, y0: 1.28, y1: 1.92 }] });
     else this.ancore.set('lavoro', [1.3, -0.2, 0]);
     // decorazioni
     // (coperte e barattolo dei biscotti stanno nelle case, non in bottega)
@@ -316,12 +447,10 @@ export class Interno {
     if (livello >= 4) extra.push('foto', 'palloncini');
     for (const d of extra) if (!c.decorazioni.includes(d)) this.decorazione(d, a);
     // le cose fatte con Giada nei minigiochi: i vasi sulla mensola, la torta sul tavolo
-    if (this.ricordi.vasi?.length) this.mensolaVasi(this.ricordi.vasi.slice(-5)); // in casa gli ultimi cinque, gli altri fuori
-    if (this.ricordi.torta) this.tortaFatta(this.ricordi.torta, 0.2 - 0.05, 1.3 + 0.28, 0.79);
+    if (this.ricordi.vasi?.length) this.pezzo('vasi', 'La mensola dei vasi', () => this.mensolaVasi(this.ricordi.vasi!.slice(-5)), { tipo: 'muro' }); // in casa gli ultimi cinque, gli altri fuori
+    if (this.ricordi.torta) this.pezzo(this.scuola ? 'banchi' : 'tavolo', 'Il tavolo', () => this.tortaFatta(this.ricordi.torta!, 0.2 - 0.05, 1.3 + 0.28, 0.79));
     // il ritratto di Giada (un cuoricino) sopra il letto: ogni casa ne ha uno
-    this.quadretto(this.scuola ? 2.4 : this.bottega ? -1.25 : -2.5, 2.3, '♥', '#ff8fb1');
-    this.ancore.set('tappeto', [1.3, -0.2, 0.4]);
-    this.ancore.set('finestra', [0.4, -1.55, Math.PI]);
+    this.quadretto(this.scuola ? 2.4 : this.bottega ? -1.25 : -2.5, 2.3, '♥', '#ff8fb1', 'fondo', 'ritratto', 'Il quadretto col cuore');
   }
 
   /** Casa di chi ha un mestiere (aspetto nuovo): è una bottega, una scuola, un ufficio. */
@@ -340,16 +469,14 @@ export class Interno {
         c.fillStyle = '#fbf6e6'; c.textAlign = 'center'; c.font = `700 ${w * 0.26}px 'Baloo 2 Variable', sans-serif`; c.save(); c.scale(0.62, 1); c.fillText('A B C', (w * 0.5) / 0.62, w * 0.36); c.font = `700 ${w * 0.19}px 'Baloo 2 Variable', sans-serif`; c.fillText('2 + 2 = 4', (w * 0.5) / 0.62, w * 0.68); c.restore();
         c.strokeStyle = '#ffd98a'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 40; i++) c.lineTo(w * 0.1 + (i / 40) * w * 0.8, w * 0.86 + Math.sin(i * 0.8) * 6); c.stroke();
       }) }), -2.35, 1.62, -LZ + 0.05);
-      this.scene.add(l); const co = corniceVera(1.9, 1.05); co.position.copy(l.position); this.scene.add(co);
-      const b = banchiScuola([-0.62, 0.62]); b.position.set(0.05, 0, 1.15); this.scene.add(b);
+      this.pezzo('lavagna', 'La lavagna', () => { this.scene.add(l); const co = corniceVera(1.9, 1.05); co.position.copy(l.position); this.scene.add(co); }, { tipo: 'muro' });
       this.banchi = [-0.85, 0.9, -0.35, 0.4].map((x) => [x, 1.77, Math.PI]);
-      this.ancore.set('tavolo', [0.05, 1.77, Math.PI]);
-      metti(scaffaleBottega(roba), -LX + 0.3, -1.45, Math.PI / 2, 0.62);
-    } else metti(scaffaleBottega(roba), -2.65, -LZ + 0.28);
-    metti(poltrona(coperta), -1.25, -1.9);
-    this.ancore.set('letto', [-1.25, -1.82, 0]);
-    if (!HA_CUCINA.has(mestiere)) { metti(stufetta(), -LX + 0.45, -0.2); this.ancore.set('cucina', [-LX + 1.2, -0.15, -Math.PI / 2]); }
-    for (const [id, x, z, giro, scala] of cose) { const o = creaAttrezzo(id, def); metti(contorno(o), x, z, giro, scala); }
+      this.pezzo('banchi', 'I banchi', () => { const b = banchiScuola([-0.62, 0.62]); b.position.set(0.05, 0, 1.15); this.scene.add(b); this.ancore.set('tavolo', [0.05, 1.77, Math.PI]); });
+      this.pezzo('scaffale', 'Lo scaffale', () => metti(scaffaleBottega(roba), -LX + 0.3, -1.45, Math.PI / 2, 0.62));
+    } else this.pezzo('scaffale', 'Lo scaffale', () => metti(scaffaleBottega(roba), -2.65, -LZ + 0.28));
+    this.pezzo('poltrona', 'La poltrona', () => { metti(poltrona(coperta), -1.25, -1.9); this.ancore.set('letto', [-1.25, -1.82, 0]); }, { stoffa: true });
+    if (!HA_CUCINA.has(mestiere)) this.pezzo('stufetta', 'La stufetta', () => { metti(stufetta(), -LX + 0.45, -0.2); this.ancore.set('cucina', [-LX + 1.2, -0.15, -Math.PI / 2]); }, { mattoni: true, suo: true });
+    for (const [id, x, z, giro, scala] of cose) this.pezzo('attrezzo:' + id, NOMI_ATTREZZI[id] ?? 'Le cose del mestiere', () => metti(contorno(creaAttrezzo(id, def)), x, z, giro, scala), { suo: true, stoffa: true });
   }
 
   /** La mensola sulla parete di fondo con i vasi fatti al tornio (vedi minigiochi/tornio.ts). */
@@ -389,36 +516,33 @@ export class Interno {
   private arredaTana(abitanti: Animale[]) {
     const muro = mat('#ffffff', { rim: 0, map: texture(128, macchie(NUOVO.attivo ? ['#b39a7c', '#a88e70', '#bda68a'] : ['#a77b52', '#946a44', '#b88d62', '#8a6040'], 0.9, 3), 3) });
     this.stanza(muro, mat('#ffffff', { rim: 0, map: texture(128, macchie(['#b08a5e', '#a07a50', '#c09a6c'], 0.8, 11), 3) }), '#6a4a30');
+    this.scene.add(this.inAria);
     // radici che scendono dal soffitto
     for (const [x, z, h] of [[-2.6, -LZ + 0.15, 1.1], [-1.2, -LZ + 0.12, 0.7], [2.6, -LZ + 0.15, 0.9], [-LX + 0.15, 1.4, 0.8], [-LX + 0.12, -0.6, 1.2]]) {
       const r = mesh(geo.cono(0.09, h, 6), mat('#6a4a2a'), x, ALTO - h / 2, z);
       r.rotation.x = Math.PI;
-      this.scene.add(contorno(r));
+      (x < -LX + 0.2 ? this.inAria : this.scene).add(contorno(r)); // (quelle sulla parete di sinistra lasciano il posto agli addobbi)
     }
-    this.finestra(1.2, 2.0, true);
+    this.pezzo('finestra', 'La finestra', () => { this.finestra(1.2, 2.0, true); this.ancore.set('finestra', [1.2, -1.4, Math.PI]); }, { tipo: 'fisso', stoffa: true });
     this.lampada(0.2, 0.4);
-    this.tappeto(0.5, 0.6, '#e8c27a', '#c9873e', 1.15);
-    this.tavolo(-1.2, 1.2, true);
+    this.pezzo('tappeto', 'Il tappeto', () => { this.tappeto(0.5, 0.6, '#e8c27a', '#c9873e', 1.15); this.ancore.set('tappeto', [0.5, 0.6, 0.4]); this.ancore.set('lavoro', [0.5, 0.6, 0.4]); }, { tipo: 'terra', stoffa: true });
+    this.pezzo('tavolo', 'Il tavolino', () => { this.tavolo(-1.2, 1.2, true); this.ancore.set('cucina', [-1.2, 0.5, 0]); }, { stoffa: true });
     // un lettino a nido per ognuno: lungo il fondo, poi lungo la parete di sinistra
     abitanti.forEach((a, i) => {
       const c = carattereDi(a);
       const [x, z, r] = i < 4 ? [-2.95 + i * 0.92, -1.85, 0] : [-2.85, -0.6 + (i - 4) * 0.95, Math.PI / 2];
-      this.lettino(x, z, r, c.coperta, 'letto:' + a.id, a.nome);
+      this.pezzo('letto:' + a.id, `Il lettino di ${a.nome || nomeAnimale(a)}`, () => this.lettino(x, z, r, c.coperta, 'letto:' + a.id, a.nome), { stoffa: true });
     });
     // gli angolini dei caratteri presenti (al massimo due, gli altri giocano sul tappeto)
     const caratteri = [...new Set(abitanti.map((a) => carattereDi(a).arredo))];
     const posti: [number, number][] = [[2.6, -1.6], [2.9, 1.3]];
     caratteri.slice(0, 2).forEach((arr, i) => this.pezzoCarattere(arr, posti[i][0], posti[i][1], 'hobby:' + arr, 0.85));
     // la cassa dei giochi e i disegni dei piccoli
-    this.cassaGiochi(-2.7, 2.0);
-    this.quadretto(-0.2, 2.3, '☀', '#ffd166');
-    this.quadretto(2.4, 2.4, '✿', '#ff8fb1');
-    if (NUOVO.attivo) { const p = palloneVero(); p.position.set(-1.9, 0, 2.1); this.scene.add(p); } else
+    this.pezzo('giochi', 'La cassa dei giochi', () => this.cassaGiochi(-2.7, 2.0));
+    this.quadretto(-0.2, 2.3, '☀', '#ffd166', 'fondo', 'sole', 'Il disegno del sole');
+    this.quadretto(2.4, 2.4, '✿', '#ff8fb1', 'fondo', 'fiore', 'Il disegno del fiore');
+    if (NUOVO.attivo) this.pezzo('pallone', 'Il pallone', () => { const p = palloneVero(); p.position.set(-1.9, 0, 2.1); this.scene.add(p); }, { nudo: true }); else
     this.scene.add(contorno(mesh(geo.palla(0.2), mat('#e85a4a'), -1.9, 0.2, 2.1)));
-    this.ancore.set('tappeto', [0.5, 0.6, 0.4]);
-    this.ancore.set('finestra', [1.2, -1.4, Math.PI]);
-    this.ancore.set('cucina', [-1.2, 0.5, 0]);
-    this.ancore.set('lavoro', [0.5, 0.6, 0.4]);
   }
 
   // ---------- mobili ----------
@@ -561,7 +685,10 @@ export class Interno {
     this.scene.add(contorno(g));
   }
 
-  private quadretto(x: number, y: number, simbolo: string, colore: string, parete: 'fondo' | 'lato' = 'fondo') {
+  private quadretto(x: number, y: number, simbolo: string, colore: string, parete: 'fondo' | 'lato', chiave: string, nome: string) {
+    this.pezzo(chiave, nome, () => this.quadrettoAppeso(x, y, simbolo, colore, parete), { tipo: 'muro', lato: parete === 'lato' });
+  }
+  private quadrettoAppeso(x: number, y: number, simbolo: string, colore: string, parete: 'fondo' | 'lato') {
     const q = mesh(geo.scatola(0.55, 0.55, 0.05), mat('#ffffff', { rim: 0, map: texture(64, (c, l) => {
       c.fillStyle = '#a8703e'; c.fillRect(0, 0, l, l);
       c.fillStyle = '#fffaf0'; c.fillRect(6, 6, l - 12, l - 12);
@@ -576,6 +703,9 @@ export class Interno {
 
   /** Il mobile del carattere: telescopio, grammofono, scaffale dei barattoli, cuscinone... */
   private pezzoCarattere(arr: Arredo, x: number, z: number, chiave: string, scala = 1) {
+    this.pezzo(chiave, NOMI_ARREDO[arr], () => this.arredoCarattere(arr, x, z, chiave, scala), { stoffa: true });
+  }
+  private arredoCarattere(arr: Arredo, x: number, z: number, chiave: string, scala: number) {
     const g = new THREE.Group();
     let davanti: [number, number] = [-0.9, 0.4]; // dove si mette l'animale (rispetto al mobile)
     switch (arr) {
@@ -695,17 +825,23 @@ export class Interno {
   }
 
   private decorazione(d: string, a: Animale) {
+    const def = DECORI[d];
+    // (biscotti e piume stanno sul tavolo e si spostano con lui, i vasetti sul davanzale)
+    if (def) this.pezzo(def[0] === 'tavolo' && this.scuola ? 'banchi' : def[0], def[1], () => this.metteDecorazione(d, a), def[2]);
+    else this.metteDecorazione(d, a);
+  }
+  private metteDecorazione(d: string, a: Animale) {
     const c = carattereDi(a);
     switch (d) {
       case 'stelle':
         for (let i = 0; i < 6; i++) {
           const x = -2.8 + i * 1.1, h = 0.4 + (i % 3) * 0.25;
-          this.scene.add(mesh(geo.cil(0.005, 0.005, h, 4), mat('#ffffff'), x, ALTO - h / 2, -LZ + 0.3));
+          this.inAria.add(mesh(geo.cil(0.005, 0.005, h, 4), mat('#ffffff'), x, ALTO - h / 2, -LZ + 0.3));
           const st = spriteTesto('★', '#ffe08a');
           st.scale.setScalar(0.35);
           st.position.set(x, ALTO - h - 0.1, -LZ + 0.3);
           st.name = 'pendente';
-          this.scene.add(st);
+          this.inAria.add(st);
         }
         break;
       case 'lucine':
@@ -713,8 +849,8 @@ export class Interno {
         for (let i = 0; i < 14; i++) {
           const x = -LX + 0.3 + i * 0.5, y = ALTO - 0.25 - Math.sin((i / 13) * Math.PI) * 0.35;
           const col = ['#ff8fb1', '#ffd166', '#7ccf6a', '#8fd3ff'][i % 4];
-          if (d === 'lucine') this.scene.add(mesh(geo.palla(0.06, 8), mat(col, { emissive: col, emissiveIntensity: 0.8 }), x, y, -LZ + 0.08));
-          else { const b = mesh(geo.cono(0.14, 0.3, 3), mat(col), x, y - 0.12, -LZ + 0.08); b.rotation.x = Math.PI; this.scene.add(b); }
+          if (d === 'lucine') this.inAria.add(mesh(geo.palla(0.06, 8), mat(col, { emissive: col, emissiveIntensity: 0.8 }), x, y, -LZ + 0.08));
+          else { const b = mesh(geo.cono(0.14, 0.3, 3), mat(col), x, y - 0.12, -LZ + 0.08); b.rotation.x = Math.PI; this.inAria.add(b); }
         }
         break;
       }
@@ -734,8 +870,8 @@ export class Interno {
         }
         break;
       case 'quadri':
-        this.quadretto(1.6, 2.2, ['✿', '☀', '♪', '♥'][hash(a.id) % 4], c.coperta);
-        this.quadretto(0.6, 2.3, '☁', '#8fb3e8', 'lato');
+        this.quadretto(1.6, 2.2, ['✿', '☀', '♪', '♥'][hash(a.id) % 4], c.coperta, 'fondo', 'quadro1', 'Il quadretto');
+        this.quadretto(0.6, 2.3, '☁', '#8fb3e8', 'lato', 'quadro2', 'Il quadretto della nuvola');
         break;
       case 'orologio': {
         const o = new THREE.Group();
@@ -799,7 +935,7 @@ export class Interno {
         for (let i = 0; i < 3; i++) { const p = mesh(geo.cono(0.04, 0.4, 6), mat(['#3a3a48', '#f2c94c', '#ffffff'][i]), -0.05 + (i - 1) * 0.06, 1.2, 1.1); p.rotation.z = (i - 1) * 0.3; this.scene.add(p); }
         break;
       case 'foto':
-        for (let i = 0; i < 3; i++) this.quadretto(-2.0 + i * 0.7, 2.25 - (i % 2) * 0.15, '♥', ['#ff8fb1', '#ffd166', '#8fd3ff'][i], 'lato');
+        for (let i = 0; i < 3; i++) this.quadretto(-2.0 + i * 0.7, 2.25 - (i % 2) * 0.15, '♥', ['#ff8fb1', '#ffd166', '#8fd3ff'][i], 'lato', 'foto' + i, 'La foto');
         break;
       case 'vasetti':
         for (let i = 0; i < 3; i++) {
@@ -827,11 +963,18 @@ export class Interno {
     m.gruppo.position.set(0.6 + (i % 3) * 0.6 - 0.6, 0, 1.0 + Math.floor(i / 3) * 0.5);
     this.scene.add(m.gruppo);
     const o: Ospite = {
-      dati: a, m, att: cosaFaInCasa(a, this.momentoAttuale, 0, this.bottega), meta: new THREE.Vector3(), guarda: 0, tappa: null,
+      dati: a, m, att: this.cosaFa(a, i === 0 && this.festa ? 4 : 0), meta: new THREE.Vector3(), guarda: 0, tappa: null,
       passo: Math.random() * 6, eretto: a.fase === 'cucciolo' ? 0 : 1, fumetto: 1 + Math.random() * 2, z: [], salto: 0, turno: 0, ammicca: Math.random() * 3, chiave: '', sedile: 0, inPiedi: false, giro: null,
     };
     this.ospiti.push(o);
     this.destinazione(o, true);
+  }
+
+  /** Quello che fa in casa a quest'ora; sotto le feste, ogni tanto, sistema gli addobbi. */
+  private cosaFa(a: Animale, turno: number): AttivitaCasa {
+    const att = cosaFaInCasa(a, this.momentoAttuale, turno, this.bottega);
+    if (!this.festa || att.gesto === 'dorme' || turno % 5 !== 4 || !this.arredatore.pezzi.get('festa:' + this.festa)?.g.visible) return att;
+    return { gesto: 'spolvera', posto: 'addobbi', testo: `sta sistemando gli addobbi per ${PER_LA_FESTA[this.festa]}`, fumetto: '♥' };
   }
 
   /** Dove deve andare per fare la sua attività (più animali nello stesso posto si mettono vicini). */
@@ -849,10 +992,11 @@ export class Interno {
     o.sedile = 0; o.inPiedi = false;
     if (p === 'letto' && this.bottega) {
       // in poltrona ci si siede solo per dormire; per il resto ci si sta davanti
-      if (o.att.gesto === 'dorme') o.sedile = 0.45; else { dz = 0.95; if (o.att.gesto === 'spolvera') vv = Math.PI; }
+      if (o.att.gesto === 'dorme') o.sedile = 0.45; else { dx = Math.sin(verso) * 0.95; dz = Math.cos(verso) * 0.95; if (o.att.gesto === 'spolvera') vv = verso + Math.PI; }
     } else if (p === 'tavolo' && this.banchi.length) {
       const b = this.banchi[Math.max(0, qui) % this.banchi.length];
-      dx = b[0] - x; dz = b[1] - z; vv = b[2]; o.sedile = 0.36;
+      const g = verso - Math.PI, bx = b[0] - 0.05, bz = b[1] - 1.77; // (i banchi possono essere stati girati)
+      dx = giraX(bx, bz, g); dz = giraZ(bx, bz, g); vv = b[2] + g; o.sedile = 0.36;
     } else if (p === 'tavolo') {
       // intorno al tavolo, ognuno dal suo lato: i primi due sulle sedie, gli altri in piedi un passo più in là
       const k = Math.max(0, qui) % 5;
@@ -861,7 +1005,7 @@ export class Interno {
       o.sedile = suSedia ? 0.45 : 0;
       o.inPiedi = this.conSedie && !suSedia;
       const r = o.inPiedi ? 1.12 : suSedia ? 0.98 : 1.05;
-      dx = Math.cos(ang) * r; dz = Math.sin(ang) * r;
+      dx = giraX(Math.cos(ang) * r, Math.sin(ang) * r, verso); dz = giraZ(Math.cos(ang) * r, Math.sin(ang) * r, verso);
       vv = Math.atan2(-dx, -dz);
     } else if (chiave === 'tappeto' && qui > 0) {
       // sul tappeto si gioca in cerchio
@@ -943,30 +1087,49 @@ export class Interno {
     const c = this.canvas;
     const { signal } = this.ascolto;
     c.addEventListener('pointerdown', (e) => {
-      this.trascina = { x: e.clientX, mosso: 0 };
+      if (this.trascina) return; // (un dito alla volta)
+      this.trascina = { x: e.clientX, mosso: 0, y: e.clientY, id: e.pointerId };
       c.setPointerCapture(e.pointerId);
+      if (!this.modo) return;
+      const s = this.arredatore.sotto(this.raggio(e.clientX, e.clientY));
+      this.scegli(s?.p.chiave ?? null);
+      if (s) this.trascina.pezzo = s;
     }, { signal });
     c.addEventListener('pointermove', (e) => {
-      if (!this.trascina) return;
-      const dx = e.clientX - this.trascina.x;
-      this.trascina.mosso += Math.abs(dx);
-      this.trascina.x = e.clientX;
+      const t = this.trascina;
+      if (!t || e.pointerId !== t.id) return;
+      const dx = e.clientX - t.x;
+      t.mosso += Math.hypot(dx, e.clientY - t.y);
+      t.x = e.clientX; t.y = e.clientY;
+      if (t.pezzo) {
+        // un tocco un po' mosso sceglie soltanto: si sposta solo se lo si trascina davvero
+        if (!t.preso && t.mosso > 10) t.preso = this.arredatore.prendi(t.pezzo.p, t.pezzo.punto, this.raggio(e.clientX, e.clientY));
+        if (t.preso) { this.arredatore.trascina(this.raggio(e.clientX, e.clientY)); return; }
+        if (t.pezzo.p.tipo !== 'fisso') return;
+      }
       this.angoloVoluto = THREE.MathUtils.clamp(this.angoloVoluto - dx * 0.004, -0.45, 0.35);
     }, { signal });
     const fine = (e: PointerEvent) => {
       const t = this.trascina;
+      if (!t || e.pointerId !== t.id) return;
       this.trascina = null;
-      if (t && t.mosso < 8 && e.type === 'pointerup') this.tocca(e.clientX, e.clientY);
+      if (t.preso) { const { dati, perche } = this.arredatore.lascia(); this.onArredo(dati, perche); return; }
+      if (!this.modo && t.mosso < 8 && e.type === 'pointerup') this.tocca(e.clientX, e.clientY);
     };
     c.addEventListener('pointerup', fine, { signal });
     c.addEventListener('pointercancel', fine, { signal });
   }
 
-  private tocca(x: number, y: number) {
+  private raggio(x: number, y: number) {
     const r = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
+    return ray;
+  }
+
+  private tocca(x: number, y: number) {
+    const ray = this.raggio(x, y);
     const hit = ray.intersectObjects(this.ospiti.map((o) => o.m.gruppo), true)[0];
     let o: THREE.Object3D | null = hit?.object ?? null;
     while (o && !o.userData.ospite) o = o.parent;
@@ -1008,12 +1171,14 @@ export class Interno {
     const base = 0.36 + this.angolo;
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
     // il centro della stanza va un po' più in alto del centro dello schermo (sotto c'è l'elenco)
-    this.camera.setViewOffset(w, h, 0, asp < 0.9 ? h * 0.0 : h * 0.05, w, h);
+    // (mentre si arreda sotto c'è il pannello: la stanza sale)
+    this.alza += ((this.modo ? (asp < 0.9 ? 0.17 : 0.2) : asp < 0.9 ? 0 : 0.05) - this.alza) * Math.min(1, dt * 6);
+    this.camera.setViewOffset(w, h, 0, h * this.alza, w, h);
     this.camera.updateProjectionMatrix();
     this.camera.position.set(Math.sin(base) * dist, dist * (asp < 0.9 ? 0.8 : 0.55), Math.cos(base) * dist);
     this.camera.lookAt(-0.35, 0.9, -0.1);
 
-    for (const o of this.ospiti) {
+    if (!this.modo) for (const o of this.ospiti) {
       this.muovi(o, dt, t);
       espressione(o.m, o.att.gesto === 'dorme' ? 'sonno' : o.salto > 0 ? 'gioia' : o.att.gesto === 'lavora' ? 'impegno' : 'fiducia');
       rifinisci(o.m, dt, t);
@@ -1045,7 +1210,7 @@ export class Interno {
 
   private nuovaAttivita(o: Ospite) {
     const prima = o.att.testo;
-    o.att = cosaFaInCasa(o.dati, this.momentoAttuale, Math.floor(o.turno), this.bottega);
+    o.att = this.cosaFa(o.dati, Math.floor(o.turno));
     this.destinazione(o);
     // se continua a fare la stessa cosa, prima fa due passi per la stanza (alla finestra, a sgranchirsi)
     if (prima === o.att.testo && o.att.gesto !== 'dorme') {
