@@ -7,13 +7,21 @@
 import * as THREE from 'three';
 import { ANISOTROPIA } from './qualita';
 import { OMBRA_PARS_GLSL, ombraTintaGlsl, OMBRE, preparaOmbre, uniformOmbra } from './ombre';
-import { ACQUA_FRAG, ACQUA_VERT, EFFETTI_PARS, FOGLIE_GLSL, GRAFICA, uniformEffetti, VENTO_GLSL } from './effetti';
+import { ACQUA_FRAG, ACQUA_VERT, EFFETTI, EFFETTI_PARS, FOGLIE_GLSL, GRAFICA, uniformEffetti, VENTO_GLSL } from './effetti';
+
+import { ARIA, RUMORE, U } from './nuovo/luce';
+import { NUOVO, RINNOVO } from './nuovo/stile';
 
 preparaOmbre(); // prima di ogni materiale: anche quelli del corvo all'inizio e degli interni leggono `ombraSole`
 
 export const CURVA = { valore: 0.0042 };
 /** Quanta neve c'è sul villaggio (0-1): la scena la mette solo mentre disegna il villaggio, così dentro casa non nevica. */
 export const NEVE = { valore: 0 };
+
+// i materiali nuovi leggono da qui la curva del mondo e la neve
+Object.defineProperty(U.uCurva, 'value', { get: () => CURVA.valore });
+Object.defineProperty(U.uNeve, 'value', { get: () => NEVE.valore });
+Object.defineProperty(U.uForza, 'value', { get: () => EFFETTI.vento });
 
 let gradiente: THREE.DataTexture | null = null;
 function gradientMap(): THREE.DataTexture {
@@ -64,6 +72,7 @@ export function materiale(opz: OpzMateriale = {}): THREE.MeshToonMaterial {
   // rilievi: il disegno (muri, legno, tegole, cortecce) diventa anche un leggero rilievo
   if (resto.map && GRAFICA.piena) { m.bumpMap = resto.map; m.bumpScale = 3; }
   m.onBeforeCompile = (shader) => {
+    if (NUOVO.attivo) { luceNuova(shader, vento, acqua); return; }
     applicaCurva(shader, vento, acqua);
     uniformOmbra(shader);
     shader.uniforms.uRim = { value: rim };
@@ -97,6 +106,55 @@ export function materiale(opz: OpzMateriale = {}): THREE.MeshToonMaterial {
   return m;
 }
 
+/**
+ * L'aspetto nuovo di tutte le cose: la luce gira morbida attorno alla forma (niente fasce né contorni),
+ * e la superficie ha una grana leggera: venature dove è legno, macchie dove è pietra, trama appena accennata altrove.
+ */
+function luceNuova(shader: THREE.WebGLProgramParametersWithUniforms, vento: number, acqua: boolean) {
+  applicaCurva(shader, vento, acqua);
+  shader.uniforms.uNeve = U.uNeve;
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLocale;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocale = position;');
+  const luce = THREE.ShaderChunk.lights_toon_pars_fragment.replace(
+    'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;', `
+    float nl = dot(geometryNormal, directLight.direction), dotNL = saturate((nl + .3) / 1.3);
+    float contro = pow(saturate(dot(geometryViewDir, -directLight.direction) * .5 + .5), 3.0);
+    vec3 irradiance = directLight.color * (dotNL * mix(vec3(1., .86, .76), vec3(1.), smoothstep(0., .5, dotNL)) + ${vento ? '.3' : '0.'} * contro * vec3(1., 1.05, .6));`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uNeve; varying vec3 vLocale;\n' + EFFETTI_PARS + RUMORE + (acqua ? 'varying vec2 vLago;\n' : ''))
+    .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + ARIA)
+    .replace('#include <lights_toon_pars_fragment>', luce)
+    .replace('#include <alphatest_fragment>', `
+      float rilievo = 0.0;
+      { vec3 c = diffuseColor.rgb; float su = max(c.r, .001), sat = (su - c.b) / su;
+        float legno = smoothstep(.45, .7, sat) * smoothstep(.82, .7, c.g / su) * smoothstep(.3, .42, c.g / su) * smoothstep(.75, .5, su);
+        float pietra = smoothstep(.34, .2, sat) * smoothstep(.75, .55, su) * smoothstep(.12, .25, su);
+        float fine_ = rum3(vLocale * 34.) * .6 + rum3(vLocale * 71.) * .4;
+        float vene = rum3(vLocale * vec3(46., 7., 46.)) * .65 + rum3(vLocale * vec3(17., 60., 17.)) * .35;
+        float chiazze = rum3(vLocale * 9.) * .6 + rum3(vLocale * 23.) * .4;
+        c *= mix(.93 + .14 * fine_, .74 + .5 * vene, legno); c *= mix(1., .8 + .4 * chiazze, pietra);
+        rilievo = mix(fine_ * .35, vene, legno) + pietra * chiazze; diffuseColor.rgb = c; }
+      #include <alphatest_fragment>`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1); float sg = det < 0. ? -1. : 1.;
+        vec3 gr = sg * (dFdx(rilievo) * r1 + dFdy(rilievo) * r2) * .006; normal = normalize(max(abs(det), 1e-9) * normal - gr / (1. + 60. * length(fwidth(vLocale)))); }
+      if (uNeve > 0.001) {
+        vec3 nMondo = inverseTransformDirection(normal, viewMatrix); float caldo = max(max(emissive.r, emissive.g), emissive.b);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .97), uNeve * smoothstep(.45, .75, nMondo.y) * (1. - smoothstep(.02, .12, caldo)));
+      }`)
+    .replace('#include <opaque_fragment>', `
+      { // le cose che fanno luce tengono il loro colore (la brace resta arancione, non diventa bianca)
+        float ca = max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b);
+        vec3 acceso = mix(totalEmissiveRadiance / max(ca, .001), diffuseColor.rgb, .25) * min(ca, 1.6);
+        outgoingLight = mix(outgoingLight, acceso, smoothstep(.45, 1.1, ca) * .85); }
+      #include <opaque_fragment>`)
+    .replace('#include <fog_fragment>', (acqua ? ACQUA_FRAG : '') + `
+      #ifdef USE_FOG
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ARIA(vFogDepth));
+      #endif`);
+}
+
 export const matContorno = new THREE.MeshBasicMaterial({ color: '#3b2616', side: THREE.BackSide });
 matContorno.onBeforeCompile = (shader) => {
   shader.uniforms.uCurva = { get value() { return CURVA.valore; } } as THREE.IUniform;
@@ -123,6 +181,7 @@ export const GUSCI: THREE.Mesh[] = [];
 
 /** Aggiunge un contorno scuro a tutte le mesh del gruppo (guscio rovesciato, come nei cartoni). */
 export function contorno<T extends THREE.Object3D>(o: T): T {
+  if (NUOVO.attivo) return RINNOVO.fai ? RINNOVO.fai(o) : o; // l'aspetto nuovo non ha righe scure: qui le forme semplici prendono foglie, coppi, legno e sassi veri
   const mesh: THREE.Mesh[] = [];
   o.traverse((c) => {
     if (c instanceof THREE.Mesh && !c.userData.senzaContorno) mesh.push(c);

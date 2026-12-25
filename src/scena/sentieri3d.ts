@@ -2,6 +2,9 @@
 // (lì gli alberi si fanno da parte). All'inizio c'è un portale di legno con il nome del villaggio
 // lontano; in fondo, oltre gli alberi, si intravede il posto: la neve, il mare, il fiume…
 import * as THREE from 'three';
+import { acquaTonda, barcaVera, ciliegioVero, dunaVera, faroVero, fiumeVero, materialeSentiero, montagnaVera, mulinoAcqua, palmaVera, ponteVero, portaleVero, ruotaVera, saliceVero, tendaVera, terraTonda, zatteraVera } from './nuovo/luoghi';
+import { NUOVO } from './nuovo/stile';
+import type { Impronta } from './spazio';
 import type { DefBioma } from '../lib/biomi';
 import { creaPino, geo, mat, mesh } from './modelli';
 import { contorno, macchie, materiale, ombra, texture } from './ps1';
@@ -29,7 +32,9 @@ export function sulSentiero(angoli: number[], x: number, z: number, da: number, 
   return false;
 }
 
+const ACQUE: Record<string, [string, string]> = { '#3a9ad0': ['#6fc0dc', '#2f80a8'], '#5ab0d0': ['#7fc4d4', '#3f8aa0'], '#3aa8b0': ['#6fc8c4', '#2c8890'], '#2ac0b8': ['#7fded2', '#2aa0a4'] };
 const disco = (r: number, colore: string, x: number, z: number, y = 0.012) => {
+  if (NUOVO.attivo) { const a = ACQUE[colore], o = a ? acquaTonda(r, a[0], a[1]) : terraTonda(r * 1.05, colore); o.position.set(x, y, z); if (colore === '#6ac0e8' || colore === '#5ad8d0') o.visible = false; return o; }
   const m = mesh(new THREE.CircleGeometry(r, 28), materiale({ color: colore, rim: 0 }), x, y, z);
   m.rotation.x = -Math.PI / 2;
   m.userData.senzaContorno = true;
@@ -37,6 +42,7 @@ const disco = (r: number, colore: string, x: number, z: number, y = 0.012) => {
 };
 
 function palma(h = 2.6): THREE.Group {
+  if (NUOVO.attivo) return palmaVera(h);
   const g = new THREE.Group();
   const tronco = mat('#a8845a', { rim: 0.2 });
   for (let i = 0; i < 6; i++) {
@@ -58,6 +64,7 @@ function palma(h = 2.6): THREE.Group {
 }
 
 function alberoRosa(sc = 1): THREE.Group {
+  if (NUOVO.attivo) { const c = ciliegioVero(); c.scale.setScalar(sc); return c; }
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.12, 0.18, 1.1, 7), mat('#6a4a3a'), 0, 0.55, 0));
   for (const [x, y, z, r] of [[0, 1.45, 0, 0.7], [0.45, 1.3, 0.15, 0.5], [-0.4, 1.35, -0.1, 0.52], [0.05, 1.9, 0, 0.5]]) g.add(mesh(geo.palla(r, 10), mat(r > 0.6 ? '#f6b8cc' : '#f8c8d8', { rim: 0.4 }), x, y, z));
@@ -68,11 +75,16 @@ function alberoRosa(sc = 1): THREE.Group {
 
 function pinoInnevato(sc = 1): THREE.Group {
   const p = creaPino(sc, false);
+  if (NUOVO.attivo) { innevato(p); return p; }
   for (const [y, r, h] of [[1.15, 0.6, 0.55], [1.72, 0.45, 0.5], [2.2, 0.3, 0.45]]) {
     const neve = mesh(geo.cono(r, h, 10), mat('#ffffff', { rim: 0.5 }), 0, y, 0);
     p.add(neve);
   }
   return contorno(p);
+}
+/** La neve posata sui rami di un pino (anche d'estate, lassù è inverno). */
+function innevato(p: THREE.Object3D) {
+  p.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const a = m.geometry.attributes.color as THREE.BufferAttribute | undefined; if (!a) return; const g = m.geometry.clone(), n = g.attributes.normal, c = (a.clone() as THREE.BufferAttribute); for (let i = 0; i < c.count; i++) { const k = 0.75 * THREE.MathUtils.smoothstep(n.getY(i) + 0.25 * Math.sin(i * 2.7), 0.25, 0.75); c.setXYZ(i, THREE.MathUtils.lerp(c.getX(i), 0.86, k), THREE.MathUtils.lerp(c.getY(i), 0.91, k), THREE.MathUtils.lerp(c.getZ(i), 1, k)); } g.setAttribute('color', c); m.geometry = g; });
 }
 
 /** Quello che si intravede in fondo al sentiero (coordinate: il sentiero va verso +x, inizia a `da`). */
@@ -101,6 +113,7 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       g.add(pupazzo);
       // e le montagne bianche, lontane
       for (const [dx, dz, h] of [[6, -3, 6], [7.5, 2.5, 7.5], [5.5, 6, 5]]) {
+        if (NUOVO.attivo) { const v = montagnaVera(h, dx + dz); v.position.set(X + dx, h / 2, dz); g.add(v); continue; }
         const m = mesh(geo.cono(h * 0.6, h, 6), mat('#9ab0c8', { rim: 0.2 }), X + dx, h / 2, dz);
         g.add(m);
         g.add(mesh(geo.cono(h * 0.25, h * 0.42, 6), mat('#ffffff', { rim: 0.4 }), X + dx, h * 0.79, dz));
@@ -117,6 +130,7 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       faro.add(mesh(geo.cil(0.3, 0.3, 0.4, 10), mat('#fff6b0', { emissive: '#ffe680', emissiveIntensity: 0.6 }), 0, 3.2, 0));
       faro.add(mesh(geo.cono(0.36, 0.4, 10), mat('#e8443a'), 0, 3.6, 0));
       faro.add(ombra(0.7));
+      if (NUOVO.attivo) { faro.clear(); faro.add(faroVero()); }
       contorno(faro);
       faro.position.set(X + 1.2, 0, -2.6);
       g.add(faro);
@@ -128,6 +142,7 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       const vela = mesh(geo.cono(0.4, 0.9, 3), mat('#ffffff'), 0.2, 0.75, 0);
       vela.scale.z = 0.1;
       barca.add(vela);
+      if (NUOVO.attivo) { barca.clear(); barca.add(barcaVera('#dd9a45')); }
       contorno(barca);
       barca.position.set(X + 4.5, 0, 1.5);
       barca.userData.galleggia = true;
@@ -143,8 +158,9 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       const acqua = mesh(new THREE.PlaneGeometry(2.6, 16), materiale({ color: '#4aa8d8', rim: 0, emissive: '#2a7ab0', emissiveIntensity: 0.15 }), X + 0.5, 0.025, 0);
       acqua.rotation.x = -Math.PI / 2;
       acqua.userData.senzaContorno = true;
+      if (NUOVO.attivo) { const f = fiumeVero(3.8, 17); f.position.set(X + 0.5, 0.025, 0); g.add(f); } else
       g.add(acqua);
-      for (const s of [-1, 1]) {
+      if (!NUOVO.attivo) for (const s of [-1, 1]) {
         const riva = mesh(new THREE.PlaneGeometry(0.4, 16), materiale({ color: '#8a9a6a', rim: 0 }), X + 0.5 + s * 1.45, 0.02, 0);
         riva.rotation.x = -Math.PI / 2;
         g.add(riva);
@@ -154,6 +170,7 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       const legno = mat('#a87a4a');
       for (let i = 0; i < 9; i++) ponte.add(mesh(geo.scatola(0.32, 0.08, 1.4), legno, -1.6 + i * 0.4, 0.22 + Math.sin((i / 8) * Math.PI) * 0.25, 0));
       for (const s of [-1, 1]) for (let i = 0; i < 3; i++) ponte.add(mesh(geo.cil(0.04, 0.04, 0.6, 5), legno, -1.3 + i * 1.3, 0.55 + (i === 1 ? 0.25 : 0), s * 0.65));
+      if (NUOVO.attivo) { ponte.clear(); ponte.add(ponteVero()); }
       contorno(ponte);
       ponte.position.set(X + 0.5, 0, 0);
       g.add(ponte);
@@ -168,6 +185,7 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
         }
         sal.add(mesh(geo.palla(0.7, 10), mat('#9ad080', { rim: 0.3 }), 0, 1.75, 0));
         sal.add(ombra(1));
+        if (NUOVO.attivo) { sal.clear(); sal.add(saliceVero()); }
         contorno(sal);
         sal.position.set(X + dx, 0, dz);
         g.add(sal);
@@ -180,10 +198,12 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       }
       ruota.add(mesh(new THREE.TorusGeometry(0.65, 0.05, 4, 16), mat('#6a4a3a'), 0, 0, 0));
       (ruota.children.at(-1) as THREE.Mesh).rotation.y = Math.PI / 2;
+      if (NUOVO.attivo) { ruota.clear(); ruota.add(ruotaVera()); }
       contorno(ruota);
       ruota.position.set(X + 0.5, 0.6, -4.2);
       ruota.userData.gira = true;
       g.add(ruota);
+      if (NUOVO.attivo) { const mu = mulinoAcqua(); mu.position.set(X + 2.0, 0, -4.4); mu.rotation.y = -Math.PI / 2; g.add(mu); break; }
       const mulino = mesh(geo.scatola(1.6, 1.6, 1.4), mat('#e8dcc0'), X + 2.0, 0.8, -4.4);
       g.add(contorno(mulino));
       g.add(mesh(geo.cono(1.3, 0.9, 4), mat('#a04a3a'), X + 2.0, 2.05, -4.4));
@@ -198,10 +218,11 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       }
       // il ponticello rosso ad arco sul laghetto
       g.add(disco(1.4, '#5ab0d0', X + 1.2, 0, 0.02));
+      if (NUOVO.attivo) { const po = ponteVero(true); po.position.set(X + 1.2, 0, 0); g.add(po); }
       const arco = mesh(new THREE.TorusGeometry(1.0, 0.12, 6, 14, Math.PI), mat('#d8443a'), X + 1.2, 0, 0);
       arco.rotation.y = Math.PI / 2;
       arco.scale.set(1, 0.5, 1);
-      g.add(contorno(arco));
+      if (!NUOVO.attivo) g.add(contorno(arco));
       // i petali per terra
       for (let i = 0; i < 24; i++) {
         const p = mesh(geo.palla(0.05, 5), mat('#f8c0d0'), X - 2 + ((i * 0.37) % 1) * 5, 0.02, -3 + ((i * 0.61) % 1) * 6);
@@ -222,10 +243,12 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
       }
       // le dune e una tenda a strisce
       for (const [dx, dz, r] of [[5, -3, 2.4], [6, 2.5, 3], [4.5, 6, 2]]) {
+        if (NUOVO.attivo) { const du = dunaVera(r); du.position.set(X + dx, 0, dz); g.add(du); continue; }
         const d = mesh(geo.palla(r, 12), mat('#f2cc80', { rim: 0.2 }), X + dx, 0, dz);
         d.scale.y = 0.35;
         g.add(d);
       }
+      if (NUOVO.attivo) { const te = tendaVera(); te.position.set(X - 1.0, 0, 2.6); te.rotation.y = -Math.PI / 2; g.add(te); break; }
       const tenda = mesh(geo.cono(1.1, 1.4, 4), mat('#ffffff', { map: texture(64, (c, l) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#d8443a' : '#f8e8c0'; c.fillRect((i * l) / 8, 0, l / 8, l); } }) }), X - 1.0, 0.7, 2.6);
       g.add(contorno(tenda));
       break;
@@ -246,6 +269,7 @@ function paesaggio(b: DefBioma, X: number): THREE.Group {
         t.rotation.z = Math.PI / 2;
         zattera.add(t);
       }
+      if (NUOVO.attivo) { zattera.clear(); zattera.add(zatteraVera()); }
       contorno(zattera);
       zattera.position.set(X + 2.2, 0, 0);
       zattera.userData.galleggia = true;
@@ -289,6 +313,7 @@ function creaPortale(b: DefBioma): THREE.Group {
     c.restore();
   }), rim: 0 }), 0, 2.3, 0.05);
   g.add(tavola);
+  if (NUOVO.attivo) { const v = portaleVero(b.colore); v.add(tavola); return v; }
   // le bandierine del colore del posto
   for (let i = 0; i < 6; i++) {
     const f = mesh(geo.cono(0.1, 0.22, 3), mat(i % 2 ? b.colore : '#fff6e0'), -1.05 + i * 0.42, 1.78, 0.1);
@@ -329,14 +354,14 @@ export class SentieriInScena {
       const geoS = new THREE.PlaneGeometry(LUNGHEZZA + 1, MEZZA_LARGHEZZA * 1.1, 16, 1);
       const col = new Float32Array(geoS.getAttribute('position').count * 3);
       const pos = geoS.getAttribute('position');
-      const c0 = new THREE.Color('#b08a5a'), c1 = new THREE.Color(b.terra), c = new THREE.Color();
+      const c0 = new THREE.Color(NUOVO.attivo ? '#a98a62' : '#b08a5a'), c1 = new THREE.Color(b.terra), c = new THREE.Color();
       for (let i = 0; i < pos.count; i++) {
         const t = (pos.getX(i) + (LUNGHEZZA + 1) / 2) / (LUNGHEZZA + 1);
         c.copy(c0).lerp(c1, THREE.MathUtils.smoothstep(t, 0.35, 0.85));
         col.set([c.r, c.g, c.b], i * 3);
       }
       geoS.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      const striscia = mesh(geoS, materiale({ color: '#ffffff', vertexColors: true, rim: 0 }), da + (LUNGHEZZA + 1) / 2, 0.014, 0);
+      const striscia = mesh(geoS, NUOVO.attivo ? materialeSentiero(LUNGHEZZA + 1, MEZZA_LARGHEZZA * 1.1) : materiale({ color: '#ffffff', vertexColors: true, rim: 0 }), da + (LUNGHEZZA + 1) / 2, 0.014, 0);
       striscia.rotation.x = -Math.PI / 2;
       striscia.userData.senzaContorno = true;
       g.add(striscia);
@@ -359,6 +384,19 @@ export class SentieriInScena {
       this.gruppo.add(g);
     }
     return nuovi;
+  }
+
+  /** La terra battuta dei sentieri e i posti in fondo: lì non cresce l'erba. */
+  perTerra(): Impronta[] {
+    const out: Impronta[] = [], p = new THREE.Vector3();
+    for (const g of this.fatti.values()) {
+      const raggio = (g.userData.portale as THREE.Object3D).position.x - 0.4, metti = (x: number) => p.set(x, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+      metti(raggio - 0.6 + (LUNGHEZZA + 1) / 2);
+      out.push({ tipo: 'scatola', x: p.x, z: p.z, hx: (LUNGHEZZA + 1) / 2 - 0.2, hz: MEZZA_LARGHEZZA * 0.36, rot: g.rotation.y, nome: 'pavimento', soloPosto: true });
+      metti(raggio + LUNGHEZZA - 2.5);
+      out.push({ tipo: 'cerchio', x: p.x, z: p.z, r: 4.3, nome: 'pavimento', soloPosto: true });
+    }
+    return out;
   }
 
   /** Il portale di un sentiero (per inquadrarlo). */

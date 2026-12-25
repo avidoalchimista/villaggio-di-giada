@@ -6,6 +6,9 @@
   import { creaAnimale, espressione, posa, rifinisci } from '../scena/modelli';
   import { CURVA } from '../scena/ps1';
 
+  import { conOmbra, disegnaA, ombreATutti, preparaDisegno } from '../scena/nuovo/luce-stanza';
+  import { NUOVO } from '../scena/nuovo/stile';
+
   let { animale, taglia = 220 }: { animale: Animale; taglia?: number } = $props();
   let canvas: HTMLCanvasElement;
   let raf = 0;
@@ -25,6 +28,7 @@
     const sole = new THREE.DirectionalLight('#fff1d6', 2);
     sole.position.set(3, 5, 4);
     scena.add(sole);
+    if (NUOVO.attivo) { preparaDisegno(renderer); conOmbra(sole, 3); sole.intensity = 3.4; sole.position.set(2.2, 4, 4); (scena.children[0] as THREE.HemisphereLight).intensity = 1.9; }
     const m = creaAnimale(animale);
     // l'inquadratura si adatta alla sua sagoma
     posa(m, 0);
@@ -51,7 +55,7 @@
       rifinisci(m, Math.min(0.1, t - tPrima), t);
       tPrima = t;
       CURVA.valore = 0; // nel ritratto niente mondo curvo
-      renderer!.render(scena, camera);
+      if (NUOVO.attivo) { ombreATutti(scena); disegnaA(0, () => renderer!.render(scena, camera)); } else renderer!.render(scena, camera);
       CURVA.valore = prima;
     };
     giro();

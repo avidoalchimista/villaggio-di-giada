@@ -5,6 +5,8 @@
 // - ai bordi del riquadro delle ombre si sfuma, invece di tagliarsi di netto
 // - l'ombra tonda sotto le cose resta come "appoggio" per terra, e si fa da parte quando c'è il sole
 import * as THREE from 'three';
+import { GRAFICA } from './effetti';
+import { NUOVO } from './nuovo/stile';
 
 /** Valori che la scena cambia con l'ora e col tempo (valgono solo mentre disegna il villaggio). */
 export const OMBRE = {
@@ -42,6 +44,35 @@ const MORBIDA = /* glsl */ `
 			shadow = mix( 1.0, shadow, smoothstep( 0.0, 0.07, min( dalBordo.x, dalBordo.y ) ) );
 `;
 
+/**
+ * L'ombra come nella realtà (aspetto nuovo): netta dove la cosa tocca terra, sempre più sfumata allontanandosi.
+ * Prima si cerca chi fa ombra qui intorno (se non c'è nessuno si finisce subito: al sole costa la metà),
+ * poi il bordo si allarga secondo quanto è lontano. shadowRadius vale 11 cm nel mondo; la foto del sole è profonda 79 m.
+ */
+const VERA = /* glsl */ `
+			vec2 palmo = vec2( shadowRadius ) / shadowMapSize;
+			float giro = 6.2831853 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+			float cg = cos( giro ), sg = sin( giro );
+			mat2 gira = mat2( cg, sg, -sg, cg );
+			const vec2 spirale[ 12 ] = vec2[ 12 ]( ${SPIRALE} );
+			float somma = 0.0, quanti = 0.0;
+			for ( int k = 0; k < 6; k ++ ) {
+				float sopra = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + gira * spirale[ k * 2 ] * palmo.x * 2.2 ) );
+				if ( sopra < shadowCoord.z - 0.0005 ) { // (4 cm: una superficie non fa ombra a se stessa)
+					somma += sopra; quanti += 1.0; }
+			}
+			shadow = 1.0;
+			if ( quanti > 0.0 ) {
+				float alto = ( shadowCoord.z - somma / quanti ) * 79.0;
+				float largo = clamp( 0.3 + alto * 0.4, 0.3, 1.4 ) * palmo.x;
+				shadow = 0.0;
+				for ( int k = 0; k < 12; k ++ ) shadow += texture2DCompare( shadowMap, shadowCoord.xy + gira * spirale[ k ] * largo, shadowCoord.z - 0.0003 );
+				shadow = smoothstep( 0.0, 1.0, shadow * ( 1.0 / 12.0 ) );
+			}
+			vec2 dalBordo = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
+			shadow = mix( 1.0, shadow, smoothstep( 0.0, 0.07, min( dalBordo.x, dalBordo.y ) ) );
+`;
+
 let fatto = false;
 /** Cambia (una volta sola) il modo in cui three.js legge le ombre. Da chiamare prima di creare i materiali. */
 export function preparaOmbre() {
@@ -52,7 +83,7 @@ export function preparaOmbre() {
   const fine = c.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
   if (inizio < 0 || fine < 0) return; // three.js è cambiato: restano le ombre di serie
   let s = c.shadowmap_pars_fragment;
-  s = s.slice(0, inizio) + '#if defined( SHADOWMAP_TYPE_PCF )\n' + MORBIDA + '\n\t\t' + s.slice(fine);
+  s = s.slice(0, inizio) + '#if defined( SHADOWMAP_TYPE_PCF )\n' + (NUOVO.attivo && GRAFICA.piena ? VERA : MORBIDA) + '\n\t\t' + s.slice(fine);
   // quanta ombra del sole c'è in questo punto (1 = al sole): serve per colorarla
   s = 'float ombraSole = 1.0;\n' + s.replace(
     'return mix( 1.0, shadow, shadowIntensity );',

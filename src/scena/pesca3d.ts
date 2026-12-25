@@ -3,6 +3,8 @@
 // dall'acqua fino alle sue zampe. Qui c'è solo quello che si vede: i tempi e le regole sono in Pesca.svelte
 // e in lib/pesca.ts.
 import * as THREE from 'three';
+import { pesceNuovo } from './nuovo/piccoli';
+import { NUOVO } from './nuovo/stile';
 import type { DefPesce } from '../lib/pesca';
 import { geo, mat, mesh, posa, puntoLago, type ModelloAnimale } from './modelli';
 import { contorno, spriteTesto } from './ps1';
@@ -31,6 +33,7 @@ export function creaPesce3D(p: DefPesce): THREE.Group {
     g.rotation.z = Math.PI / 2;
     return contorno(g);
   }
+  if (NUOVO.attivo) return pesceNuovo(p);
   const lungo = p.forma === 'lungo' ? 1.35 : p.forma === 'serpente' ? 2.2 : p.forma === 'tondo' ? 0.85 : 1;
   const alto = p.forma === 'tondo' ? 1.3 : p.forma === 'serpente' ? 0.45 : p.forma === 'lungo' ? 0.8 : 1;
   const corpo = mesh(geo.palla(0.1, 12), mat(p.colore, { rim: 0.5 }));

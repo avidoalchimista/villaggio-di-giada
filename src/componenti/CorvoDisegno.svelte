@@ -1,7 +1,11 @@
-<script lang="ts"></script>
+<script lang="ts">
+  import ritratto from '../dati/corvo-nuovo.webp'; // il corvo 3D nuovo, fotografato
+  import { NUOVO } from '../scena/nuovo/stile';
+</script>
 
 <!-- Il corvo guida, versione disegnata: zampe, ali, coda, volume con sfumature e tratteggio a inchiostro.
      Resta un segnaposto vettoriale finché non arriva l'illustrazione definitiva (public/img/corvo.webp). -->
+{#if NUOVO.attivo}<img src={ritratto} alt="Il corvo" class="corvo-disegno" />{:else}
 <svg viewBox="0 0 160 200" aria-label="Il corvo" class="corvo-disegno">
   <defs>
     <radialGradient id="cv-corpo" cx="38%" cy="30%" r="75%">
@@ -102,8 +106,9 @@
     <path d="M102 26 Q126 12 138 20 Q122 20 106 28 Z" fill="#d9a441" />
     <path d="M104 22 Q122 4 132 6" stroke="#f2d9b8" stroke-width="1" fill="none" />
   </g>
-</svg>
+</svg>{/if}
 
 <style>
   .corvo-disegno { overflow: visible; }
+  img.corvo-disegno { display: block; width: 100%; height: 100%; object-fit: contain; }
 </style>

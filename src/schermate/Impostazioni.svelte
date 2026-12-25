@@ -8,6 +8,11 @@
   import { MINIGIOCHI } from '../lib/minigiochi';
   import { FESTE } from '../lib/feste';
   import { giorniTra } from '../lib/date';
+  import { CARATTERI, cambiaVestito, TASTI, TEMI, vestito, type Vestito } from '../lib/tema';
+  import { NUOVO } from '../scena/nuovo/stile';
+
+  let abito = $state(vestito());
+  function cambia(c: Partial<Vestito>) { abito = { ...abito, ...c }; cambiaVestito({ ...abito }); }
 
   let nome = $state(app.stato!.nomeVillaggio);
   let messaggio = $state('');
@@ -98,6 +103,33 @@
       <span class="levetta" class:acceso={app.audio}><span></span></span>
     </button>
   </div>
+
+  {#if NUOVO.attivo}
+    <div class="vignetta">
+      <span class="didascalia">Aspetto</span>
+      <div class="temi">
+        {#each TEMI as t (t.id)}
+          <button class="tema" class:scelto={abito.tema === t.id} aria-pressed={abito.tema === t.id} onclick={() => cambia({ tema: t.id })}>
+            <span class="campione" style:background={t.colori[1]} style:border-color={t.colori[0]}><i style:background={t.colori[2]}></i><i style:background={t.colori[0]}></i></span>
+            {t.nome}
+          </button>
+        {/each}
+      </div>
+      <p class="voce-aspetto">Colore dei tasti</p>
+      <div class="scelte">
+        {#each TASTI as t (t.id)}
+          {#if t.colore}<button class="pallina" class:scelto={abito.tasti === t.id} style:background={t.colore} aria-label={t.nome} aria-pressed={abito.tasti === t.id} onclick={() => cambia({ tasti: t.id })}></button>
+          {:else}<button class="lettera" class:scelto={abito.tasti === t.id} aria-pressed={abito.tasti === t.id} onclick={() => cambia({ tasti: t.id })}>{t.nome}</button>{/if}
+        {/each}
+      </div>
+      <p class="voce-aspetto">Scrittura dei titoli</p>
+      <div class="scelte">
+        {#each CARATTERI as c (c.id)}
+          <button class="lettera" class:scelto={abito.carattere === c.id} style:font-family={c.famiglia || null} aria-pressed={abito.carattere === c.id} onclick={() => cambia({ carattere: c.id })}>{c.nome}</button>
+        {/each}
+      </div>
+    </div>
+  {/if}
 
   <div class="vignetta">
     <span class="didascalia">Grafica</span>
@@ -192,12 +224,12 @@
   .scorciatoia-prove { display: block; width: 100%; margin: 14px 0 16px; background: #1f2a5a; color: #fff8e7; }
   .tavola {
     position: relative; z-index: 1; display: block; width: 100%; text-align: center; padding: 14px 16px 12px;
-    background: repeating-linear-gradient(0deg, #9a6840 0 22px, #8a5a36 22px 24px); color: #fff8e7;
+    background: var(--barra); color: var(--insegna);
     border: 4px solid var(--legno-scuro); border-radius: 14px; box-shadow: 0 6px 0 var(--legno-scuro), 0 10px 20px rgba(0, 0, 0, 0.2);
     text-shadow: 0 2px 0 var(--legno-scuro);
   }
   button.tavola:active { transform: translateY(4px); }
-  .tavola h1 { color: #fff8e7; margin: 0; font-size: 1.8rem; overflow-wrap: anywhere; }
+  .tavola h1 { color: inherit; margin: 0; font-size: 1.8rem; overflow-wrap: anywhere; }
   .tavola .piccolo { font-size: 0.85rem; opacity: 0.85; }
   .tavola .matita { display: block; font-size: 0.8rem; margin-top: 4px; opacity: 0.85; }
   .tavola input { text-align: center; font-size: 1.2rem; }
@@ -210,6 +242,19 @@
   .tesoro .icona { font-size: 1.4rem; line-height: 1.2; }
   .tesoro strong { font-size: 1.3rem; font-weight: 900; color: var(--legno-scuro); line-height: 1.1; }
   .tesoro .nome { font-size: 0.72rem; color: var(--testo-tenue); font-weight: 800; line-height: 1.2; }
+
+  .temi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tema, .lettera { background: var(--panna-2); color: var(--inchiostro); text-shadow: none; box-shadow: none; border: 3px solid transparent; border-radius: 14px; padding: 8px 10px; font-size: 0.92rem; }
+  .tema { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .campione { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 40px; border: 3px solid; border-radius: 10px; }
+  .campione i { width: 18px; height: 18px; border-radius: 50%; }
+  .campione i + i { width: 34px; height: 8px; border-radius: 4px; }
+  .voce-aspetto { font-weight: 800; margin: 14px 0 6px; }
+  .scelte { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pallina { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 3px solid var(--panna); box-shadow: 0 0 0 2px transparent; }
+  .lettera { min-height: 44px; }
+  .tema.scelto, .lettera.scelto { border-color: var(--legno); background: var(--panna); }
+  .pallina.scelto { box-shadow: 0 0 0 3px var(--legno-scuro); }
 
   .interruttore {
     display: flex; justify-content: space-between; align-items: center; width: 100%; background: transparent; border: none; box-shadow: none;
@@ -227,8 +272,8 @@
   .versione { margin-top: 18px; text-align: center; font-size: 0.85rem; font-weight: 800; color: var(--testo-tenue); }
 
   .finestra-gioco {
-    background: linear-gradient(180deg, rgba(34, 52, 112, 0.96), rgba(18, 28, 70, 0.98));
-    border: 3px solid #d8e4ff; outline: 3px solid #1a2350; border-radius: 14px; color: #f2f6ff; padding: 12px 14px 4px; margin: 10px 3px;
+    background: var(--finestra);
+    border: 3px solid var(--finestra-bordo); outline: 3px solid var(--finestra-fuori); border-radius: 14px; color: var(--finestra-testo); padding: 12px 14px 4px; margin: 10px 3px;
   }
-  .finestra-gioco .testata { font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid rgba(216, 228, 255, 0.4); padding-bottom: 8px; margin-bottom: 8px; }
+  .finestra-gioco .testata { font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid var(--finestra-riga); padding-bottom: 8px; margin-bottom: 8px; }
 </style>

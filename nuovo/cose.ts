@@ -1,0 +1,45 @@
+// Pagina di controllo: case, botteghe e costruzioni del gioco in fila. ?f=casa.volpe.gioia.2.fornaio;postazione.fornaio;insegna.sarta;interno... ?col= ?m=metri per posto ?sera ?g=giro ?alto=radianti
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { GIORNO, SERA, U } from '../src/scena/nuovo/luce';
+import { contorno, CURVA } from '../src/scena/ps1';
+import * as M from '../src/scena/modelli';
+import * as B from '../src/scena/botteghe';
+import * as E from '../src/scena/esterni';
+import { MESTIERI } from '../src/lib/mestieri';
+import { MuseoInScena, creaFungo3D } from '../src/scena/museo3d';
+import { FUNGHI } from '../src/lib/funghi';
+import { AcquarioInScena, creaAbitanteVasca } from '../src/scena/acquario3d';
+import { PESCI } from '../src/lib/pesca';
+import { Addobbi, pupazzoDiNeve } from '../src/scena/feste3d';
+import { Festa } from '../src/scena/festa';
+import { SentieriInScena } from '../src/scena/sentieri3d';
+import { BIOMI } from '../src/lib/biomi';
+import { creaCastoro } from '../src/scena/castoro';
+import type { Emozione, Specie } from '../src/lib/tipi';
+const q = new URLSearchParams(location.search), g = (k: string, d = '') => q.get(k) ?? d, sera = q.has('sera'), L = sera ? SERA : GIORNO;
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping;
+CURVA.valore = 0; U.uNotte.value = sera ? 1 : 0; U.uT.value = 3; M.accendiFinestre(sera ? 1 : 0);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(sera ? '#3a4470' : '#cfe0c4'); const d = new THREE.Vector3(...L.dir); U.uSoleDir.value.copy(d);
+const so = new THREE.DirectionalLight(L.sole, L.forza); so.position.copy(d).multiplyScalar(30); so.castShadow = true; so.shadow.mapSize.set(4096, 4096); Object.assign(so.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, far: 80 }); so.shadow.radius = 4; so.shadow.bias = -0.0012; so.shadow.normalBias = 0.03; sc.add(so, new THREE.HemisphereLight(L.cielo, L.terra, L.diffusa));
+const te = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#86a868' })); te.position.y = -0.01; te.receiveShadow = true; sc.add(te);
+const voci = g('f', Object.keys(M.SAGOMA_CASA).map((s) => `casa.${s}`).join(';')).split(';'), col = +g('col', '4'), W = +g('m', '4.6'), righe = Math.ceil(voci.length / col), prof = +g('p', String(W * 1.1));
+const def = (m: string) => MESTIERI.find((x) => x.id === m)!;
+const fai = (v: string): THREE.Object3D => { const [t, a, b, c, e] = v.split('.'); switch (t) {
+  case 'casa': return M.creaCasaAnimale(a as Specie, (b || ['gioia', 'fiducia', 'paura', 'sorpresa', 'tristezza', 'disgusto', 'rabbia', 'attesa'][a.length % 8]) as Emozione, 'adulto', e || null, +(c || 1));
+  case 'postazione': return contorno(B.creaPostazione(def(a).postazione, def(a))); case 'attrezzo': return contorno(B.creaAttrezzo(a, def(b || 'fabbro'))); case 'attrezzi': return contorno(B.creaAttrezziMestiere(a, 0)); case 'insegna': return B.creaInsegnaMestiere(a);
+  case 'museo': return new MuseoInScena().gruppo; case 'acquario': { const x = new AcquarioInScena(); x.aggiornaPesci(PESCI.slice(0, 14).map((k) => ({ id: k.id, cm: 30, da: 'laghetto', data: '' })) as never); return x.gruppo; } case 'castoro': return creaCastoro(); case 'pupazzo': return contorno(pupazzoDiNeve());
+  case 'fungo': return creaFungo3D(FUNGHI[+a]); case 'pesce': return creaAbitanteVasca(PESCI[+a]);
+  case 'compleanno': return new Festa(new THREE.Scene(), 12).gruppo;
+  case 'feste': return new Addobbi(new THREE.Scene(), a.split('+') as never, { piazza: new THREE.Vector3(), porte: [{ x: -4, z: 0, verso: 0.4 }], prato: Array.from({ length: 30 }, (_, i) => ({ x: Math.cos(i * 2.4) * (1 + i * 0.12), z: Math.sin(i * 2.4) * (1 + i * 0.12) })), libero: () => true, altezza: () => 0 }, { palline: b || 'rosso', luci: 'colorate', puntale: c || 'stella', sotto: e || 'regali' }).gruppo;
+  case 'bioma': { const x = new SentieriInScena(); const k = BIOMI.find((y) => y.id === a)!; x.aggiorna([k], 0, new Map([[k.id, 0]])); const w = new THREE.Group(); x.gruppo.position.x = -11; w.add(x.gruppo); return w; }
+  case 'giardino': return E.creaGiardinetto(a as Emozione, { muro: '#fbecc4', tetto: '#f2b43c', porta: '#e8584a' }, 0.9); case 'nuova': return E.creaCostruzioneNuova(a) ?? new THREE.Group(); case 'fila': return E.creaPezzoFila(a as never);
+  default: { const o = (M as unknown as Record<string, (...x: unknown[]) => THREE.Object3D | { gruppo: THREE.Object3D }>)[t](...[a, b, c].filter(Boolean)); return 'gruppo' in o ? o.gruppo : o; } } };
+let tri = 0; voci.forEach((v, i) => { const T = performance.now(), o = fai(v); o.traverse((m) => { const k = m as THREE.Mesh; if (k.isMesh) { tri += (k.geometry.index?.count ?? k.geometry.attributes.position.count) / 3; if (!k.userData.ombraFatta && !(k.material as THREE.Material).transparent) k.castShadow = k.receiveShadow = true; } }); console.log(v, (performance.now() - T).toFixed(0), 'ms');
+  o.rotation.y = +g('g', '0.45'); o.position.x += (i % col - (col - 1) / 2) * W; o.position.z += (Math.floor(i / col) - (righe - 1) / 2) * prof; sc.add(o); });
+const al = +g('alto', '0.55'), cam = new THREE.PerspectiveCamera(22, innerWidth / innerHeight, 1, 400), lar = Math.max(col * W, (righe * prof * Math.sin(al) + 2.5 * Math.cos(al)) * innerWidth / innerHeight) * +g('z', '1'), D = lar / 2 / Math.tan(Math.PI * 11 / 180) / (innerWidth / innerHeight), yc = +g('y', '1');
+cam.position.set(0, yc + Math.sin(al) * D, Math.cos(al) * D); cam.lookAt(0, yc, 0);
+const co = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })); co.setPixelRatio(devicePixelRatio); co.setSize(innerWidth, innerHeight); co.addPass(new RenderPass(sc, cam)); if (sera) co.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.6, 1)); co.addPass(new OutputPass()); co.render(); console.log('TRIANGOLI', Math.round(tri)); document.body.dataset.pronto = '1';

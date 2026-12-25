@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { costellazioneDa, lineaGiusta, puntiStelle, type FormaStelle } from '../../lib/minigiochi';
 import type { Animale } from '../../lib/tipi';
 import { spriteTesto } from '../ps1';
+import { NUOVO } from '../nuovo/stile';
 import { Palco } from './palco';
 
 const CIELO_Z = -7;
@@ -27,9 +28,9 @@ export class Stelle extends Palco {
     super(canvas, dati, livello, true);
     this.forma = costellazioneDa(Date.now() % 1000, livello, gia);
     this.prato('#2e4a3a', '#0e1a44', 12);
-    this.ambiente.intensity = 0.55;
+    this.ambiente.intensity = NUOVO.attivo ? 1.1 : 0.55;
     this.ambiente.color.set('#9ab0ff');
-    this.sole.intensity = 0.5;
+    this.sole.intensity = NUOVO.attivo ? 1.2 : 0.5;
     this.sole.color.set('#c8d4ff');
     // tante stelline piccole sullo sfondo
     const pos: number[] = [];

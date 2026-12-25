@@ -1,12 +1,25 @@
+<script lang="ts" module>
+  /** Le case già viste addobbate da quando il gioco è aperto (il messaggio si legge una volta sola). */
+  const giaViste = new Set<string>();
+</script>
+
 <script lang="ts">
   // Sbirciare dentro casa: la stanza in 3D, chi ci abita, cosa sta facendo adesso e il suo carattere.
   import { onDestroy, onMount } from 'svelte';
   import { carattereDi, descrizioneCarattere, fraseCarattere, nomeCarattere, type Momento } from '../lib/carattere';
   import { nomeAnimale } from '../lib/gioco';
-  import { app, miglioraCasa, ritiraIncasso } from '../lib/app.svelte';
+  import { app, dataDiOggi, miglioraCasa, ritiraIncasso, salvaInternoQui } from '../lib/app.svelte';
+  import { eCompleanno } from '../lib/festa';
+  import { festeDelGiorno } from '../lib/feste';
+  import { internoDi, type InternoArredato } from '../lib/interni';
   import { defLivello, LIVELLO_MASSIMO, livelloCasa, motivoMiglioria, prossimoLivello } from '../lib/migliorie';
   import type { Animale } from '../lib/tipi';
+  import type { PezzoScelto } from '../scena/arreda-stanza';
   import { Interno, type StatoOspite } from '../scena/interno';
+  import { PER_LA_FESTA, type FestaInCasa } from '../scena/nuovo/addobbi-dentro';
+  import { NUOVO } from '../scena/nuovo/stile';
+  import ArredaCasa from './ArredaCasa.svelte';
+  import Icona from './Icona.svelte';
 
   let { abitanti, proprietario = null, momento, onchiudi, onaiuta }: {
     abitanti: Animale[];
@@ -38,12 +51,67 @@
   const ORA: Record<Momento, string> = { mattina: '🌅 Mattina', lavoro: '☀️ Giorno', pranzo: '🍲 Ora di pranzo', sera: '🌇 Sera', notte: '🌙 Notte' };
   let quando = $state<Momento>('lavoro');
 
+  // arredare la stanza: mobili, colori, temi (vedi lib/interni.ts)
+  const chi = $derived(proprietario ? proprietario.id : 'tana');
+  let arreda = $state(false);
+  let dati = $state.raw<InternoArredato>({});
+  let prima = $state.raw<InternoArredato[]>([]); // per «Annulla»
+  let scelto = $state.raw<PezzoScelto | null>(null);
+  let avviso = $state('');
+  let quandoAvviso = 0;
+  function festaDiOggi(): FestaInCasa | undefined {
+    const oggi = dataDiOggi();
+    if (eCompleanno(oggi)) return 'compleanno';
+    // (a Capodanno e alla Befana è ancora Natale: vince la festa più breve)
+    const f = festeDelGiorno(oggi);
+    return f.find((x) => x !== 'natale') ?? f[0];
+  }
+  const festaOra = festaDiOggi();
+  function avvisa(testo: string) {
+    avviso = testo;
+    clearTimeout(quandoAvviso);
+    quandoAvviso = window.setTimeout(() => (avviso = ''), 3500);
+  }
+  function mostra(d: InternoArredato) {
+    dati = d;
+    avviso = '';
+    interno?.applica(d);
+    if (scelto) scelto = interno?.scheda(scelto.chiave) ?? null;
+    salvaInternoQui(chi, d);
+  }
+  function cambia(d: InternoArredato) {
+    prima = [...prima.slice(-40), dati];
+    mostra(d);
+  }
+  function annulla() {
+    const d = prima.at(-1);
+    if (!d) return;
+    prima = prima.slice(0, -1);
+    mostra(d);
+  }
+  function modoArredo(si: boolean) {
+    arreda = si;
+    parla = null; scheda = null; migliorie = false; avviso = ''; scelto = null; prima = []; addobbata = '';
+    interno?.modoArredo(si);
+  }
+  function gira() {
+    const d = scelto && interno?.gira(scelto.chiave);
+    if (d) cambia(d); else avvisa('Qui non c\'è posto per girarlo: prova a spostarlo un po\'.');
+  }
+  function alSuoPosto() {
+    const d = scelto && interno?.alSuoPosto(scelto.chiave);
+    if (d) cambia(d); else avvisa('Al suo posto adesso c\'è qualcos\'altro.');
+  }
+  let addobbata = $state('');
+
   function costruisciStanza() {
     try {
       interno?.distruggi();
       const b = app.stato?.botteghe;
       const ricordi = proprietario ? { vasi: b?.vasi[proprietario.id], torta: b?.torte[proprietario.id] } : {};
-      interno = new Interno(canvas, proprietario ? 'casa' : 'tana', abitanti, momento, proprietario ?? undefined, ricordi);
+      interno = new Interno(canvas, proprietario ? 'casa' : 'tana', abitanti, momento, proprietario ?? undefined, ricordi, { dati, festa: festaOra });
+      interno.onScelto = (p) => (scelto = p);
+      interno.onArredo = (d, perche) => { if (d) cambia(d); if (perche) avvisa(perche); };
       interno.onTocco = tocca;
       interno.onCambio = () => { stato = interno!.stato(); quando = momento(); };
       stato = interno.stato();
@@ -57,7 +125,12 @@
   onMount(() => {
     quando = momento();
     if (proprietario) livello = livelloCasa(proprietario);
+    dati = $state.snapshot(internoDi(app.stato, chi)) as InternoArredato;
     costruisciStanza();
+    if (NUOVO.attivo && festaOra && abitanti.length && !giaViste.has(chi + festaOra)) {
+      giaViste.add(chi + festaOra);
+      addobbata = `${proprietario ? `${nomeDi(proprietario)} ha` : 'I piccoli hanno'} addobbato la ${proprietario ? 'casa' : 'tana'} per ${PER_LA_FESTA[festaOra]}!`;
+    }
     // la bottega ha messo da parte qualche castagna per Giada
     if (proprietario) ritiraIncasso(proprietario.id).then((n) => (incasso = n));
   });
@@ -72,7 +145,7 @@
     festa = `Evviva! Ora è ${defLivello(livello).nome.charAt(0).toLowerCase() + defLivello(livello).nome.slice(1)}. Esci a vederla da fuori!`;
     costruisciStanza();
   }
-  onDestroy(() => interno?.distruggi());
+  onDestroy(() => { clearTimeout(quandoAvviso); interno?.distruggi(); });
 
   function tocca(id: string) {
     const a = abitanti.find((x) => x.id === id);
@@ -96,6 +169,11 @@
   {#if errore}<div class="errore">Questo telefono non riesce a disegnare la casa in 3D.</div>{/if}
 
   <header class="testata">
+    {#if arreda}
+      <button class="esci" onclick={annulla} disabled={!prima.length}>Annulla</button>
+      <div class="titolo"><div class="nome">{proprietario ? 'Arreda la casa' : 'Arreda la tana'}</div></div>
+      <button class="esci fatto" onclick={() => modoArredo(false)}>Fatto</button>
+    {:else}
     <button class="esci" onclick={onchiudi} aria-label="Esci">🚪 Esci</button>
     <div class="titolo">
       <div class="nome">{titolo}</div>
@@ -104,12 +182,17 @@
     {#if proprietario && proprietario.mestiere}
       <button class="migliora" onclick={() => (migliorie = !migliorie)} aria-label="Migliora la casa">🔨</button>
     {/if}
+    {/if}
   </header>
 
-  {#if incasso || festa}
+  {#if arreda}
+    {#if avviso}<button class="fumetto" onclick={() => (avviso = '')}>{avviso}</button>{/if}
+  {:else if incasso || festa}
     <button class="fumetto incasso" onclick={() => { incasso = 0; festa = ''; }}>
       {#if festa}🎉 {festa}{:else}🌰 La bottega ha venduto bene: {proprietario ? nomeDi(proprietario) : ''} ti dà {incasso} castagne!{/if}
     </button>
+  {:else if addobbata && !parla}
+    <button class="fumetto incasso" onclick={() => (addobbata = '')}>✨ {addobbata}</button>
   {:else if parla}
     {@const a = abitanti.find((x) => x.id === parla!.id)}
     {#if a}
@@ -121,7 +204,9 @@
   {/if}
 
   <div class="sotto">
-    {#if migliorie && vero}
+    {#if arreda}
+      <ArredaCasa {dati} {scelto} elenco={interno?.elenco() ?? []} festa={festaOra} {cambia} {gira} {alSuoPosto} scegli={(k) => interno?.scegli(k)} />
+    {:else if migliorie && vero}
       <div class="carta-carattere">
         <div class="carattere-titolo">🔨 Migliora la casa</div>
         <p>Ora è <strong class="giallo">{defLivello(livello).nome.toLowerCase()}</strong>{#if defLivello(livello).incasso}: la bottega mette da parte {defLivello(livello).incasso} {defLivello(livello).incasso === 1 ? 'castagna' : 'castagne'} al giorno per te{/if}.</p>
@@ -164,14 +249,20 @@
           <p class="vuota">La tana è vuota: qui dormono i cuccioli appena nati, finché non diventano grandi e si costruiscono una casa loro.</p>
         {/each}
       </div>
-      {#if onaiuta}<button class="tondo aiuta" onclick={onaiuta}>🤝 Dai una mano in bottega</button>{/if}
+      <div class="azioni">
+        {#if NUOVO.attivo}<button class="tondo aiuta" onclick={() => modoArredo(true)}><Icona nome="arreda" /> Arreda</button>{/if}
+        {#if onaiuta}<button class="tondo aiuta" onclick={onaiuta}>🤝 Dai una mano</button>{/if}
+      </div>
       {#if abitanti.length}<p class="suggerimento">Tocca chi vuoi per sentire cosa dice · trascina per girare</p>{/if}
     {/if}
   </div>
 </div>
 
 <style>
-  .aiuta { display: block; margin: 8px auto 0; }
+  .azioni { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+  .aiuta { display: inline-flex; align-items: center; gap: 6px; }
+  .esci:disabled { opacity: 0.5; }
+  .fatto { background: var(--foglia); color: #fff; }
   .casa { position: fixed; inset: 0; max-width: 560px; margin: 0 auto; z-index: 50; background: #f3e6cf; overflow: hidden; animation: entra 0.35s ease-out both; }
   @keyframes entra { from { opacity: 0; transform: scale(1.08); } }
   .stanza { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -217,12 +308,12 @@
   .vuota { margin: 6px; color: var(--testo-tenue); font-weight: 700; }
   .suggerimento { width: fit-content; margin: 8px auto 0; padding: 3px 10px; border-radius: 999px; background: rgba(40, 26, 16, 0.55); text-align: center; color: #fff; font-weight: 700; font-size: 0.78rem; }
   .carta-carattere {
-    background: linear-gradient(180deg, rgba(34, 52, 112, 0.95), rgba(18, 28, 70, 0.97)); color: #f2f6ff;
-    border: 3px solid #d8e4ff; outline: 3px solid #1a2350; border-radius: 14px; padding: 12px 14px;
+    background: var(--finestra); color: var(--finestra-testo);
+    border: 3px solid var(--finestra-bordo); outline: 3px solid var(--finestra-fuori); border-radius: 14px; padding: 12px 14px;
     animation: pop 0.25s ease-out both;
   }
   .carattere-titolo { font-size: 1.1rem; font-weight: 800; }
-  .carattere-titolo strong { color: #ffe08a; }
+  .carattere-titolo strong { color: var(--finestra-oro); }
   .carta-carattere p { margin: 8px 0; line-height: 1.4; }
   .carta-carattere ul { list-style: none; padding: 0; margin: 0 0 10px; }
   .carta-carattere li { margin: 4px 0; }
@@ -231,9 +322,9 @@
     font-size: 1.2rem; box-shadow: 0 4px 0 var(--legno-scuro);
   }
   .incasso { border-color: #b9862f; background: #fff6d8; }
-  .giallo { color: #ffe08a; }
-  .motivo { color: #ffd0a8; font-weight: 800; }
+  .giallo { color: var(--finestra-oro); }
+  .motivo { color: var(--finestra-oro); font-weight: 800; }
   .borsa { margin: 8px 0 0; font-size: 0.85rem; opacity: 0.85; text-align: right; }
   .bottoni { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
-  .carta-carattere li span { display: inline-block; min-width: 96px; color: #ffe08a; font-weight: 800; }
+  .carta-carattere li span { display: inline-block; min-width: 96px; color: var(--finestra-oro); font-weight: 800; }
 </style>

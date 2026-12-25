@@ -5,6 +5,10 @@
   import * as THREE from 'three';
   import { creaCorvo, espressione, mat, rifinisci } from '../scena/modelli';
   import { CURVA, materiale } from '../scena/ps1';
+  import { conOmbra, disegnaA, ombreATutti, preparaDisegno } from '../scena/nuovo/luce-stanza';
+  import { gestoAli } from '../scena/nuovo/ala-corvo';
+  import { ramoNuovo } from '../scena/nuovo/mobili';
+  import { NUOVO } from '../scena/nuovo/stile';
 
   let { battuta = '', taglia = 230 }: { battuta?: string; taglia?: number } = $props();
   let canvas: HTMLCanvasElement;
@@ -12,6 +16,7 @@
   let renderer: THREE.WebGLRenderer | null = null;
   let parla = 0;
   let salto = 0;
+  let ali = 0; // quanto sono aperte adesso
   let fallito = $state(false);
 
   // nuova battuta: saltello e qualche secondo di chiacchiera
@@ -40,6 +45,7 @@
     controluce.position.set(-3, 2, -3);
     scena.add(controluce);
 
+    if (NUOVO.attivo) { preparaDisegno(renderer); conOmbra(sole, 3); sole.intensity = 3.2; (scena.children[0] as THREE.HemisphereLight).intensity = 1.9; controluce.intensity = 1.6; }
     const corvo = creaCorvo();
     // via il palo e l'ombra del villaggio: qui sta su un ramo
     corvo.gruppo.children.slice(0, 2).forEach((o) => (o.visible = false));
@@ -62,6 +68,7 @@
       f.scale.set(1.3, 0.6, 0.9);
       ramo.add(f);
     }
+    if (NUOVO.attivo) { ramo.clear(); ramo.add(ramoNuovo()); }
     ramo.position.set(0, 1.55, 0);
     scena.add(ramo);
 
@@ -88,7 +95,8 @@
       corvo.testa.rotation.y += (target - corvo.testa.rotation.y) * Math.min(1, dt * 5);
       corvo.testa.rotation.x = parlando ? Math.sin(t * 13) * 0.1 : Math.sin(t * 0.9) * 0.04;
       corvo.testa.rotation.z = Math.sin(t * 0.7) * 0.08 + (parlando ? Math.sin(t * 5) * 0.06 : 0);
-      const battito = parlando ? Math.max(0, Math.sin(t * 9)) * 0.7 : Math.sin(t * 8) * 0.4 * (Math.sin(t * 0.45) > 0.93 ? 1 : 0);
+      ali += (gestoAli(parlando, t) - ali) * Math.min(1, dt * 9);
+      const battito = NUOVO.attivo ? ali : parlando ? Math.max(0, Math.sin(t * 9)) * 0.7 : Math.sin(t * 8) * 0.4 * (Math.sin(t * 0.45) > 0.93 ? 1 : 0);
       corvo.ali[0].rotation.z = -battito;
       corvo.ali[1].rotation.z = battito;
       espressione(corvo.m, parlando ? 'gioia' : 'fiducia');
@@ -98,7 +106,7 @@
       corvo.gruppo.rotation.y = 0.35 + Math.sin(t * 0.3) * 0.08;
       ramo.rotation.z = Math.sin(t * 1.1) * 0.015;
       CURVA.valore = 0;
-      renderer!.render(scena, camera);
+      if (NUOVO.attivo) { ombreATutti(scena); disegnaA(0, () => renderer!.render(scena, camera)); } else renderer!.render(scena, camera);
       CURVA.valore = prima;
     };
     giro();

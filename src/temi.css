@@ -1,0 +1,72 @@
+/* I temi dell'interfaccia: colori e caratteri. Si sceglie con <html data-tema="...">; senza, resta il vestito di sempre. */
+
+/* Le icone nuove (nuovo/strumenti/icone.py) al posto delle emoji del telefono, dovunque compaiano nei testi */
+@font-face {
+  font-family: 'Icone Villaggio';
+  src: url('./dati/icone/icone.ttf') format('truetype');
+  font-display: block;
+  unicode-range: U+2600, U+2601, U+2692, U+2699, U+26C5, U+26C8, U+26CF, U+26F0, U+2709, U+270F, U+2728, U+2744, U+2764, U+2B50, U+1F319, U+1F31E, U+1F324, U+1F327, U+1F329, U+1F32B, U+1F330, U+1F331, U+1F332, U+1F333, U+1F337, U+1F339, U+1F33B, U+1F33C, U+1F343, U+1F344, U+1F34E, U+1F353, U+1F35E, U+1F372, U+1F381, U+1F382, U+1F383, U+1F384, U+1F392, U+1F3A3, U+1F3D4, U+1F3DB, U+1F3E0, U+1F3E1, U+1F41F, U+1F420, U+1F43E, U+1F462, U+1F49C, U+1F49D, U+1F4A7, U+1F4C5, U+1F4C6, U+1F4D4, U+1F4D6, U+1F4D8, U+1F4DA, U+1F4DC, U+1F4F7, U+1F512, U+1F514, U+1F525, U+1F528, U+1F5BC, U+1F5D3, U+1F6A7, U+1F6E0, U+1F956, U+1F95A, U+1F963, U+1F9ED, U+1F9F0, U+1F9FA, U+1FA93, U+1FAA3, U+1FAA7, U+1FAB4, U+FE0F;
+}
+
+/* Bottega di legno: insegne intagliate, miele e terracotta */
+[data-tema='bottega'] {
+  --font: 'Icone Villaggio', 'Nunito Variable', 'Segoe UI', sans-serif; --font-titoli: 'Icone Villaggio', 'Grandstander Variable', var(--font); --peso-titoli: 800;
+  --panna: #fff5e0; --panna-2: #f7e4c0; --carta-2: #f7e4c0; --carta-scura: #e8cf9e;
+  --legno: #a86f42; --legno-scuro: #6d4226; --inchiostro: #4d3020; --testo: #4d3020; --testo-tenue: #8d6b4f;
+  --foglia: #78a24a; --foglia-scura: #57803a; --muschio: #57803a; --brace: #e0703f; --oro: #f0b541; --notte-blu: #4c6a7c; --cielo: #cfe6e4;
+  --evidenza: #ffd98a; --cielo-pagina: linear-gradient(#fdeccb, #f8e6c2 55%, #e6dfa9);
+  --barra: repeating-linear-gradient(178deg, transparent 0 9px, rgba(70, 36, 14, 0.13) 9px 10.5px, transparent 10.5px 17px, rgba(255, 220, 170, 0.08) 17px 18px), linear-gradient(180deg, #ad7244, #8a5631); --barra-bordo: #63391f; --su-barra: #ffe9c6;
+  --finestra: linear-gradient(180deg, rgba(118, 74, 44, 0.97), rgba(88, 53, 31, 0.98)); --finestra-bordo: #e2b57c; --finestra-fuori: #4a2b18;
+  --finestra-testo: #fff2dc; --finestra-tenue: #ecd0aa; --finestra-riga: rgba(255, 219, 168, 0.4); --finestra-voce: rgba(255, 232, 196, 0.1);
+  --finestra-oro: #ffd277; --finestra-si: #cbe69a;
+}
+
+/* Prato in fiore: chiaro e leggero, niente contorni scuri */
+[data-tema='prato'] {
+  --font: 'Icone Villaggio', 'Nunito Variable', 'Segoe UI', sans-serif; --font-titoli: 'Icone Villaggio', 'Fredoka Variable', var(--font); --peso-titoli: 600;
+  --panna: #fffdf7; --panna-2: #eef4df; --carta-2: #eef4df; --carta-scura: #d9e6c2;
+  --legno: #bcd3a0; --legno-scuro: #94b277; --inchiostro: #3f5138; --testo: #3f5138; --testo-tenue: #72836a;
+  --foglia: #5f9f56; --foglia-scura: #47823f; --muschio: #47823f; --brace: #e8697a; --oro: #f6c95a; --notte-blu: #6f86c9; --cielo: #cfeaf5;
+  --evidenza: #ffe59a; --cielo-pagina: linear-gradient(#dff2f8, #f3f8e2 50%, #d5ebba);
+  --barra: #fffdf7; --barra-bordo: #bcd3a0; --su-barra: #5f7556; --insegna: #3f6a38;
+  --finestra: linear-gradient(180deg, rgba(255, 253, 247, 0.98), rgba(240, 247, 226, 0.98)); --finestra-bordo: #bcd3a0; --finestra-fuori: #ffffff;
+  --finestra-testo: #3f5138; --finestra-tenue: #6b7d62; --finestra-riga: rgba(120, 155, 95, 0.45); --finestra-voce: rgba(120, 165, 90, 0.13);
+  --finestra-oro: #b0572e; --finestra-si: #3f7f38; --finestra-pronta: #ffe59a80;
+}
+[data-tema='prato'] nav.barra button.attivo { background: #e6f1d3; color: #3f6a38; }
+[data-tema='prato'] :is(h1, h2, h3) { color: #47823f; }
+[data-tema='prato'] button.leggero { color: #47823f; }
+
+/* Lanterna: blu della sera e luce d'oro */
+[data-tema='lanterna'] {
+  --font: 'Icone Villaggio', 'Nunito Variable', 'Segoe UI', sans-serif; --font-titoli: 'Icone Villaggio', 'Baloo 2 Variable', var(--font); --peso-titoli: 700;
+  --panna: #fdf3e2; --panna-2: #ece1dc; --carta-2: #ece1dc; --carta-scura: #d8cbd2;
+  --legno: #55619a; --legno-scuro: #333c6b; --inchiostro: #2f3663; --testo: #2f3663; --testo-tenue: #6d7199;
+  --foglia: #3f8a80; --foglia-scura: #2f6d65; --muschio: #2f6d65; --brace: #f5b445; --su-brace: #3a2a4d; --oro: #f5b445; --notte-blu: #4a4f93; --cielo: #c9d6f2;
+  --evidenza: #ffd77d; --cielo-pagina: linear-gradient(#bccbee, #dcd3ea 50%, #f6dcc4);
+  --barra: linear-gradient(180deg, #47528a, #363f70); --barra-bordo: #252c55; --su-barra: #dfe3fb;
+  --finestra: linear-gradient(180deg, rgba(60, 68, 122, 0.97), rgba(40, 46, 90, 0.98)); --finestra-bordo: #f3c677; --finestra-fuori: #252c55;
+  --finestra-testo: #fbf4e6; --finestra-tenue: #cfd0ee; --finestra-riga: rgba(243, 198, 119, 0.45); --finestra-voce: rgba(255, 255, 255, 0.08);
+  --finestra-oro: #ffd27a; --finestra-si: #a6e0c4;
+}
+
+/* Quaderno: carta, matite colorate e scrittura a mano, come il diario */
+[data-tema='quaderno'] {
+  --font: 'Icone Villaggio', 'Delius', 'Nunito Variable', sans-serif; --font-titoli: 'Icone Villaggio', 'Mali', var(--font); --peso-titoli: 700;
+  --panna: #fffcf3; --panna-2: #f3ecdb; --carta-2: #f3ecdb; --carta-scura: #e2d6bd;
+  --legno: #6f6257; --legno-scuro: #cbbda6; --inchiostro: #453c36; --testo: #453c36; --testo-tenue: #7c7066;
+  --foglia: #5c9a86; --foglia-scura: #437a69; --muschio: #437a69; --brace: #d9695a; --oro: #ecc15b; --notte-blu: #5c7bab; --cielo: #cfe3ea;
+  --evidenza: #ffe79c; --cielo-pagina: linear-gradient(90deg, transparent 34px, #e58a7c55 34px 36px, transparent 36px), repeating-linear-gradient(#fbf6e8 0 29px, #a9c3d466 29px 30px);
+  --bordo: 2px solid var(--legno); --barra: #fffcf3; --barra-bordo: #6f6257; --su-barra: #6b6057; --insegna: #453c36;
+  --finestra: linear-gradient(180deg, rgba(255, 252, 243, 0.98), rgba(247, 240, 222, 0.98)); --finestra-bordo: #6f6257; --finestra-fuori: #fffcf3;
+  --finestra-testo: #453c36; --finestra-tenue: #7c7066; --finestra-riga: rgba(111, 98, 87, 0.4); --finestra-voce: rgba(111, 98, 87, 0.07);
+  --finestra-oro: #b34a3c; --finestra-si: #437a69; --finestra-pronta: #ffe79c80;
+}
+[data-tema='quaderno'] nav.barra button.attivo { background: #ffe79c; color: #453c36; }
+[data-tema='quaderno'] :is(h1, h2, h3) { color: #453c36; }
+[data-tema='quaderno'] button.leggero { color: #437a69; }
+
+/* i cerchi bianchi dello sfondo di sempre qui non servono */
+[data-tema] #app { background: var(--cielo-pagina); }
+[data-tema='lanterna'] .data-pagina { color: #a8641c; }
+[data-tema='prato'] .tavola, [data-tema='quaderno'] .tavola { text-shadow: none; }

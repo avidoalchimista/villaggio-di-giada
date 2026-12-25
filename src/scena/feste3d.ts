@@ -4,6 +4,8 @@
 // davanti alle porte e, quando c'è la neve, un pupazzo. Capodanno: fuochi d'artificio la sera. Befana: le calze.
 // Le altre feste: festoni, coriandoli, cuori, mimose, uova, bandierine, lanterne, zucche, castagnata.
 import * as THREE from 'three';
+import { abeteVero } from './nuovo/luoghi';
+import { NUOVO } from './nuovo/stile';
 import type { IdFesta } from '../lib/feste';
 import { contorno, materiale, spriteTesto, texture } from './ps1';
 import { festone, lanternaDiCarta, puntoLuce, striscione } from './festa';
@@ -52,6 +54,7 @@ function raggioAbete(y: number): number {
 }
 
 function abete(): THREE.Group {
+  if (NUOVO.attivo) return abeteVero(PALCHI);
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.17, 0.22, 0.6, 10), mat('#7a4a2a'), 0, 0.3, 0));
   for (const [i, [R, y0, h]] of PALCHI.entries()) {

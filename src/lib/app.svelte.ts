@@ -1,4 +1,5 @@
 // Stato dell'app (Svelte 5) e operazioni principali.
+import { salvaInterno, type InternoArredato } from './interni';
 import diz from '../dati/dizionario.json';
 import { analizza, preparaDizionario, type VoceDizionario } from './analisi';
 import { creaCopia, migra, type FileCopia } from './copia';
@@ -199,6 +200,13 @@ export async function escursioneFatta(voce: string, luogo: string, animale: stri
 export async function scegliCompagno(id: string) {
   if (!app.stato) return;
   app.stato.compagno = id;
+  await salvaStato();
+}
+
+/** Giada ha arredato una casa da dentro (vedi interni.ts). */
+export async function salvaInternoQui(chi: string, d: InternoArredato) {
+  if (!app.stato) return;
+  salvaInterno(app.stato, chi, d);
   await salvaStato();
 }
 

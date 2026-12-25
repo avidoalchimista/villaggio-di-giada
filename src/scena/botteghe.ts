@@ -6,8 +6,10 @@ import * as THREE from 'three';
 import { defMestiere, type DefMestiere } from '../lib/mestieri';
 import { creaFiore, creaLanterna, creaPino, geo, mat, mesh, unisciPezzi, varia } from './modelli';
 import { contorno, ombra, strisce, texture } from './ps1';
+import { NUOVO } from './nuovo/stile';
+import { attrezzoNuovo, bancoNuovo, tavoloNuovo } from './nuovo/attrezzi';
 
-const legno = () => mat('#ffffff', { map: texture(64, (c, l) => { c.fillStyle = '#c4935e'; c.fillRect(0, 0, l, l); c.fillStyle = '#a87a48'; for (let y = 0; y < l; y += 16) c.fillRect(0, y, l, 3); }) });
+const legno = () => NUOVO.attivo ? mat('#b07d4c') : mat('#ffffff', { map: texture(64, (c, l) => { c.fillStyle = '#c4935e'; c.fillRect(0, 0, l, l); c.fillStyle = '#a87a48'; for (let y = 0; y < l; y += 16) c.fillRect(0, y, l, 3); }) });
 const scuro = () => mat('#7a5232');
 const ferro = () => mat('#6a6a76', { rim: 0.6 });
 const add = (g: THREE.Object3D, o: THREE.Object3D, x = 0, y = 0, z = 0) => { o.position.set(x, y, z); g.add(o); return o; };
@@ -58,6 +60,7 @@ export function creaInsegnaMestiere(mestiere: string): THREE.Group {
 function creaBancone(d: DefMestiere): THREE.Group {
   const g = new THREE.Group();
   g.add(ombra(0.8));
+  if (NUOVO.attivo) { g.add(bancoNuovo(varia(d.colore, 0, 0.05), ...d.tenda!)); merce(d.id, g); return g; }
   const l = legno();
   add(g, mesh(geo.scatola(1.2, 0.7, 0.5), l), 0, 0.35, 0);
   add(g, mesh(geo.scatola(1.3, 0.06, 0.6), mat(varia(d.colore, 0, 0.25))), 0, 0.73, 0);
@@ -150,6 +153,8 @@ export function creaBici(colore = '#3a5aa8', conContorno = true): THREE.Group {
 
 /** Un attrezzo (o una cosa del mestiere) da mettere fuori dalla porta. */
 export function creaAttrezzo(id: string, d?: DefMestiere): THREE.Group {
+  const bello = NUOVO.attivo ? attrezzoNuovo(id, d) : null;
+  if (bello) return bello;
   const g = new THREE.Group();
   const col = d?.colore ?? '#8a5a36';
   switch (id) {
@@ -577,6 +582,11 @@ export const POSTO_POSTAZIONE = (z: number): [number, number, number] => [2.3, z
 /** La pedana di assi sotto la postazione: così si vede che lì si lavora. */
 function creaPedana(): THREE.Group {
   const g = new THREE.Group();
+  g.userData.pavimento = [0.95, 0.775];
+  if (NUOVO.attivo) { // assi vere, una accanto all'altra, appena storte
+    for (let i = 0; i < 9; i++) add(g, mesh(geo.scatola(0.2, 0.05, 1.5 + ((i * 7) % 4) * 0.03), legno()), -0.84 + i * 0.21, 0.022 + (i % 3) * 0.004, 0).rotation.y = ((i * 5) % 3 - 1) * 0.008;
+    return g;
+  }
   const assi = mat('#ffffff', { map: texture(64, (c, l) => { c.fillStyle = '#b8895a'; c.fillRect(0, 0, l, l); c.fillStyle = '#9a6e44'; for (let x = 0; x < l; x += 13) c.fillRect(x, 0, 2, l); c.fillStyle = '#c99a68'; c.fillRect(20, 10, 6, 3); c.fillRect(44, 40, 5, 3); }) });
   const p = add(g, mesh(geo.scatola(1.9, 0.05, 1.55), assi), 0, 0.025, 0);
   p.userData.senzaContorno = true;
@@ -585,6 +595,7 @@ function creaPedana(): THREE.Group {
 
 /** Un tavolo da lavoro di legno: piano a altezza `h`, quattro gambe. Le cose sopra si appoggiano a y = h. */
 function tavolo(g: THREE.Group, w = 1.15, h = 0.7, p = 0.55, piano?: THREE.Material) {
+  if (NUOVO.attivo) { g.add(tavoloNuovo(w, h, p, piano ? '#' + (piano as THREE.MeshToonMaterial).color.getHexString() : null)); return; }
   add(g, mesh(geo.scatola(w, 0.07, p), piano ?? legno()), 0, h - 0.035, 0);
   for (const x of [-w / 2 + 0.07, w / 2 - 0.07]) for (const z of [-p / 2 + 0.07, p / 2 - 0.07]) add(g, mesh(geo.scatola(0.07, h - 0.07, 0.07), scuro()), x, (h - 0.07) / 2, z);
   // la traversa in basso, con qualche attrezzo appoggiato
@@ -604,6 +615,7 @@ export function creaPostazione(id: string, d: DefMestiere): THREE.Group {
   const sopra = (o: THREE.Object3D, x = 0, z = 0, y = h) => add(g, o, x, y, z);
   switch (id) {
     case 'incudine': {
+      if (NUOVO.attivo) { g.add(attrezzoNuovo('post-incudine', d)!); g.userData.sta = [0, -0.6, 0]; break; }
       // l'incudine sul ceppo, il ferro rovente sopra, il secchio d'acqua per raffreddarlo
       add(g, mesh(geo.cil(0.24, 0.28, 0.45, 10), mat('#8a5a36')), 0, 0.22, 0);
       add(g, mesh(geo.scatola(0.62, 0.16, 0.26), ferro()), 0, 0.53, 0);
@@ -640,6 +652,7 @@ export function creaPostazione(id: string, d: DefMestiere): THREE.Group {
       break;
     }
     case 'ceppo': {
+      if (NUOVO.attivo) { g.add(attrezzoNuovo('post-ceppo', d)!); g.userData.sta = [0, -0.6, 0]; break; }
       // il ceppo con il pezzo da spaccare sopra, e la legna già spaccata intorno
       add(g, mesh(geo.cil(0.3, 0.33, 0.42, 10), mat('#8a5a36')), 0, 0.21, 0);
       add(g, mesh(geo.cil(0.27, 0.27, 0.02, 10), mat('#e8c890')), 0, 0.43, 0);

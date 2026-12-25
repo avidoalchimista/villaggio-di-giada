@@ -106,7 +106,8 @@
     top: -18px;
     left: 18px;
     background: var(--foglia);
-    color: #fff;
+    font-family: var(--font-titoli);
+    color: var(--su-foglia);
     font-weight: 800;
     padding: 4px 16px;
     border-radius: 999px;
@@ -116,7 +117,7 @@
     letter-spacing: 0.02em;
     box-shadow: 0 3px 0 var(--legno-scuro);
   }
-  .nome.corvo { background: var(--notte-blu); }
+  .nome.corvo { background: var(--notte-blu); color: #fff; }
   p { margin: 0; font-size: 1.12rem; line-height: 1.45; font-weight: 600; color: var(--inchiostro); min-height: 3em; }
   .resto { visibility: hidden; }
   .freccia { position: absolute; right: 18px; bottom: 6px; color: var(--brace); animation: rimbalza 0.7s infinite; font-size: 0.9rem; }

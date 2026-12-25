@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { NUOVO } from '../scena/nuovo/stile';
   // Le icone del villaggio, disegnate tutte nello stesso modo (come gli adesivi dei giochi "cozy"):
   // forme piene e tonde, pochi colori caldi, contorno marrone spesso. Si leggono anche piccole,
   // e sono uguali su ogni telefono (le emoji invece cambiano da Android a iPhone).
@@ -6,12 +7,18 @@
     | 'villaggio' | 'diario' | 'storia' | 'percorso' | 'altro'
     | 'costruisci' | 'arreda' | 'funghi' | 'gita' | 'piedi' | 'vola' | 'stella'
     | 'sposta' | 'accetta' | 'sentiero' | 'pala' | 'acqua' | 'fila' | 'aiuole' | 'cose' | 'castagna' | 'lucchetto';
+  // Con l'aspetto nuovo: le fotografie degli oggetti veri del villaggio (nuovo/icone.ts)
+  const FOTO = import.meta.glob<string>('../dati/icone/*.webp', { eager: true, query: '?url', import: 'default' });
+  export const foto = (nome: string): string | undefined => (NUOVO.attivo ? FOTO[`../dati/icone/${nome}.webp`] : undefined);
 </script>
 
 <script lang="ts">
   let { nome, taglia = 28 }: { nome: NomeIcona; taglia?: number } = $props();
 </script>
 
+{#if foto(nome)}
+<img class="icona vera" src={foto(nome)} width={taglia * 1.16} height={taglia * 1.16} alt="" aria-hidden="true" draggable="false" />
+{:else}
 <svg class="icona" width={taglia} height={taglia} viewBox="0 0 24 24" aria-hidden="true"
   stroke="#3b2616" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
   {#if nome === 'villaggio'}
@@ -116,7 +123,9 @@
     <circle cx="12" cy="15" r="1.4" fill="#3b2616" stroke="none" />
   {/if}
 </svg>
+{/if}
 
 <style>
   .icona { display: block; flex: none; overflow: visible; filter: drop-shadow(0 1.5px 0 rgba(59, 38, 22, 0.25)); }
+  .vera { filter: drop-shadow(0 1.5px 1.5px rgba(30, 24, 40, 0.35)); }
 </style>

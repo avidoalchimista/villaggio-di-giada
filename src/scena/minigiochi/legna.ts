@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { colpoLegna } from '../../lib/minigiochi';
 import { mat, mesh } from '../modelli';
 import { contorno, ombra } from '../ps1';
+import { NUOVO } from '../nuovo/stile';
+import { attrezzoNuovo } from '../nuovo/attrezzi';
 import { Palco } from './palco';
 
 const CIOCCHI = 6;
@@ -37,7 +39,8 @@ export class Legna extends Palco {
     ceppo.children[1].position.y = ALTO_CEPPO / 2;
     const anelli = mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.02, 14), mat('#e8c890'), 0, ALTO_CEPPO + 0.005, 0);
     ceppo.add(anelli);
-    this.scene.add(contorno(ceppo));
+    if (NUOVO.attivo) { const c = attrezzoNuovo('ceppo-grande')!; c.add(ombra(0.6)); this.scene.add(c); }
+    else this.scene.add(contorno(ceppo));
     this.catasta.position.set(1.05, 0, -0.2);
     this.scene.add(this.catasta);
     this.animale(0, -0.62, 0);

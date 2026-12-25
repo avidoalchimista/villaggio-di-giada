@@ -10,6 +10,7 @@ import { emozioneDellaPagina, REGOLE } from '../lib/gioco';
 import { defMestiere, virtuMestiere, type DefMestiere } from '../lib/mestieri';
 import { creaBici, creaMoto, creaVasiFuori, trovaPostazione } from './botteghe';
 import { geometriaVaso } from './minigiochi/tornio';
+import { gestoAli } from './nuovo/ala-corvo';
 import { CastoroInScena } from './castoro';
 import { animaCostruzioneNuova, COSTRUZIONI_NUOVE, creaCostruzioneNuova, creaPezzoFila, fantasma, USO_COSTRUZIONE } from './esterni';
 import { altezzaTerreno, arredoVuoto, conAcqua, FILA, pezziFila, type TipoFila, fasePianta, LATO_TERRENO, LIVELLO_ACQUA, N_TERRENO, PASSO_TERRENO, spazioTolto, toltoAncora, LATO_SENTIERO, CELLA, PIANTE, PREZZI, type Arredo, type Posto } from '../lib/arredo';
@@ -24,6 +25,14 @@ import {
 import { CURVA, GUSCI, NEVE, materiale, materialeTerreno, spriteTesto } from './ps1';
 import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
+import { Erba, materialeTerrenoNuovo } from './nuovo/prato';
+import { LuciSera, type Sorgente } from './nuovo/luci';
+import { Istanze } from './nuovo/verde';
+import { peloLontano } from './nuovo/animale';
+import { NUOVO } from './nuovo/stile';
+import { U } from './nuovo/luce';
+import { Sciolti } from './nuovo/sciolti';
+import { Finale, luceNuova } from './nuovo/finale';
 import { albaConNebbiolina, Atmosfera, EFFETTI, GRAFICA, Raggi, seraDiLucine } from './effetti';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -281,6 +290,14 @@ export class Scena {
   private composer: EffectComposer | null = null;
   private bagliore: UnrealBloomPass | null = null;
   private miniatura: ShaderPass[] = [];
+  /** l'aspetto nuovo: colori, sfocatura e alone in un passaggio solo (vedi nuovo/finale.ts) */
+  private finale: Finale | null = null;
+  private erba: Erba | null = null;
+  /** la palla, il gomitolo, le pigne: rotolano e rimbalzano (solo aspetto nuovo) */
+  private sciolti: Sciolti | null = null;
+  private luciSera: LuciSera | null = null;
+  private sorgenti: Sorgente[] = [];
+  private istanze: Istanze | null = null;
   private raggi = new Raggi();
   private atmosfera = new Atmosfera();
   /** com'è la luce adesso (la calcola luceDelGiorno) */
@@ -350,6 +367,7 @@ export class Scena {
   private angoloDita = 0;
   private raf = 0;
   private corvoParla = 0;
+  private corvoAli = 0; // quanto sono aperte adesso
   private effimeri: { o: THREE.Object3D; vita: number; vel: THREE.Vector3 }[] = [];
   private resizeObs: ResizeObserver;
   onTocco: (b: Bersaglio) => void = () => {};
@@ -444,7 +462,8 @@ export class Scena {
     this.sole.shadow.camera.near = 1;
     this.sole.shadow.camera.far = 80;
 
-    if (GRAFICA.piena) this.preparaEffetti();
+    if (NUOVO.attivo) { this.finale = new Finale(this.renderer, this.scene, this.camera, GRAFICA.piena); this.composer = this.finale.composer; }
+    else if (GRAFICA.piena) this.preparaEffetti();
     this.scene.add(this.raggi.gruppo, this.atmosfera.gruppo);
 
     this.costruisciFissi();
@@ -491,7 +510,7 @@ export class Scena {
 
   private costruisciFissi() {
     // suolo: erba e terra mescolate in coordinate del mondo (niente piastrelle che si ripetono)
-    this.matTerreno = materialeTerreno();
+    this.matTerreno = NUOVO.attivo ? materialeTerrenoNuovo() : materialeTerreno();
     terrenoMuse(this.matTerreno); // PROVA (?muse): prato e sentieri dipinti da Muse
     // il prato lontano (quadri da 2,5 m) ha un buco in mezzo: lì c'è il terreno che Giada modella con la pala
     // (un vertice ogni mezzo metro), così si possono scavare laghetti e alzare montagnole
@@ -512,6 +531,7 @@ export class Scena {
     this.terreno = new THREE.Mesh(new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, N_TERRENO, N_TERRENO), this.matTerreno);
     this.terreno.rotation.x = -Math.PI / 2;
     this.scene.add(this.terreno);
+    if (NUOVO.attivo) { this.erba = new Erba(GRAFICA.piena); this.scene.add(this.erba.mesh); this.sciolti = new Sciolti([['palla', 2.9, 3.4], ['gomitolo', -2.6, 3.1], ['pigna', 5.2, -3.4], ['pigna', 5.6, -3.1], ['pigna', -6.2, 2.2], ['pigna', -5.1, -5.4], ['pigna', 3.3, 7.6]]); this.scene.add(this.sciolti.gruppo); this.istanze = new Istanze(); this.scene.add(this.istanze.gruppo); this.luciSera = new LuciSera(this.scene, GRAFICA.piena ? 4 : 2); }
     // l'acqua dei laghetti scavati: un velo appena sotto il prato, si vede solo dove il terreno è più basso
     this.acquaScavata = new THREE.Mesh(
       new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, 60, 60),
@@ -557,7 +577,8 @@ export class Scena {
     pomello.position.set(0.08, 0, 0.02);
     porticina.add(pomello);
     porticina.scale.y = 1.25;
-    porticina.position.set(Math.sin(0.6) * 0.235, 0.17, Math.cos(0.6) * 0.235);
+    const fuori = NUOVO.attivo ? 0.215 : 0.235;
+    porticina.position.set(Math.sin(0.6) * fuori, 0.17, Math.cos(0.6) * fuori);
     porticina.rotation.y = 0.6;
     grande.add(porticina);
 
@@ -757,7 +778,7 @@ export class Scena {
     };
     // (prima era tutto troppo fitto: meno fiori e ciuffi sparsi, così c'è spazio per arredare)
     metti(Math.round(area * 0.11), (i) => { const f = creaFiore(colori[i % colori.length]); f.scale.setScalar(1 + (i % 3) * 0.2); return f; }, 1);
-    metti(Math.round(area * (MUSE.attivo ? 0.2 : 0.06)), (i) => creaCiuffo(0.9 + (i % 4) * 0.2), 2); // nella prova di Muse il prato è più folto
+    metti(Math.round(area * (MUSE.attivo || NUOVO.attivo ? 0.2 : 0.06)), (i) => creaCiuffo(0.9 + (i % 4) * 0.2), 2); // nella prova di Muse il prato è più folto
     metti(Math.round(area * 0.025), (i) => creaCespuglio(0.8 + (i % 3) * 0.25, i), 3, 5);
     metti(Math.round(area * 0.02), (i) => creaFungo(1 + (i % 3) * 0.4), 4, 4);
     metti(Math.round(area * 0.012), () => creaTronco(), 5, 6);
@@ -1586,6 +1607,16 @@ export class Scena {
     const box = new THREE.Box3().setFromObject(testa);
     const cima = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - (box.max.y - box.min.y) * 0.08, (box.min.z + box.max.z) / 2);
     testa.worldToLocal(cima);
+    if (NUOVO.attivo) { // conta solo quello che sta in mezzo alla testa: corna e orecchie non alzano il cappellino
+      const inv = testa.matrixWorld.clone().invert(), v = new THREE.Vector3(), m = new THREE.Matrix4(); let y = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const guarda = (min: number) => testa.traverse((o) => {
+        const p = o instanceof THREE.Mesh && o.visible ? (o.geometry as THREE.BufferGeometry).attributes.position : null; if (!p) return;
+        m.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(m); if (Math.abs(v.x) > 0.07) continue; if (min === -Infinity) y = Math.max(y, v.y); else if (v.y > min) { z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+      });
+      guarda(-Infinity);
+      if (y > -Infinity) { guarda(y - 0.05); cima.set(0, y - 0.03, (z0 + z1) / 2); }
+    }
     const c = tipo === 'compleanno' ? cappellinoDiFesta(hash(ab.dati.id)) : cappelloDiFesta(tipo, hash(ab.dati.id));
     c.position.copy(cima);
     c.raycast = () => {};
@@ -2292,6 +2323,7 @@ export class Scena {
       ...[...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => a.m.gruppo), this.castoro.gruppo, this.sentieri.gruppo, ...(this.scintilla ? [this.scintilla] : []),
     ];
     const hit = ray.intersectObjects(candidati, true)[0];
+    if (this.sciolti?.colpo(ray.ray, hit?.distance ?? Infinity)) return; // un colpetto alla palla
     if (!hit) return;
     let o: THREE.Object3D | null = hit.object;
     while (o && !o.userData.bersaglio) o = o.parent;
@@ -2446,6 +2478,7 @@ export class Scena {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
+    this.finale?.misura(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 0.8 ? 50 : 38;
     this.camera.updateProjectionMatrix();
@@ -2516,6 +2549,7 @@ export class Scena {
     const notte = 1 - giorno;
     this.buio = notte;
     for (const l of this.lanterne) (l.material as THREE.MeshToonMaterial).emissiveIntensity = 0.25 + notte * 2.2;
+    if (NUOVO.attivo) luceNuova({ sole: this.sole, ambiente: this.ambiente, direzione: this.direzioneSole, cielo, giorno, tramonto: Math.max(0, tramonto), coperto, finale: this.finale });
     accendiFinestre(notte);
     (this.lucciole.material as THREE.PointsMaterial).opacity = Math.max(0, notte - 0.3);
   }
@@ -2609,6 +2643,7 @@ export class Scena {
 
     for (const ab of this.abitanti.values()) { this.muovi(ab, dt, t); this.viva(ab, dt, t); }
     this.fisica(dt);
+    if (this.sciolti) this.rotolano(dt);
 
     for (const u of this.uova.values()) {
       if (u === this.schiusaIn?.uovo) continue;
@@ -2621,7 +2656,8 @@ export class Scena {
     this.corvoParla = Math.max(0, this.corvoParla - dt);
     this.corvo.testa.rotation.y = Math.sin(t * 0.6) * 0.5 + (parla ? Math.sin(t * 12) * 0.08 : 0);
     this.corvo.testa.rotation.x = parla ? Math.sin(t * 14) * 0.12 : 0;
-    const battito = parla ? Math.sin(t * 16) * 0.6 : Math.sin(t * 9) * 0.5 * (Math.sin(t * 0.5) > 0.95 ? 1 : 0);
+    if (NUOVO.attivo) this.corvoAli += (gestoAli(parla, t) - this.corvoAli) * Math.min(1, dt * 9);
+    const battito = NUOVO.attivo ? this.corvoAli : parla ? Math.sin(t * 16) * 0.6 : Math.sin(t * 9) * 0.5 * (Math.sin(t * 0.5) > 0.95 ? 1 : 0);
     this.corvo.ali[0].rotation.z = -Math.abs(battito);
     this.corvo.ali[1].rotation.z = Math.abs(battito);
     espressione(this.corvo.m, parla ? 'gioia' : 'neutro');
@@ -2763,6 +2799,7 @@ export class Scena {
 
     if (++this.contaFotogrammi % 12 === 0) this.contorniLontani();
     if (this.contaFotogrammi % 60 === 2) this.segnaOmbre();
+    if (this.istanze) this.natura(dt);
     this.seguiSole(cin);
     // le ombre si ridisegnano un fotogramma sì e uno no (uno su tre se il telefono fatica): non si nota e costa la metà
     this.renderer.shadowMap.needsUpdate = this.contaFotogrammi % (this.qualita.scala <= this.qualita.min ? 3 : 2) === 0;
@@ -3520,6 +3557,22 @@ export class Scena {
   }
 
   /** Dopo che tutti si sono mossi: nessuno resta dentro le cose o addosso agli altri, e chi si incastra si ferma. */
+  private rotolano(dt: number) {
+    const s = this.sciolti!, passanti = [...this.abitanti.values()].filter((a) => a.m.gruppo.visible && !a.inCasa).map((a) => { const p = a.m.gruppo.position, m = this.misuraAnimale(a); return s.passante(a.dati.id, p.x, p.z, m.r, p.y + m.alta, dt); });
+    if (this.aPiedi) passanti.push(s.passante('giada', this.camera.position.x, this.camera.position.z, 0.3, 1.5, dt));
+    const lg = this.strutture.get('laghetto'), cr = lg ? Math.cos(lg.rotation.y) : 1, sr = lg ? Math.sin(lg.rotation.y) : 0, terreno = this.arredo.terreno;
+    s.passo(dt, passanti, {
+      terra: (x, z) => altezzaTerreno(terreno, x, z), cose: (x, z) => this.vicine(x, z), confine: this.fuoriDa,
+      lago: (x, z) => {
+        if (lg) {
+          const X = x - lg.position.x, Z = z - lg.position.z, a = X * cr - Z * sr, b = X * sr + Z * cr, f = fuoriDalLago(a, b, 1);
+          if (f) { const dx = f[0] - a, dz = f[1] - b, l = Math.hypot(dx, dz) || 1; return { x: (dx * cr + dz * sr) / l, z: (-dx * sr + dz * cr) / l, y: 0.03 }; }
+        }
+        return terreno && altezzaTerreno(terreno, x, z) < LIVELLO_ACQUA ? { x: 0, z: 0, y: LIVELLO_ACQUA } : null;
+      },
+    });
+  }
+
   private fisica(dt: number) {
     this.ostacoliTra -= dt;
     if (this.ostacoliTra <= 0) {
@@ -4917,6 +4970,48 @@ export class Scena {
    * Durante il primo piano (schiusa, "mentre eri via") niente deve stare tra la telecamera
    * e quello che si guarda: alberi, case e animali di passaggio si tolgono di mezzo finché dura.
    */
+  private trovaLampade(): Sorgente[] {
+    const v = new THREE.Vector3(), out: Sorgente[] = [];
+    const metti = (o: THREE.Object3D, forza: number, colore: string) => { v.applyMatrix4(o.matrixWorld); out.push({ x: v.x, y: v.y, z: v.z, forza, colore }); };
+    for (const l of this.lanterne) { v.set(0, 0, 0); metti(l, 5, '#ffb35c'); }
+    for (const b of this.botteghe.values()) if (b.visible) { v.set(0, 1.25, 2.2); metti(b, 6, '#ffb868'); }
+    for (const o of this.oggetti.values()) { const l = o.getObjectByName('luce'); if (l) { v.set(0, 0, 0); metti(l, 5, '#ffb35c'); } }
+    const falo = this.strutture.get('falo'); if (falo) { v.set(0, 0.7, 0); metti(falo, 10, '#ff8a3c'); }
+    return out;
+  }
+
+  /** I pavimenti davanti alle case (ghiaia, pedane di assi): lì sotto non cresce l'erba. */
+  private pavimenti(): Impronta[] {
+    const out: Impronta[] = [];
+    for (const b of this.botteghe.values()) b.traverse((o) => {
+      const p = o.userData.pavimento as [number, number] | undefined; if (!p) return;
+      // (il fondo del giardinetto è sdraiato: il giro che conta è quello della casa)
+      const w = postoNelMondo(o), rot = o instanceof THREE.Mesh ? postoNelMondo(o.parent!).rot : w.rot;
+      out.push({ tipo: 'scatola', x: w.x, z: w.z, hx: p[0] * w.scala, hz: p[1] * w.scala, rot, nome: 'pavimento', soloPosto: true });
+    });
+    return out;
+  }
+
+  /** La natura nuova: piante disegnate a gruppi, erba che segue la vista e si piega sotto chi cammina. */
+  private natura(dt: number) {
+    if (this.contaFotogrammi % 20 === 1) {
+      this.istanze!.raccogli(this.scene);
+      const alberi = [...this.bosco.children.filter((c) => c.visible && c.userData.cosa !== 'piccolo').map((c) => ({ x: c.position.x, z: c.position.z, r: c.userData.cosa === 'albero' ? 0.95 * c.scale.x : 0.7 })),
+        { x: this.grande!.position.x, z: this.grande!.position.z, r: 1.3 }, { x: this.castagno.position.x, z: this.castagno.position.z, r: 1.5 }];
+      const lago = this.strutture.get('laghetto');
+      const w = lago ? { x: lago.position.x, z: lago.position.z, c: Math.cos(lago.rotation.y), s: Math.sin(lago.rotation.y) } : null;
+      this.erba!.aggiorna(this.arredo, this.chiaveTerreno, [...this.improntePiazzate(true).filter((i) => i.nome !== 'c:laghetto'), ...this.pavimenti(), ...this.sentieri.perTerra()], alberi,
+        w ? (x, z) => { const dx = x - w.x, dz = z - w.z; return fuoriDalLago(dx * w.c - dz * w.s, dx * w.s + dz * w.c, 1.13) ? -1 : 1; } : null);
+    }
+    this.istanze!.passo(this.scene, this.camera);
+    // la sera le lampade più vicine fanno luce davvero: lampioni, porte di casa, falò
+    if (this.buio > 0.2 && (this.contaFotogrammi % 40 === 1 || !this.sorgenti.length)) this.sorgenti = this.trovaLampade();
+    this.luciSera!.passo(this.sorgenti, this.buio, this.guardaCam.x, this.guardaCam.z, dt);
+    for (const ab of this.abitanti.values()) if (ab.m.vivo.nuovo) peloLontano(ab.m.vivo.nuovo, ab.m.gruppo.position.distanceTo(this.camera.position));
+    const c = this.guardaCam, p = this.camera.position, k = this.aPiedi ? 0.4 : 0.2;
+    this.erba!.passo(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, [...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => ({ x: a.m.gruppo.position.x, z: a.m.gruppo.position.z, r: 0.42 })).concat(this.sciolti!.passaggi()));
+  }
+
   private liberaVista(bersaglio?: THREE.Object3D) {
     if (!bersaglio) return;
     const cam = this.posCam;
@@ -5244,6 +5339,7 @@ export class Scena {
     const { giorno, tramonto, coperto, ora } = this.luce;
     const sereno = 1 - coperto;
     EFFETTI.tempo = t;
+    U.uT.value = t;
     EFFETTI.vento = 1 + vento * 1.6;
     EFFETTI.luceFoglie = GRAFICA.piena ? 0.32 * giorno * sereno : 0;
     EFFETTI.luceAcqua = 0.35 + 0.65 * giorno * sereno;

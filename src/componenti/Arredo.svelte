@@ -419,7 +419,7 @@
   .fatto { padding: 8px 18px; }
   .annulla { padding: 8px 14px; }
   .annulla:disabled { opacity: 0.5; }
-  .materiale.fila { background: rgba(255, 255, 255, 0.14); text-shadow: none; }
+  .materiale.fila { background: var(--finestra-voce); text-shadow: none; }
   .materiale .prezzo { font-size: 0.75rem; }
   .sotto { position: absolute; left: 10px; right: 10px; bottom: calc(80px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
   .nuvoletta {
@@ -428,23 +428,23 @@
     animation: entra 0.25s ease-out both;
   }
   .finestra {
-    background: linear-gradient(180deg, rgba(34, 52, 112, 0.94), rgba(18, 28, 70, 0.96));
-    border: 3px solid #d8e4ff; outline: 3px solid #1a2350; border-radius: 14px; color: #f2f6ff;
+    background: var(--finestra);
+    border: 3px solid var(--finestra-bordo); outline: 3px solid var(--finestra-fuori); border-radius: 14px; color: var(--finestra-testo);
     padding: 10px 12px 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); max-height: 62dvh;
     display: flex; flex-direction: column; animation: entra 0.22s ease-out both;
   }
   .finestra.compatta { padding: 8px 10px; }
   @keyframes entra { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
-  .testata { display: flex; justify-content: space-between; font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid rgba(216, 228, 255, 0.4); padding-bottom: 6px; margin-bottom: 8px; }
-  .sottotitolo { font-weight: 900; letter-spacing: 0.08em; font-size: 0.85rem; margin: 10px 0 4px; color: #ffe08a; }
-  .aiuto { font-size: 0.85rem; color: #dbe3ff; margin: 2px 2px 6px; }
+  .testata { display: flex; justify-content: space-between; font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid var(--finestra-riga); padding-bottom: 6px; margin-bottom: 8px; }
+  .sottotitolo { font-weight: 900; letter-spacing: 0.08em; font-size: 0.85rem; margin: 10px 0 4px; color: var(--finestra-oro); }
+  .aiuto { font-size: 0.85rem; color: var(--finestra-tenue); margin: 2px 2px 6px; }
   .riga { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .mini {
-    padding: 7px 10px; border-radius: 10px; font-size: 0.85rem; background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(216, 228, 255, 0.5);
-    color: #fff; box-shadow: none; text-shadow: none;
+    padding: 7px 10px; border-radius: 10px; font-size: 0.85rem; background: var(--finestra-voce); border: 2px solid var(--finestra-riga);
+    color: var(--finestra-testo); box-shadow: none; text-shadow: none;
   }
   .mini:disabled { opacity: 0.45; }
-  .mini.conferma { background: #ffe08a; color: #4a2c0a; border-color: #ffe08a; font-weight: 800; }
+  .mini.conferma { background: var(--evidenza); color: #4a2c0a; border-color: var(--finestra-oro); font-weight: 800; }
   .riga-aiuto { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
   .riga-aiuto .aiuto { flex: 1; }
   .mini.esci { flex: none; background: #f0814f; border-color: #ffd7c2; font-weight: 800; white-space: nowrap; }
@@ -452,29 +452,29 @@
   .materiali { margin-top: 2px; }
   .materiale { padding: 6px 10px; border-radius: 10px; font-size: 0.82rem; color: #fff; border: 3px solid transparent; box-shadow: none; text-shadow: 0 1px 2px #0008; }
   .materiale.gomma { background: #ececec; color: #333; text-shadow: none; }
-  .materiale.attivo { border-color: #ffe08a; transform: scale(1.06); }
+  .materiale.attivo { border-color: var(--finestra-oro); transform: scale(1.06); }
   .strumenti { display: flex; gap: 4px; background: var(--panna); border: 3px solid var(--legno); border-radius: 18px; padding: 4px; box-shadow: 0 4px 0 var(--legno-scuro); }
   .strumento {
     flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 1px; border-radius: 12px; white-space: nowrap;
     background: transparent; color: var(--inchiostro); font-size: 0.66rem; font-weight: 800; box-shadow: none; border: none; text-shadow: none;
   }
-  .strumento.attivo { background: #ffe08a; }
+  .strumento.attivo { background: var(--evidenza); }
   .posti { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .posto { background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .posto { background: var(--finestra-voce); border-radius: 10px; padding: 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .grande { font-size: 1.6rem; }
   .nome { font-weight: 800; font-size: 0.85rem; }
-  .piccolo { font-size: 0.72rem; color: #c4cff0; }
+  .piccolo { font-size: 0.72rem; color: var(--finestra-tenue); }
   .semi { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
-  .seme { padding: 3px 5px; font-size: 1.1rem; border-radius: 8px; background: rgba(255, 255, 255, 0.15); box-shadow: none; border: none; }
-  .seme sub { font-size: 0.6rem; color: #fff; }
+  .seme { padding: 3px 5px; font-size: 1.1rem; border-radius: 8px; background: var(--finestra-voce); box-shadow: none; border: none; }
+  .seme sub { font-size: 0.6rem; color: var(--finestra-testo); }
   .negozio { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
   .voce {
-    width: 100%; display: flex; justify-content: space-between; gap: 6px; background: rgba(255, 255, 255, 0.06); border: 2px solid transparent;
-    box-shadow: none; border-radius: 8px; color: #f2f6ff; padding: 7px 9px; margin-bottom: 3px; text-shadow: none; font-size: 0.9rem; text-align: left;
+    width: 100%; display: flex; justify-content: space-between; gap: 6px; background: var(--finestra-voce); border: 2px solid transparent;
+    box-shadow: none; border-radius: 8px; color: var(--finestra-testo); padding: 7px 9px; margin-bottom: 3px; text-shadow: none; font-size: 0.9rem; text-align: left;
   }
   .voce:disabled { opacity: 0.5; }
-  .giorni { font-size: 0.72rem; color: #c4cff0; }
-  .prezzo { color: #ffe08a; white-space: nowrap; }
+  .giorni { font-size: 0.72rem; color: var(--finestra-tenue); }
+  .prezzo { color: var(--finestra-oro); white-space: nowrap; }
   .chiudi { align-self: center; margin-top: 6px; }
   input { margin: 4px 0 8px; }
 </style>

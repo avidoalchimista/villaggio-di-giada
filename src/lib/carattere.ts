@@ -10,7 +10,7 @@ import type { Animale, Specie, StatoGioco } from './tipi';
 export type Momento = 'mattina' | 'lavoro' | 'pranzo' | 'sera' | 'notte';
 
 /** I posti della casa dove un animale può stare. */
-export type Posto = 'letto' | 'tavolo' | 'finestra' | 'cucina' | 'hobby' | 'lavoro' | 'tappeto';
+export type Posto = 'letto' | 'tavolo' | 'finestra' | 'cucina' | 'hobby' | 'lavoro' | 'tappeto' | 'addobbi';
 
 /** Le cose che si vedono fare in casa (l'animazione la fa la scena dell'interno). */
 export type Gesto =
@@ -167,7 +167,7 @@ export const CARATTERI: Carattere[] = [
       mattina: ['Mmh… è già mattina? Ma era appena notte…', 'Ancora cinque minuti… anzi, dieci.'],
       lavoro: ['Lavoro piano piano. Le cose fatte di fretta si rompono.', 'Dopo questo, un pisolino. Me lo sono meritato.'],
       pranzo: ['Il pranzo è buono. Ma la merenda… la merenda è un\'altra cosa.', 'Dopo mangiato si sta così bene sdraiati…'],
-      sera: ['Vieni sul cuscinone, c\'è posto per due.', 'Senti la pioggia? È il suono più rilassante del mondo.'],
+      sera: ['Vieni qui al calduccio, c\'è posto per due.', 'Senti la pioggia? È il suono più rilassante del mondo.'],
       notte: ['Zzz… ronf… zzz…', 'Mmh… biscotti… zzz…'],
       sempre: ['Ancora cinque minuti…', 'Non c\'è fretta. Non c\'è mai fretta.', 'Ti va un biscotto? Ne tengo sempre uno di scorta.'],
     },
@@ -349,7 +349,7 @@ export function descrizioneCarattere(a: Animale, nome: string): string {
 }
 
 /** Cosa fa in casa in questo momento. `turno` fa cambiare attività ogni tanto (stessa ora = stessa scelta). */
-export function cosaFaInCasa(a: Animale, momento: Momento, turno = 0): AttivitaCasa {
+export function cosaFaInCasa(a: Animale, momento: Momento, turno = 0, bottega = false): AttivitaCasa {
   const c = carattereDi(a);
   const piccolo = a.fase === 'cucciolo' || a.fase === 'giovane';
   let att: AttivitaCasa;
@@ -371,6 +371,13 @@ export function cosaFaInCasa(a: Animale, momento: Momento, turno = 0): AttivitaC
   // i piccoli non cucinano e non lavorano a maglia: giocano a farlo
   if (piccolo && att.gesto === 'cucina') att = { ...att, gesto: 'seduto', posto: 'tavolo', testo: 'aspetta la pappa battendo il cucchiaio', fumetto: '♪' };
   if (a.addormentato && momento !== 'notte') att = { gesto: 'dorme', posto: 'letto', testo: 'dorme da un po\': ha bisogno delle tue pagine per svegliarsi', fumetto: 'z' };
+  // in bottega (o a scuola, in municipio...) non c'è il letto: ci si appisola in poltrona, davanti alla stufa
+  if (bottega && c.arredo === 'cuscinone' && att.posto === 'hobby') att = { ...att, posto: 'letto', testo: att.testo.replace('sul cuscinone', 'in poltrona') };
+  else if (bottega && att.posto === 'letto') {
+    if (a.addormentato && momento !== 'notte') att = { ...att, testo: 'dorme in poltrona da un po\': ha bisogno delle tue pagine per svegliarsi' };
+    else if (momento === 'notte') att = { ...att, testo: 'si è addormentat{o} in poltrona, davanti alla stufa' };
+    else if (att.gesto === 'spolvera') att = { ...att, testo: 'sprimaccia i cuscini della poltrona, senza nemmeno una piega' };
+  }
   return { ...att, testo: accordaSesso(att.testo, a.sesso) };
 }
 
