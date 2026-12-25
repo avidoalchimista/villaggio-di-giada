@@ -24,6 +24,26 @@
   --carta-scura: #e7d6b0;
   --carta-2: #f6ead0;
   --ombra: rgba(94, 59, 34, 0.25);
+  /* i temi (temi.css) cambiano questi: quello che segue è il vestito di sempre */
+  --peso-titoli: 900;
+  --su-brace: #fff;
+  --su-foglia: #fff;
+  --barra: var(--legno);
+  --barra-bordo: var(--legno-scuro);
+  --su-barra: #f6e3c4;
+  --evidenza: #ffe08a;
+  --cielo-pagina: linear-gradient(#cfeaf5, #e4f3d6 55%, #bfe3a8);
+  /* le finestre da gioco (Costruisci, Arreda, bottino...) */
+  --finestra: linear-gradient(180deg, rgba(34, 52, 112, 0.94), rgba(18, 28, 70, 0.96));
+  --finestra-bordo: #d8e4ff;
+  --finestra-fuori: #1a2350;
+  --finestra-testo: #f2f6ff;
+  --finestra-tenue: #c4cff0;
+  --finestra-riga: rgba(216, 228, 255, 0.4);
+  --finestra-voce: rgba(255, 255, 255, 0.07);
+  --finestra-oro: #ffe08a;
+  --finestra-si: #9fe3a0;
+  --finestra-pronta: rgba(255, 224, 138, 0.14);
 }
 
 * { box-sizing: border-box; }
@@ -47,10 +67,10 @@ body {
     radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.55) 0 6%, transparent 7%),
     radial-gradient(circle at 80% 30%, rgba(255, 255, 255, 0.4) 0 4%, transparent 5%),
     radial-gradient(#ffffff22 2px, transparent 2px) 0 0 / 22px 22px,
-    linear-gradient(#cfeaf5, #e4f3d6 55%, #bfe3a8);
+    var(--cielo-pagina);
 }
 
-h1, h2, h3 { font-weight: 900; line-height: 1.15; margin: 0 0 0.4em; color: var(--legno-scuro); }
+h1, h2, h3 { font-family: var(--font-titoli); font-weight: var(--peso-titoli); line-height: 1.15; margin: 0 0 0.4em; color: var(--legno-scuro); }
 h1 { font-size: 1.7rem; }
 h2 { font-size: 1.3rem; }
 h3 { font-size: 1.1rem; }
@@ -73,7 +93,8 @@ p { margin: 0 0 0.8em; }
 .didascalia {
   display: inline-block;
   background: var(--foglia);
-  color: #fff;
+  color: var(--su-foglia);
+  font-family: var(--font-titoli);
   border: 3px solid var(--legno);
   border-radius: 999px;
   font-weight: 900;
@@ -111,9 +132,10 @@ p { margin: 0 0 0.8em; }
 
 button, .bottone {
   font: inherit;
-  font-weight: 900;
+  font-family: var(--font-titoli);
+  font-weight: var(--peso-titoli);
   background: var(--brace);
-  color: #fff;
+  color: var(--su-brace);
   border: var(--bordo);
   border-radius: 999px;
   box-shadow: 0 5px 0 var(--legno-scuro);
@@ -185,8 +207,8 @@ nav.barra {
   width: calc(100% - 20px);
   max-width: 540px;
   display: flex;
-  background: var(--legno);
-  border: 3px solid var(--legno-scuro);
+  background: var(--barra);
+  border: 3px solid var(--barra-bordo);
   border-radius: 26px;
   box-shadow: 0 5px 0 var(--legno-scuro), 0 10px 20px rgba(0, 0, 0, 0.25);
   padding: 6px;
@@ -197,7 +219,7 @@ nav.barra button {
   background: none;
   border: none;
   box-shadow: none;
-  color: #f6e3c4;
+  color: var(--su-barra);
   font-size: 0.72rem;
   padding: 6px 2px;
   border-radius: 18px;

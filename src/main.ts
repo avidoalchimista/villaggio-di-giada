@@ -3,7 +3,13 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.svelte';
 import { preparaInstallazione } from './lib/telefono';
 import '@fontsource-variable/nunito';
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/grandstander';
+import '@fontsource-variable/baloo-2';
+import '@fontsource/mali/700.css';
+import '@fontsource/delius';
 import './stile.css';
+import './temi.css';
 import { scelta } from './scena/nuovo/scelte';
 import { impostaStagione, NUOVO } from './scena/nuovo/stile';
 
@@ -20,6 +26,7 @@ if (!ANTEPRIMA) registerSW({
   },
 });
 preparaInstallazione();
+{ const t = scelta('tema'); if (t) document.documentElement.dataset.tema = t; } // i vestiti dell'interfaccia (temi.css)
 
 // App Android: il browser interno non fa vibrare il telefono, lo fa l'app
 {

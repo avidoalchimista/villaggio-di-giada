@@ -227,8 +227,8 @@
   .versione { margin-top: 18px; text-align: center; font-size: 0.85rem; font-weight: 800; color: var(--testo-tenue); }
 
   .finestra-gioco {
-    background: linear-gradient(180deg, rgba(34, 52, 112, 0.96), rgba(18, 28, 70, 0.98));
-    border: 3px solid #d8e4ff; outline: 3px solid #1a2350; border-radius: 14px; color: #f2f6ff; padding: 12px 14px 4px; margin: 10px 3px;
+    background: var(--finestra);
+    border: 3px solid var(--finestra-bordo); outline: 3px solid var(--finestra-fuori); border-radius: 14px; color: var(--finestra-testo); padding: 12px 14px 4px; margin: 10px 3px;
   }
-  .finestra-gioco .testata { font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid rgba(216, 228, 255, 0.4); padding-bottom: 8px; margin-bottom: 8px; }
+  .finestra-gioco .testata { font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid var(--finestra-riga); padding-bottom: 8px; margin-bottom: 8px; }
 </style>

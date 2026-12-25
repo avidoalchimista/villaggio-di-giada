@@ -1240,6 +1240,7 @@
   .errore { position: absolute; top: 40%; left: 16px; right: 16px; text-align: center; background: var(--panna); padding: 16px; border-radius: 18px; }
   .hud-alto { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; }
   .sinistra { display: flex; gap: 8px; align-items: flex-start; min-width: 0; max-width: 62%; }
+  .pillola, .etichetta, .titoletto, .titolo-cinema, .chi-e, .testata { font-family: var(--font-titoli); }
   .aiuto-gioco { flex: none; pointer-events: auto; padding: 5px 13px; font-weight: 900; text-shadow: none; }
   .pillola {
     background: var(--panna); border: 3px solid var(--legno); border-radius: 999px; padding: 5px 14px;
@@ -1264,7 +1265,7 @@
   .novita-voce { align-items: center; gap: 10px; text-align: left; }
   .icona-novita { font-size: 1.4rem; flex: none; }
   .testo-novita { flex: 1; font-size: 0.92rem; line-height: 1.25; }
-  .vai { flex: none; color: #ffe08a; font-weight: 800; font-size: 0.85rem; }
+  .vai { flex: none; color: var(--finestra-oro); font-weight: 800; font-size: 0.85rem; }
   .riga-novita { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
   .sesso { display: block; font-size: 0.85rem; color: var(--testo-tenue); }
   .azioni-basso { display: flex; gap: 6px; align-items: flex-end; }
@@ -1283,7 +1284,7 @@
   .tondino.albero { background: #d8efd9; }
   .etichetta {
     font-size: 0.64rem; font-weight: 900; color: #fff; white-space: nowrap;
-    background: rgba(59, 38, 22, 0.72); border-radius: 999px; padding: 1px 5px;
+    background: color-mix(in srgb, var(--inchiostro) 78%, transparent); border-radius: 999px; padding: 1px 5px;
   }
   .azioni-basso.affollate .tasto { width: 54px; }
   .azioni-basso.affollate .tondino { width: 46px; height: 46px; }
@@ -1304,21 +1305,21 @@
   @keyframes entra { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
   /* finestra da gioco di ruolo (come il menu Costruisci) */
   .finestra-gioco {
-    background: linear-gradient(180deg, rgba(34, 52, 112, 0.94), rgba(18, 28, 70, 0.96));
-    border: 3px solid #d8e4ff; outline: 3px solid #1a2350; border-radius: 14px; color: #f2f6ff;
+    background: var(--finestra);
+    border: 3px solid var(--finestra-bordo); outline: 3px solid var(--finestra-fuori); border-radius: 14px; color: var(--finestra-testo);
     padding: 12px 12px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); max-height: 60dvh;
     display: flex; flex-direction: column; animation: apri 0.25s ease-out both;
   }
   @keyframes apri { from { transform: scaleY(0.1); opacity: 0; } to { transform: none; opacity: 1; } }
-  .finestra-gioco .testata { font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid rgba(216, 228, 255, 0.4); padding-bottom: 8px; margin-bottom: 8px; }
+  .finestra-gioco .testata { font-weight: 900; letter-spacing: 0.08em; border-bottom: 2px solid var(--finestra-riga); padding-bottom: 8px; margin-bottom: 8px; }
   .finestra-gioco ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
   .finestra-gioco .voce {
-    width: 100%; display: flex; justify-content: space-between; background: rgba(255, 255, 255, 0.06); border: 2px solid transparent;
-    box-shadow: none; border-radius: 8px; color: #f2f6ff; padding: 9px 10px; margin-bottom: 4px; text-shadow: none;
+    width: 100%; display: flex; justify-content: space-between; background: var(--finestra-voce); border: 2px solid transparent;
+    box-shadow: none; border-radius: 8px; color: var(--finestra-testo); padding: 9px 10px; margin-bottom: 4px; text-shadow: none;
   }
-  .finestra-gioco .voce:hover, .finestra-gioco .voce:focus { border-color: #ffe08a; }
-  .giorni { color: #ffe08a; }
-  .vuoto, .aiuto { font-size: 0.85rem; color: #c4cff0; margin: 8px 2px; }
+  .finestra-gioco .voce:hover, .finestra-gioco .voce:focus { border-color: var(--finestra-oro); }
+  .giorni { color: var(--finestra-oro); }
+  .vuoto, .aiuto { font-size: 0.85rem; color: var(--finestra-tenue); margin: 8px 2px; }
   .chiudi { align-self: center; }
   .fuori { position: absolute; bottom: -4px; right: -4px; min-width: 20px; height: 20px; border-radius: 999px; background: #3f7a4a; color: #fff; font-size: 0.72rem; font-weight: 900; display: flex; align-items: center; justify-content: center; border: 2px solid var(--legno); }
   /* faccia a faccia con un animale */

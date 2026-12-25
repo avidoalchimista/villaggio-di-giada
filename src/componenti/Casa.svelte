@@ -217,12 +217,12 @@
   .vuota { margin: 6px; color: var(--testo-tenue); font-weight: 700; }
   .suggerimento { width: fit-content; margin: 8px auto 0; padding: 3px 10px; border-radius: 999px; background: rgba(40, 26, 16, 0.55); text-align: center; color: #fff; font-weight: 700; font-size: 0.78rem; }
   .carta-carattere {
-    background: linear-gradient(180deg, rgba(34, 52, 112, 0.95), rgba(18, 28, 70, 0.97)); color: #f2f6ff;
-    border: 3px solid #d8e4ff; outline: 3px solid #1a2350; border-radius: 14px; padding: 12px 14px;
+    background: var(--finestra); color: var(--finestra-testo);
+    border: 3px solid var(--finestra-bordo); outline: 3px solid var(--finestra-fuori); border-radius: 14px; padding: 12px 14px;
     animation: pop 0.25s ease-out both;
   }
   .carattere-titolo { font-size: 1.1rem; font-weight: 800; }
-  .carattere-titolo strong { color: #ffe08a; }
+  .carattere-titolo strong { color: var(--finestra-oro); }
   .carta-carattere p { margin: 8px 0; line-height: 1.4; }
   .carta-carattere ul { list-style: none; padding: 0; margin: 0 0 10px; }
   .carta-carattere li { margin: 4px 0; }
@@ -231,9 +231,9 @@
     font-size: 1.2rem; box-shadow: 0 4px 0 var(--legno-scuro);
   }
   .incasso { border-color: #b9862f; background: #fff6d8; }
-  .giallo { color: #ffe08a; }
-  .motivo { color: #ffd0a8; font-weight: 800; }
+  .giallo { color: var(--finestra-oro); }
+  .motivo { color: var(--finestra-oro); font-weight: 800; }
   .borsa { margin: 8px 0 0; font-size: 0.85rem; opacity: 0.85; text-align: right; }
   .bottoni { display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
-  .carta-carattere li span { display: inline-block; min-width: 96px; color: #ffe08a; font-weight: 800; }
+  .carta-carattere li span { display: inline-block; min-width: 96px; color: var(--finestra-oro); font-weight: 800; }
 </style>
