@@ -1594,6 +1594,16 @@ export class Scena {
     const box = new THREE.Box3().setFromObject(testa);
     const cima = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - (box.max.y - box.min.y) * 0.08, (box.min.z + box.max.z) / 2);
     testa.worldToLocal(cima);
+    if (NUOVO.attivo) { // conta solo quello che sta in mezzo alla testa: corna e orecchie non alzano il cappellino
+      const inv = testa.matrixWorld.clone().invert(), v = new THREE.Vector3(), m = new THREE.Matrix4(); let y = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const guarda = (min: number) => testa.traverse((o) => {
+        const p = o instanceof THREE.Mesh && o.visible ? (o.geometry as THREE.BufferGeometry).attributes.position : null; if (!p) return;
+        m.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p as THREE.BufferAttribute, i).applyMatrix4(m); if (Math.abs(v.x) > 0.07) continue; if (min === -Infinity) y = Math.max(y, v.y); else if (v.y > min) { z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+      });
+      guarda(-Infinity);
+      if (y > -Infinity) { guarda(y - 0.05); cima.set(0, y - 0.03, (z0 + z1) / 2); }
+    }
     const c = tipo === 'compleanno' ? cappellinoDiFesta(hash(ab.dati.id)) : cappelloDiFesta(tipo, hash(ab.dati.id));
     c.position.copy(cima);
     c.raycast = () => {};

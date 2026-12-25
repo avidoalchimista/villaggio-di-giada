@@ -1,5 +1,5 @@
 // Copia di prova da aprire col telefono (npx vite build --mode anteprima): un villaggio già cresciuto e un
-// tastino per cambiare ora, stagione e tempo, e per rivedere com'era prima. Nel gioco vero non c'è.
+// tastino per cambiare ora, stagione e tempo. Nel gioco vero non c'è.
 import { app, avantiConDiario, dataDiOggi, iniziaPartita, vai } from './lib/app.svelte';
 import { db, scriviMeta } from './lib/db';
 import { scegli, scelta } from './scena/nuovo/scelte';
@@ -70,6 +70,5 @@ export function tastinoProva() {
   riga('Che ora è', 'ora', [['Adesso', 'vera'], ['Giorno', '12'], ['Tramonto', '19'], ['Sera', '21.5']], 'vera', applica);
   riga('Che tempo fa', 'tempo', [['Sole', 'sole'], ['Neve', 'neve'], ['Pioggia', 'pioggia']], 'vero', applica);
   riga('Stagione (ricarica)', 'stagione', [['Estate', 'estate'], ['Autunno', 'autunno'], ['Inverno', 'inverno']], STAGIONE.valore || 'estate', null);
-  riga('Aspetto (ricarica)', 'nuovo', [['Nuovo', 'si'], ['Com’era', 'no']], 'si', null);
   setInterval(applica, 1000);
 }
