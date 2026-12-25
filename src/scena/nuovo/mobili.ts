@@ -139,13 +139,14 @@ export const lettoVero = (coperta: string) => mobile(11, (k) => {
 export const lettinoVero = (coperta: string, seme: number) => mobile(seme, (k) => {
   intreccio(k, 0.38, 0.13, 0.12, ['#8d6a45', '#a98458', '#7d8a4a', '#c2a06a'], 30); k.a(cuscino(0.66, 0.16, 0.66), coperta, 'stoffa', 0, 0.1, 0); k.a(cuscino(0.34, 0.12, 0.2), '#fffaf0', 'stoffa', 0, 0.19, -0.18);
 });
-export const tavoloVero = (h: number, sedie: boolean, tovaglia = '#d8584e') => mobile(13, (k) => {
+export const tavoloVero = (h: number, sedie: boolean, tovaglia = '#d8584e', pasto = true) => mobile(13, (k) => {
   k.a(giro([[0.001, 0], [0.13, 0], [0.09, h * 0.2], [0.05, h * 0.3], [0.085, h * 0.55], [0.06, h * 0.8], [0.12, h - 0.06], [0.001, h - 0.06]], 16), ASSE, 'legno'); for (let i = 0; i < 4; i++) { const a = (i * PI) / 2 + 0.4; k.metti(bastone([[Math.cos(a) * 0.06, 0.16, Math.sin(a) * 0.06], [Math.cos(a) * 0.2, 0.09, Math.sin(a) * 0.2], [Math.cos(a) * 0.32, 0.03, Math.sin(a) * 0.32]], [0.045, 0.035, 0.04], 7, 5), ASSE, 'legno'); }
   k.a(cil(0.62, 0.62, 0.05, 32), CHIARO, 'legno', 0, h - 0.02, 0);
   const g = giro([[0.001, 0.045], [0.3, 0.045], [0.6, 0.045], [0.64, 0.03], [0.655, -0.03], [0.665, -0.1], [0.67, -0.17]], 72), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), giu = Math.max(0, 0.03 - y) / 0.2, a = Math.atan2(p.getZ(i), p.getX(i)), b = 1 + giu * 0.07 * Math.sin(a * 11 + Math.sin(a * 3)); p.setX(i, p.getX(i) * b); p.setZ(i, p.getZ(i) * b); if (giu > 0.9) p.setY(i, y - 0.03 * Math.cos(a * 4)); } g.computeVertexNormals();
   k.a(g, tovaglia, 'quadri', 0, h, 0);
-  scodella(k, 0.28, h + 0.045, 0.12, '#e2a043'); scodella(k, -0.22, h + 0.045, -0.2, '#c9602e'); k.a(cuscino(0.13, 0.02, 0.05), CHIARO, 'legno', 0.42, h + 0.055, -0.08, 0, 0.7, 0);
+  if (!pasto) { k.a(smusso(0.24, 0.008, 0.3, 0.003), '#fffaf0', 'liscio', -0.2, h + 0.05, -0.08, 0, 0.3); k.a(smusso(0.22, 0.008, 0.28, 0.003), '#f3e6c6', 'liscio', -0.24, h + 0.058, -0.02, 0, -0.1); k.a(cil(0.008, 0.008, 0.18, 6), '#d8584e', 'liscio', -0.05, h + 0.056, 0.05, PI / 2, 0, 0.6); k.a(giro([[0.001, 0], [0.05, 0], [0.06, 0.09], [0.053, 0.09], [0.001, 0.07]]), '#7fb0cf', 'liscio', 0.25, h + 0.045, 0.1); k.a(toro(0.03, 0.008, 12), '#7fb0cf', 'liscio', 0.32, h + 0.09, 0.1); }
+  else { scodella(k, 0.28, h + 0.045, 0.12, '#e2a043'); scodella(k, -0.22, h + 0.045, -0.2, '#c9602e'); k.a(cuscino(0.13, 0.02, 0.05), CHIARO, 'legno', 0.42, h + 0.055, -0.08, 0, 0.7, 0); }
   if (!sedie) { for (const a of [0.7, 2.7, 4.6]) { k.a(cil(0.17, 0.2, 0.2, 14), '#8a6244', 'legno', Math.cos(a) * 0.95, 0.1, Math.sin(a) * 0.95); k.a(cil(0.16, 0.16, 0.015, 14), '#d9ab72', 'liscio', Math.cos(a) * 0.95, 0.205, Math.sin(a) * 0.95); } return; }
   for (const a of [0.6, 2.6]) {
     const prima = k.qui; k.qui = new THREE.Matrix4().makeRotationY(-a - PI / 2).setPosition(Math.cos(a) * 0.95, 0, Math.sin(a) * 0.95);

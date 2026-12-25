@@ -1198,7 +1198,7 @@
     {:else if !acquario && !museo && !funghi && !luogo && !gita}
       <div class={['azioni-basso', (gitaPossibile || alberoDaFareOggi) && 'affollate']}>
         <button class="bottone-diario" onclick={() => vai('diario')}>
-          <Icona nome="diario" taglia={30} /> Scrivi nel diario
+          <Icona nome="diario" taglia={30} /> <span>Scrivi nel diario</span>
         </button>
         <button class="tasto" onclick={() => { novitaAperta = false; menu = true; }}>
           <span class="tondino costruisci"><Icona nome="costruisci" taglia={30} /><span class="punto" class:visibile={puoCostruire}></span></span>
@@ -1268,7 +1268,8 @@
   .vai { flex: none; color: var(--finestra-oro); font-weight: 800; font-size: 0.85rem; }
   .riga-novita { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
   .sesso { display: block; font-size: 0.85rem; color: var(--testo-tenue); }
-  .azioni-basso { display: flex; gap: 6px; align-items: flex-end; }
+  /* se accanto ai tasti non resta abbastanza posto, il bottone del diario va su una riga tutta sua: la scritta ci sta sempre */
+  .azioni-basso { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; align-items: flex-end; }
   /* i tasti: un tondino colorato con l'icona e la scritta sotto (si capisce subito cosa fanno) */
   .tasto { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0; background: none; border: none; box-shadow: none; text-shadow: none; width: 60px; }
   .tondino {
@@ -1286,13 +1287,14 @@
     font-size: 0.64rem; font-weight: 900; color: #fff; white-space: nowrap;
     background: color-mix(in srgb, var(--inchiostro) 78%, transparent); border-radius: 999px; padding: 1px 5px;
   }
+  .azioni-basso.affollate .bottone-diario { flex-basis: 100%; }
   .azioni-basso.affollate .tasto { width: 54px; }
   .azioni-basso.affollate .tondino { width: 46px; height: 46px; }
-  .azioni-basso.affollate .bottone-diario { font-size: 0.98rem; padding: 12px 6px; }
+  @media (max-width: 380px) { .tasto { width: 54px; } .tondino { width: 46px; height: 46px; } }
   .punto { position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; border-radius: 50%; background: #ffd166; border: 3px solid var(--legno); transform: scale(0); transition: transform 0.2s; }
   .punto.visibile { transform: scale(1); animation: respira 1.2s infinite; }
   .bottone-diario {
-    flex: 1; min-width: 0; font-size: 1.12rem; padding: 13px 8px; border-radius: 999px; align-self: center; margin-bottom: 18px;
+    flex: 1 1 150px; min-width: 150px; font-size: clamp(0.95rem, 4.3vw, 1.12rem); padding: 11px 14px; box-sizing: border-box; border-radius: 999px; align-self: center; margin-bottom: 18px;
     display: flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.1;
     background: var(--brace); border: 4px solid var(--legno); box-shadow: 0 6px 0 var(--legno-scuro);
     animation: respira 2.4s ease-in-out infinite;

@@ -93,6 +93,7 @@ export class Taglio {
   private quota = 0.5;
   private grandezza = 1;
   private ultimoColpo = performance.now(); // senza colpi per qualche secondo, l'accetta si mette via
+  private lasciato = false; // Giada è passata a un'altra pianta: finiti i colpi già chiesti, l'accetta va via
   finito = false;
 
   constructor(
@@ -132,11 +133,22 @@ export class Taglio {
     this.legna.visible = false;
   }
 
-  /** Un tocco di Giada: un colpo (se l'accetta sta già colpendo, il colpo parte subito dopo). */
+  /** Sta ancora in piedi e aspetta colpi. */
+  get aperto() { return this.cade < 0 && !this.finito; }
+
+  /** Giada ha toccato un'altra pianta: qui si danno solo i colpi già chiesti, poi l'accetta sparisce subito. */
+  lascia(): void { this.lasciato = true; }
+
+  /** Un tocco di Giada: un colpo (se l'accetta sta già colpendo si mette in fila: nessun tocco va perso). */
   colpo(): void {
     if (this.cade >= 0 || this.finito) return;
     this.ultimoColpo = performance.now();
-    if (this.t >= 0) { this.inCoda = Math.min(1, this.inCoda + 1); return; }
+    this.lasciato = false;
+    if (this.t >= 0) {
+      const restano = this.servono - this.colpi - (this.t < IMPATTO ? 1 : 0);
+      this.inCoda = Math.min(restano, this.inCoda + 1);
+      return;
+    }
     this.t = 0;
   }
 
@@ -228,16 +240,17 @@ export class Taglio {
   /** Avanza di dt secondi. */
   passo(dt: number) {
     // nessun colpo da qualche secondo: l'accetta non resta sospesa in aria
+    if (this.cade < 0 && this.t < 0 && this.lasciato) return this.metteVia();
     if (this.cade < 0 && this.t < 0 && performance.now() - this.ultimoColpo > 4000) return this.metteVia();
     // l'accetta
     if (this.t >= 0) {
       const prima = this.t;
-      this.t += dt;
+      this.t += dt * (this.inCoda ? 1.5 : 1); // tocchi veloci, colpi veloci
       if (prima < IMPATTO && this.t >= IMPATTO) this.impatto();
       if (this.t >= DUR_COLPO) {
         this.t = -1;
         this.posa(0);
-        if (this.inCoda > 0 && this.cade < 0) { this.inCoda--; this.t = 0; }
+        if (this.inCoda > 0 && this.cade < 0) { this.inCoda--; this.t = 0; this.ultimoColpo = performance.now(); }
       } else this.posa(this.t / DUR_COLPO);
     }
     // il tremito a ogni colpo

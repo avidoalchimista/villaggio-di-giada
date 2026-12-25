@@ -33,6 +33,27 @@ function incudine(k: Cantiere, y: number, s: number) {
 function ceppo(k: Cantiere, r: number, h: number) { const g = new THREE.CylinderGeometry(r * 0.92, r * 1.12, h, 18, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), b = 1 + 0.05 * Math.sin(a * 5) + 0.03 * Math.sin(a * 9 + 1); p.setX(i, p.getX(i) * b); p.setZ(i, p.getZ(i) * b); } g.computeVertexNormals(); k.a(g, '#7a5238', 'legno', 0, h / 2, 0); k.a(cil(r * 0.86, r * 0.86, 0.02, 18), '#d9ab72', 'liscio', 0, h + 0.004, 0); for (const q of [0.3, 0.55, 0.75]) k.a(tondo(r * q, 0.005), '#b98650', 'liscio', 0, h + 0.015, 0, PI / 2, 0, 0); }
 
 const FAI: Record<string, (k: Cantiere, d: DefMestiere | undefined) => void> = {
+  zaino: (k) => { // di tela, con la tasca, le cinghie di cuoio e la coperta arrotolata sopra
+    const c = '#6b8f55', cuoio = '#8a5430'; k.a(smusso(0.38, 0.46, 0.24, 0.09), c, 'stoffa', 0, 0.24, 0); k.a(smusso(0.4, 0.2, 0.27, 0.08), k.varia('#5b7d47', 0.02), 'stoffa', 0, 0.41, 0.01); k.a(smusso(0.24, 0.17, 0.09, 0.035), '#7da063', 'stoffa', 0, 0.15, 0.14);
+    for (const x of [-0.11, 0.11]) { k.a(smusso(0.035, 0.2, 0.014, 0.005), cuoio, 'liscio', x, 0.33, 0.148); k.a(smusso(0.05, 0.035, 0.018, 0.006), OTTONE, 'liscio', x, 0.27, 0.156); k.a(tondo(0.082, 0.013), cuoio, 'liscio', x, 0.59, 0, 0, PI / 2, 0); k.metti(bastone([[x, 0.46, -0.11], [x, 0.36, -0.2], [x, 0.16, -0.19], [x, 0.07, -0.11]], [0.02, 0.02], 7, 8), cuoio, 'liscio'); }
+    k.a(cil(0.078, 0.078, 0.46, 18), '#d8584e', 'stoffa', 0, 0.59, 0, 0, 0, PI / 2); for (const s of [-1, 1]) for (const r of [0.03, 0.055]) k.a(tondo(r, 0.006), '#f0c9b0', 'stoffa', s * 0.231, 0.59, 0, 0, PI / 2, 0);
+  },
+  manichino: (k) => { // il busto da sarto: spalle, vita, fianchi, col metro al collo e il piede tornito
+    k.a(giro([[0.001, 0], [0.2, 0.01], [0.2, 0.04], [0.06, 0.08], [0.035, 0.16], [0.03, 0.52], [0.05, 0.56], [0.001, 0.57]]), TRAVE, 'legno');
+    k.a(giro([[0.001, 0.56], [0.15, 0.57], [0.185, 0.66], [0.175, 0.76], [0.125, 0.9], [0.14, 1.0], [0.185, 1.1], [0.18, 1.18], [0.12, 1.25], [0.055, 1.28], [0.05, 1.35], [0.001, 1.36]], 28), '#e8d6b8', 'stoffa', 0, 0, 0, 0, 0, 0, 1.1, 1, 0.78);
+    k.a(giro([[0.05, 1.35], [0.058, 1.36], [0.02, 1.39], [0.025, 1.42], [0.001, 1.44]]), TRAVE, 'legno'); k.a(giro([[0.13, 0.9], [0.137, 0.92], [0.13, 0.94]], 28), '#c8483c', 'stoffa', 0, 0, 0, 0, 0, 0, 1.12, 1, 0.8);
+    for (const s of [-1, 1]) k.metti(bastone([[s * 0.03, 1.3, -0.05], [s * 0.075, 1.29, 0.02], [s * 0.075, 1.2, 0.125], [s * 0.065, 1.05, 0.15], [s * 0.07, 0.86 + s * 0.05, 0.13]], [0.013, 0.013], 6, 14), '#e2b045', 'stoffa');
+  },
+  ingranaggi: (k) => { // tre ruote dentate appoggiate una all'altra
+    for (const [x, y, z, r, c] of [[-0.16, 0.27, 0, 0.21, OTTONE], [0.2, 0.2, 0.05, 0.14, '#b8683a'], [0.05, 0.13, 0.15, 0.075, FERRO]] as const) { k.a(tondo(r * 0.82, r * 0.17, 26), c, 'liscio', x, y, z, 0, 0, 0, 1, 1, 0.8); const n = Math.round(r * 60); for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; k.a(smusso(r * 0.22, r * 0.28, 0.055, 0.008), c, 'liscio', x + Math.sin(a) * r * 1.03, y + Math.cos(a) * r * 1.03, z, 0, 0, -a); } for (let i = 0; i < 4; i++) k.a(smusso(r * 0.16, r * 1.6, 0.03, 0.006), c, 'liscio', x, y, z, 0, 0, i * PI / 4); k.a(cil(r * 0.24, r * 0.24, 0.07, 16), FERRO, 'liscio', x, y, z, PI / 2); }
+    k.asse(0.8, 0.05, 0.4, TRAVE, 0, 0.0, 0.04);
+  },
+  scarpe: (k) => { ['#c8483c', '#3f6a8a', '#8a4a2a'].forEach((c, i) => { for (const s of [-1, 1]) { const x = (i - 1) * 0.3 + s * 0.06; k.a(smusso(0.095, 0.025, 0.25, 0.01), TRAVE, 'liscio', x, 0.013, 0); k.a(palla(0.05, 14), c, 'stoffa', x, 0.05, 0.07, 0, 0, 0, 0.95, 0.85, 1.15); k.a(cil(0.043, 0.047, i === 1 ? 0.2 : 0.09, 14), c, 'stoffa', x, i === 1 ? 0.12 : 0.065, -0.06); k.a(tondo(0.041, 0.01, 16), '#f0e4cc', 'stoffa', x, i === 1 ? 0.22 : 0.11, -0.06, PI / 2); } }); },
+  contrabbasso: (k) => { // cassa a otto, manico, riccio, corde e puntale
+    const c = '#a85c30'; for (const [y, r] of [[0.36, 0.27], [0.76, 0.2], [0.56, 0.17]]) { k.a(cil(r, r, 0.17, 30), c, 'liscio', 0, y, 0, PI / 2); k.a(tondo(r, 0.014, 30), TRAVE, 'liscio', 0, y, 0.085); }
+    k.a(cil(0.02, 0.012, 0.12, 8), FERRO, 'liscio', 0, 0.05, 0); k.a(smusso(0.06, 0.82, 0.05, 0.015), '#3a2a26', 'liscio', 0, 1.2, 0.09); k.a(smusso(0.075, 0.2, 0.07, 0.02), TRAVE, 'legno', 0, 1.68, 0.07); k.a(palla(0.05), TRAVE, 'legno', 0, 1.8, 0.08); k.a(smusso(0.13, 0.09, 0.02, 0.006), '#e0bb85', 'legno', 0, 0.5, 0.115); k.a(smusso(0.07, 0.2, 0.02, 0.008), '#3a2a26', 'liscio', 0, 0.28, 0.105);
+    for (const x of [-0.018, -0.006, 0.006, 0.018]) k.a(cil(0.0025, 0.0025, 1.25, 4), '#f0e6d0', 'liscio', x, 1.0, 0.128); for (const s of [-1, 1]) { k.metti(bastone([[s * 0.1, 0.44, 0.09], [s * 0.085, 0.51, 0.09], [s * 0.1, 0.57, 0.09], [s * 0.085, 0.64, 0.09]], [0.008, 0.008], 5, 8), '#2a1a16', 'liscio'); for (const y of [1.63, 1.72]) k.a(cil(0.01, 0.01, 0.07, 7), OTTONE, 'liscio', s * 0.06, y, 0.07, 0, 0, PI / 2); }
+  },
   forgia: (k) => {
     for (const [y, h] of [[0.1, 0.21], [0.3, 0.2], [0.49, 0.2]]) { k.fila(-0.42, 0.3, 0.42, 0.3, y, h, 0.14, 0.22); k.fila(-0.42, -0.3, 0.42, -0.3, y, h, 0.14, 0.22); for (const s of [-1, 1]) k.fila(s * 0.4, -0.28, s * 0.4, 0.28, y, h, 0.14, 0.22); }
     k.a(smusso(0.76, 0.5, 0.54), '#6d6458', 'pietra', 0, 0.3, 0); brace(k, -0.1, 0.6, 0.04, 0.23, 26); fiammella(k, -0.14, 0.72, 0.02, 0.34); fiammella(k, -0.02, 0.7, 0.07, 0.26);

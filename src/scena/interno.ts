@@ -9,6 +9,9 @@ import type { Animale } from '../lib/tipi';
 import { aggiornaMestiere, ampiezzaPasso, creaAnimale, espressione, geo as geoVillaggio, mat, posa, rifinisci, seduta, SIMBOLI_MESTIERE, type ModelloAnimale } from './modelli';
 import { contorno, CURVA, macchie, ombra, spriteTesto, texture } from './ps1';
 import { conOmbra, disegnaA, ombreATutti, preparaDisegno } from './nuovo/luce-stanza';
+import { arrediDi, banchiScuola, HA_CUCINA, poltrona, scaffaleBottega, stufetta } from './nuovo/bottega-dentro';
+import { MESTIERI } from '../lib/mestieri';
+import { creaAttrezzo } from './botteghe';
 import { arredoVero, bancoVero, cassaVera, corniceVera, cucinaVera, finestraVera, lettinoVero, lettoVero, palloneVero, stanzaVera, tappetoVero, tavoloVero, vasettoFiorito } from './nuovo/mobili';
 import { NUOVO } from './nuovo/stile';
 import type { Torta, Vaso } from '../lib/minigiochi';
@@ -290,18 +293,21 @@ export class Interno {
     this.tappeto(1.3, -0.3, c.coperta, '#fff4e0');
 
     // letto
-    this.letto(-2.5, -1.6, c.coperta, 'letto');
+    this.bottega = NUOVO.attivo && !!a.mestiere;
+    if (this.bottega) this.arredaBottega(a.mestiere!, c.coperta);
+    else this.letto(-2.5, -1.6, c.coperta, 'letto');
     // tavolo con due sedie
-    this.tavolo(0.2, 1.3);
+    if (!this.scuola) this.tavolo(0.2, 1.3, false, !this.bottega || HA_CUCINA.has(a.mestiere!), MESTIERI.find((m) => m.id === a.mestiere)?.colore);
     // cucina sulla parete di sinistra
-    this.cucina(-LX + 0.4, -0.1);
+    if (!this.bottega || HA_CUCINA.has(a.mestiere!)) this.cucina(-LX + 0.4, -0.1);
     // il pezzo che racconta il carattere
-    this.pezzoCarattere(c.arredo, 2.4, -1.6, 'hobby');
+    this.pezzoCarattere(this.bottega && c.arredo === 'cuscinone' ? 'scaffale' : c.arredo, 2.4, -1.6, 'hobby');
     // il banco del mestiere
     if (a.mestiere) this.banco(a.mestiere, -LX + 0.5, 1.6);
     else this.ancore.set('lavoro', [1.3, -0.2, 0]);
     // decorazioni
-    for (const d of c.decorazioni) this.decorazione(d, a);
+    // (coperte e barattolo dei biscotti stanno nelle case, non in bottega)
+    for (const d of c.decorazioni) if (!this.bottega || (d !== 'coperte' && (d !== 'biscotti' || HA_CUCINA.has(a.mestiere!)))) this.decorazione(d, a);
     // le cose che arrivano migliorando la casa (vedi lib/migliorie.ts), senza doppioni né cose sovrapposte
     const livello = a.livelloCasa ?? 1;
     const extra: string[] = [];
@@ -313,9 +319,37 @@ export class Interno {
     if (this.ricordi.vasi?.length) this.mensolaVasi(this.ricordi.vasi.slice(-5)); // in casa gli ultimi cinque, gli altri fuori
     if (this.ricordi.torta) this.tortaFatta(this.ricordi.torta, 0.2 - 0.05, 1.3 + 0.28, 0.79);
     // il ritratto di Giada (un cuoricino) sopra il letto: ogni casa ne ha uno
-    this.quadretto(-2.5, 2.3, '♥', '#ff8fb1');
+    this.quadretto(this.scuola ? 2.4 : this.bottega ? -1.25 : -2.5, 2.3, '♥', '#ff8fb1');
     this.ancore.set('tappeto', [1.3, -0.2, 0.4]);
     this.ancore.set('finestra', [0.4, -1.55, Math.PI]);
+  }
+
+  /** Casa di chi ha un mestiere (aspetto nuovo): è una bottega, una scuola, un ufficio. */
+  private bottega = false;
+  private scuola = false;
+  /** I posti a sedere al posto del tavolo tondo (i banchi di scuola): x, z, verso. */
+  private banchi: Ancora[] = [];
+  private arredaBottega(mestiere: string, coperta: string) {
+    const metti = (o: THREE.Object3D, x: number, z: number, giro = 0, scala = 1) => { o.position.set(x, 0, z); o.rotation.y = giro; o.scale.setScalar(scala); this.scene.add(o); };
+    const { roba, cose } = arrediDi(mestiere), def = MESTIERI.find((m) => m.id === mestiere);
+    this.scuola = mestiere === 'maestro';
+    if (this.scuola) {
+      // la lavagna grande sulla parete, i banchi davanti, lo scaffale basso dei libri nell'angolo
+      const l = mesh(geo.scatola(1.9, 1.05, 0.05), mat('#ffffff', { rim: 0, map: texture(256, (c, w) => {
+        c.fillStyle = '#2f5a48'; c.fillRect(0, 0, w, w); c.fillStyle = '#ffffff10'; for (let i = 0; i < 9; i++) c.fillRect((i * 61) % w, (i * 97) % w, 90, 14);
+        c.fillStyle = '#fbf6e6'; c.textAlign = 'center'; c.font = `700 ${w * 0.26}px 'Baloo 2 Variable', sans-serif`; c.save(); c.scale(0.62, 1); c.fillText('A B C', (w * 0.5) / 0.62, w * 0.36); c.font = `700 ${w * 0.19}px 'Baloo 2 Variable', sans-serif`; c.fillText('2 + 2 = 4', (w * 0.5) / 0.62, w * 0.68); c.restore();
+        c.strokeStyle = '#ffd98a'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i <= 40; i++) c.lineTo(w * 0.1 + (i / 40) * w * 0.8, w * 0.86 + Math.sin(i * 0.8) * 6); c.stroke();
+      }) }), -2.35, 1.62, -LZ + 0.05);
+      this.scene.add(l); const co = corniceVera(1.9, 1.05); co.position.copy(l.position); this.scene.add(co);
+      const b = banchiScuola([-0.62, 0.62]); b.position.set(0.05, 0, 1.15); this.scene.add(b);
+      this.banchi = [-0.85, 0.9, -0.35, 0.4].map((x) => [x, 1.77, Math.PI]);
+      this.ancore.set('tavolo', [0.05, 1.77, Math.PI]);
+      metti(scaffaleBottega(roba), -LX + 0.3, -1.45, Math.PI / 2, 0.62);
+    } else metti(scaffaleBottega(roba), -2.65, -LZ + 0.28);
+    metti(poltrona(coperta), -1.25, -1.9);
+    this.ancore.set('letto', [-1.25, -1.82, 0]);
+    if (!HA_CUCINA.has(mestiere)) { metti(stufetta(), -LX + 0.45, -0.2); this.ancore.set('cucina', [-LX + 1.2, -0.15, -Math.PI / 2]); }
+    for (const [id, x, z, giro, scala] of cose) { const o = creaAttrezzo(id, def); metti(contorno(o), x, z, giro, scala); }
   }
 
   /** La mensola sulla parete di fondo con i vasi fatti al tornio (vedi minigiochi/tornio.ts). */
@@ -434,8 +468,8 @@ export class Interno {
     this.ancore.set(chiave, [x, z, rot ? Math.PI / 2 : 0]);
   }
 
-  private tavolo(x: number, z: number, basso = false) {
-    if (NUOVO.attivo) { this.conSedie = !basso; const t = tavoloVero(basso ? 0.45 : 0.75, !basso); t.position.set(x, 0, z); this.scene.add(t); this.ancore.set('tavolo', [x, z, 0]); return; }
+  private tavolo(x: number, z: number, basso = false, pasto = true, tovaglia?: string) {
+    if (NUOVO.attivo) { this.conSedie = !basso; const t = tavoloVero(basso ? 0.45 : 0.75, !basso, pasto ? undefined : tovaglia, pasto); t.position.set(x, 0, z); this.scene.add(t); this.ancore.set('tavolo', [x, z, 0]); return; }
     const g = new THREE.Group();
     const h = basso ? 0.45 : 0.75;
     const legno = mat('#c08850');
@@ -793,7 +827,7 @@ export class Interno {
     m.gruppo.position.set(0.6 + (i % 3) * 0.6 - 0.6, 0, 1.0 + Math.floor(i / 3) * 0.5);
     this.scene.add(m.gruppo);
     const o: Ospite = {
-      dati: a, m, att: cosaFaInCasa(a, this.momentoAttuale), meta: new THREE.Vector3(), guarda: 0, tappa: null,
+      dati: a, m, att: cosaFaInCasa(a, this.momentoAttuale, 0, this.bottega), meta: new THREE.Vector3(), guarda: 0, tappa: null,
       passo: Math.random() * 6, eretto: a.fase === 'cucciolo' ? 0 : 1, fumetto: 1 + Math.random() * 2, z: [], salto: 0, turno: 0, ammicca: Math.random() * 3, chiave: '', sedile: 0, inPiedi: false, giro: null,
     };
     this.ospiti.push(o);
@@ -813,7 +847,13 @@ export class Interno {
     const qui = this.ospiti.filter((b) => b.chiave === o.chiave).indexOf(o);
     let dx = 0, dz = 0, vv = verso;
     o.sedile = 0; o.inPiedi = false;
-    if (p === 'tavolo') {
+    if (p === 'letto' && this.bottega) {
+      // in poltrona ci si siede solo per dormire; per il resto ci si sta davanti
+      if (o.att.gesto === 'dorme') o.sedile = 0.45; else { dz = 0.95; if (o.att.gesto === 'spolvera') vv = Math.PI; }
+    } else if (p === 'tavolo' && this.banchi.length) {
+      const b = this.banchi[Math.max(0, qui) % this.banchi.length];
+      dx = b[0] - x; dz = b[1] - z; vv = b[2]; o.sedile = 0.36;
+    } else if (p === 'tavolo') {
       // intorno al tavolo, ognuno dal suo lato: i primi due sulle sedie, gli altri in piedi un passo più in là
       const k = Math.max(0, qui) % 5;
       const ang = [0.6, 2.6, 1.6, -0.6, 3.6][k];
@@ -1005,7 +1045,7 @@ export class Interno {
 
   private nuovaAttivita(o: Ospite) {
     const prima = o.att.testo;
-    o.att = cosaFaInCasa(o.dati, this.momentoAttuale, Math.floor(o.turno));
+    o.att = cosaFaInCasa(o.dati, this.momentoAttuale, Math.floor(o.turno), this.bottega);
     this.destinazione(o);
     // se continua a fare la stessa cosa, prima fa due passi per la stanza (alla finestra, a sgranchirsi)
     if (prima === o.att.testo && o.att.gesto !== 'dorme') {
@@ -1131,6 +1171,11 @@ export class Interno {
     switch (o.att.gesto) {
       case 'dorme': {
         if (!o.z.length) this.zeta(o, true);
+        if (o.sedile) { // in poltrona: seduto, con la testa che ciondola
+          seduto(); m.corpo.rotation.z = lerp(m.corpo.rotation.z, 0); m.corpo.scale.y = 1 + Math.sin(t * 1.5) * 0.015; m.testa.rotation.x = 0.38 + Math.sin(t * 1.5) * 0.03; m.testa.rotation.z = 0.2;
+          o.z.forEach((z, i) => { const f = (t * 0.5 + i / 3) % 1; z.position.set(0.3 + f * 0.3, 1.2 + f * 0.8, 0); z.material.opacity = 1 - f; });
+          break;
+        }
         // sdraiato sul letto (o sul lettino, o sul cuscinone)
         const suLetto = o.att.posto === 'letto' && !this.ancore.has('letto:' + o.dati.id);
         if (acciambellato) {
