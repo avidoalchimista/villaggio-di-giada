@@ -207,6 +207,7 @@ export function creaCorvo(): ModelloCorvo {
   for (const c of [...m.gruppo.children]) if (c !== m.corpo) m.gruppo.remove(c);
   m.gruppo.scale.setScalar(0.95);
   uccello.add(m.gruppo);
+  if (NUOVO.attivo) return { gruppo, uccello, testa: m.testa, ali: [m.zampe[0], m.zampe[1]], m }; // (il cappello ce l'ha già)
   const cappello = new THREE.Group();
   cappello.position.set(0, 0.36, -0.02);
   cappello.rotation.z = -0.12;

@@ -118,12 +118,14 @@ export type Opzioni = {
   normaleFissa?: boolean; copertura?: boolean; terra?: boolean;
   uniformi?: Record<string, { value: unknown }>;
 };
-let conto = 0;
+const PROGRAMMI = new Map<string, string>();
 
 export function materiale(o: Opzioni) {
   const m = new THREE.MeshLambertMaterial({ color: o.colore ?? '#ffffff', vertexColors: !!o.coloriVertice, side: o.lati ?? THREE.FrontSide, map: o.mappa ?? null });
   if (o.copertura) { m.alphaToCoverage = true; m.alphaTest = 0.02; }
-  const chiave = 'nuovo-' + conto++;
+  // due materiali con gli stessi pezzi di glsl usano lo stesso programma: compilarne uno a testa costa moltissimo
+  const pezzi = JSON.stringify([o.morbido, o.passa, o.grana, o.testaV, o.prima, o.dopo, o.normale, o.progetta, o.testaF, o.fine, o.forzaRilievo, o.neve, o.normaleFissa, o.copertura, o.terra]);
+  let chiave = PROGRAMMI.get(pezzi); if (!chiave) PROGRAMMI.set(pezzi, (chiave = 'nuovo-' + PROGRAMMI.size));
   m.customProgramCacheKey = () => chiave;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U, o.uniformi);
@@ -190,6 +192,12 @@ export function materiale(o: Opzioni) {
         #endif`);
   };
   return m;
+}
+
+const GIA = new Map<string, THREE.MeshLambertMaterial>();
+/** Come materiale(), ma chi chiede le stesse cose riceve lo stesso materiale (per pezzi che non lo cambiano mai). */
+export function condiviso(o: Omit<Opzioni, 'mappa' | 'uniformi'>) {
+  const k = JSON.stringify(o); let m = GIA.get(k); if (!m) GIA.set(k, (m = materiale(o))); return m;
 }
 
 /** Grane ripetute su più cose. */

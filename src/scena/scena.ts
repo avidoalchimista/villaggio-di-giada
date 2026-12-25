@@ -26,6 +26,7 @@ import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
 import { Erba, materialeTerrenoNuovo } from './nuovo/prato';
 import { Istanze } from './nuovo/verde';
+import { peloLontano } from './nuovo/animale';
 import { NUOVO } from './nuovo/stile';
 import { U } from './nuovo/luce';
 import { Finale, luceNuova } from './nuovo/finale';
@@ -4924,6 +4925,7 @@ export class Scena {
         w ? (x, z) => { const dx = x - w.x, dz = z - w.z; return fuoriDalLago(dx * w.c - dz * w.s, dx * w.s + dz * w.c, 1.13) ? -1 : 1; } : null);
     }
     this.istanze!.passo(this.scene, this.camera);
+    for (const ab of this.abitanti.values()) if (ab.m.vivo.nuovo) peloLontano(ab.m.vivo.nuovo, ab.m.gruppo.position.distanceTo(this.camera.position));
     const c = this.guardaCam, p = this.camera.position, k = this.aPiedi ? 0.4 : 0.2;
     this.erba!.passo(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, [...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => ({ x: a.m.gruppo.position.x, z: a.m.gruppo.position.z, r: 0.42 })));
   }

@@ -26,7 +26,12 @@ export function pendenza(f: F, x: number, y: number, z: number, e = 0.0025): V {
 /** Rete liscia (surface nets) con i punti riportati esattamente sulla forma */
 export function pelle(f: F, min: V, max: V, cella: number) {
   const n = [0, 1, 2].map((i) => Math.ceil((max[i] - min[i]) / cella) + 1), [nx, ny, nz] = n, v = new Float32Array(nx * ny * nz), I = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[I(i, j, k)] = f(min[0] + i * cella, min[1] + j * cella, min[2] + k * cella);
+  // a cubetti: dove la superficie è lontana basta un assaggio solo
+  const B = 5, raggio = B * cella * 0.87 * 1.5 + 0.02;
+  for (let k0 = 0; k0 < nz; k0 += B) for (let j0 = 0; j0 < ny; j0 += B) for (let i0 = 0; i0 < nx; i0 += B) {
+    const m = (B - 1) / 2, d = f(min[0] + (i0 + m) * cella, min[1] + (j0 + m) * cella, min[2] + (k0 + m) * cella), lontano = Math.abs(d) > raggio;
+    for (let k = k0; k < Math.min(nz, k0 + B); k++) for (let j = j0; j < Math.min(ny, j0 + B); j++) for (let i = i0; i < Math.min(nx, i0 + B); i++) v[I(i, j, k)] = lontano ? d : f(min[0] + i * cella, min[1] + j * cella, min[2] + k * cella);
+  }
   const dove = new Int32Array(nx * ny * nz).fill(-1), pos: number[] = [], idx: number[] = [], nor: number[] = [];
   const spig = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], c = new Float32Array(8);
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {

@@ -10,6 +10,8 @@ import { hash, rng } from '../lib/caso';
 import type { Animale, Specie } from '../lib/tipi';
 import { aggiornaGuardaroba, capo, conDivisa, indossati, type Parte } from '../lib/vestiti';
 import { defMestiere } from '../lib/mestieri';
+import { NUOVO } from './nuovo/stile';
+import { creaCorpoNuovo, muoviNuovo, tagliaNuova, visoNuovo, type CorpoNuovo } from './nuovo/animale';
 import { creaAttrezzoInMano, mettiCapo, mettiOcchiali, type Attacchi } from './sartoria';
 import { vestiPelo } from './pelo';
 import { contorno, GUSCI, matContorno, materiale, ombra, strisce, texture } from './ps1';
@@ -130,6 +132,8 @@ interface Vivo {
   viso: Viso; meta: Espressione; chiusi: number; parla: number;
   sguardoX: number; sguardoY: number; prossimoSguardo: number;
   yPrima: number; giroPrima: number; vy: number; vGiro: number; lag: number[]; seme: number; tPrima: number;
+  /** il corpo nuovo (aspetto del dicembre 2026), se è acceso */
+  nuovo?: CorpoNuovo;
 }
 
 export interface ModelloAnimale {
@@ -196,7 +200,7 @@ export const FORME: Record<Specie, Forma> = {
     P: { gamba: 0.2, gR: 0.028, torso: [0.23, 0.26, 0.26], braccio: 0.28, bR: 0.05, collo: 0.14, testa: 0.6, testaA: 0, piedeL: 0.1, muso: 1 } },
 };
 /** Quanto è grande la specie nel villaggio (per le case, le prove, il ritratto). */
-export const tagliaSpecie = (s: Specie) => FORME[s].taglia;
+export const tagliaSpecie = (s: Specie) => (NUOVO.attivo ? tagliaNuova(s) : FORME[s].taglia);
 
 /** Per animali salvati prima che esistesse l'aspetto (non dovrebbe servire: lo aggiunge la migrazione). */
 function aspettoDiRiserva(a: Animale) {
@@ -289,6 +293,7 @@ const MANTO_CORVO: Mantello = { corpo: '#2e3142', pancia: '#4a4f6a', muso: '#454
 /** divisa: se sta lavorando, con la divisa del suo mestiere. corvo: solo per il corvo narratore (vedi creaCorvo). */
 export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloAnimale {
   const asp = a.aspetto ?? aspettoDiRiserva(a);
+  if (NUOVO.attivo) return animaleNuovo(a, asp, divisa, corvo);
   const base = corvo ? MANTO_CORVO : MANTI[a.specie][asp.manto % MANTI[a.specie].length];
   const t = { segno: asp.tratto, lato: asp.lato, taglia: asp.taglia };
   const p = { ...base, zampe: t.segno === 'calzini bianchi' ? '#fbf8f2' : base.zampe };
@@ -1441,6 +1446,24 @@ export function creaAnimale(a: Animale, divisa = false, corvo = false): ModelloA
   return m;
 }
 
+/** Lo stesso animale col corpo nuovo (vedi nuovo/animale.ts): stessi comandi, stessi vestiti, stessi mestieri. */
+function animaleNuovo(a: Animale, asp: NonNullable<Animale['aspetto']>, divisa: boolean, corvo: boolean): ModelloAnimale {
+  const def = divisa ? defMestiere(a.mestiere) : undefined;
+  const n = creaCorpoNuovo({ a, aspetto: asp, manti: MANTI[a.specie], corvo, capi: corvo ? [] : capiAddosso(a, divisa), occhiali: !!def?.occhiali, metti: mettiCapo, mettiOcchiali: (t) => mettiOcchiali(t, a.specie === 'tasso') });
+  n.gruppo.userData.divisa = divisa;
+  const vuoto = new THREE.Object3D();
+  const vivo: Vivo = {
+    ...n.vivo, palpebreS: [], palpebreI: [], sopr: [], sguardo: vuoto, angoli: vuoto, aperta: vuoto, R: 0.1,
+    viso: { ...VISI.neutro }, meta: 'neutro', chiusi: 0, parla: 0, sguardoX: 0, sguardoY: 0, prossimoSguardo: 1,
+    yPrima: 0, giroPrima: 0, vy: 0, vGiro: 0, lag: [0, 0, 0, 0], seme: (hash(a.id) % 1000) / 100, tPrima: -1,
+  };
+  const m: ModelloAnimale = { gruppo: n.gruppo, corpo: n.corpo, busto: n.busto, pancia: n.pancia, testa: n.testa, zampe: n.zampe, coda: n.coda, occhi: n.occhi, accessorio: null, mestiere: null, ossa: n.ossa, bipede: true, mani: n.mani, vivo };
+  rifinisci(m, 0, 0);
+  aggiornaMestiere(m, a.mestiere);
+  m.gruppo.userData.id = a.id;
+  return m;
+}
+
 // ---------- vestiti che si fanno da soli (e la divisa da lavoro) ----------
 
 /** Dove c'è già qualcosa per via del segno particolare. */
@@ -1454,8 +1477,8 @@ function partiOccupate(a: Animale): Set<Parte> {
   return o;
 }
 
-/** Veste l'animale: i suoi vestiti e, se sta lavorando, la divisa del suo mestiere al posto loro. */
-function vesti(a: Animale, at: Omit<Attacchi, 'testaVera'>, divisa: boolean, appoggia: (o: THREE.Object3D) => void) {
+/** Che cosa ha addosso adesso: i suoi vestiti e, se lavora, la divisa. */
+function capiAddosso(a: Animale, divisa: boolean) {
   const copia = { ...a };
   if (!copia.vestiti || copia.vestiti.some((id) => !capo(id))) aggiornaGuardaroba(copia);
   const def = divisa ? defMestiere(a.mestiere) : undefined;
@@ -1463,12 +1486,17 @@ function vesti(a: Animale, at: Omit<Attacchi, 'testaVera'>, divisa: boolean, app
   // la divisa si mette sempre, anche sopra il segno particolare
   for (const p of Object.keys(def?.divisa ?? {})) occupate.delete(p as Parte);
   if (a.specie === 'riccio') occupate.add('schiena'); // gli aculei!
+  return conDivisa(indossati(copia), def?.divisa).filter((k) => !occupate.has(k.parte));
+}
+
+/** Veste l'animale: i suoi vestiti e, se sta lavorando, la divisa del suo mestiere al posto loro. */
+function vesti(a: Animale, at: Omit<Attacchi, 'testaVera'>, divisa: boolean, appoggia: (o: THREE.Object3D) => void) {
+  const def = divisa ? defMestiere(a.mestiere) : undefined;
   // i cappelli stanno sopra gli aculei del riccio e tra le orecchie lunghe
   const cappelli = new THREE.Group();
   if (a.specie === 'riccio') { cappelli.position.set(0, 0.1, -0.04); cappelli.scale.setScalar(1.08); }
   at.testa.add(cappelli);
-  for (const k of conDivisa(indossati(copia), def?.divisa)) {
-    if (occupate.has(k.parte)) continue;
+  for (const k of capiAddosso(a, divisa)) {
     const prima = new Set(at.busto.children);
     mettiCapo(k, { ...at, testaVera: at.testa, testa: k.parte === 'testa' ? cappelli : at.testa });
     for (const o of at.busto.children) if (!prima.has(o)) appoggia(o);
@@ -1550,6 +1578,7 @@ export function rifinisci(m: ModelloAnimale, dt: number, t: number) {
     v.bacino.rotation.y = -(gS - gD) * 0.06;
   }
   v.petto.scale.set(1 + fiato * 0.012, 1 + fiato * 0.008, 1 + fiato * 0.02);
+  if (v.nuovo) muoviNuovo(v.nuovo, m, t, v.seme, v.vGiro);
   if (dt <= 0) { posaViso(m, t); return; }
 
   // --- quanto si sta muovendo (per la coda e le orecchie che arrivano dopo) ---
@@ -1606,6 +1635,10 @@ export function rifinisci(m: ModelloAnimale, dt: number, t: number) {
 function posaViso(m: ModelloAnimale, t: number, dt = 1) {
   const v = m.vivo, e = v.viso, R = v.R;
   const chiuso = Math.max(e.lidS, v.chiusi);
+  const parlando = v.parla > 0 ? 0.35 + Math.sin(t * 15) * 0.3 + Math.sin(t * 23.7) * 0.15 : 0;
+  const ap = Math.min(1, Math.max(e.aperta, parlando) * (1 - v.chiusi * 0.5));
+  const gx = THREE.MathUtils.clamp(v.sguardoX + m.testa.rotation.y * 0.5, -0.36, 0.36), gy = THREE.MathUtils.clamp(v.sguardoY - m.testa.rotation.x * 0.3, -0.2, 0.2);
+  if (v.nuovo) { visoNuovo(v.nuovo, e, v.chiusi, gx, gy, ap); return; }
   v.palpebreS.forEach((o, i) => {
     const p0 = o.userData.p0 as THREE.Vector3;
     o.position.y = p0.y + (1 - chiuso) * 2.2 * R;
@@ -1621,13 +1654,10 @@ function posaViso(m: ModelloAnimale, t: number, dt = 1) {
     o.rotation.z = (i ? 1 : -1) * e.sopR;
   });
   const sg = v.sguardo, s0 = sg.userData.p0 as THREE.Vector3;
-  const gx = THREE.MathUtils.clamp(v.sguardoX + m.testa.rotation.y * 0.5, -0.36, 0.36), gy = THREE.MathUtils.clamp(v.sguardoY - m.testa.rotation.x * 0.3, -0.2, 0.2);
   sg.position.x = liscio(sg.position.x, s0.x + gx * R, dt * 16);
   sg.position.y = liscio(sg.position.y, s0.y + gy * R, dt * 16);
   const a0 = v.angoli.userData.p0 as THREE.Vector3;
   v.angoli.position.y = a0.y + e.bocca * 0.035 - 0.012;
-  const parlando = v.parla > 0 ? 0.35 + Math.sin(t * 15) * 0.3 + Math.sin(t * 23.7) * 0.15 : 0;
-  const ap = Math.min(1, Math.max(e.aperta, parlando) * (1 - v.chiusi * 0.5));
   if (ap < 0.04) v.aperta.scale.setScalar(0.001); else v.aperta.scale.set(0.5 + ap * 0.5, ap, 1);
 }
 

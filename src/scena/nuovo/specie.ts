@@ -1,26 +1,45 @@
 // Tutte le altre specie, adulte e in piedi: ognuna è una scheda (forme, colori, vestito) sopra lo stesso corpo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { materiale } from './luce';
+import { condiviso, materiale } from './luce';
 import { campo, distanza, geometria, maxMorbido, type Pezzo } from './forma';
 import { C, lega, mix, N, OSSA, pelo, scheletro, sm, stoffa, viso, type Osso, type Scheletro, type V, type Viso } from './corpo';
 
 export type Bestia = { gr: THREE.Group; sk: Scheletro; v: Viso; scala: number };
 type Punto = { x: number; y: number; z: number; ax: number; n: V; /** altezza sopra il collo */ h: number; testa: number; tronco: boolean; tipo: string };
-type Scheda = {
+export type Scheda = {
   scala: number; gambe?: number; largo?: number; cranio: V; guance?: [number, number, number, number]; muso: [V, V, number, number]; pezzi: (agg: Agg) => void;
   colore: (p: Punto) => V; pelo: number; occhi: [number, number, number]; iride: [string, string]; palpebra: string; ciglio: string;
   naso: [number, number]; narici?: V; bocca: [number, number]; veste?: { tipo: 'maglia' | 'gilet'; a: string; b: string; passo: number; riga: number }; sciarpa?: [string, string];
-  sopra?: (testa: THREE.Group, corpo: THREE.Group) => void; uccello?: boolean; zoccoli?: boolean; becco?: boolean; mani?: number;
+  sopra?: (testa: THREE.Group, corpo: THREE.Group) => void; uccello?: boolean; zoccoli?: boolean; becco?: boolean;
+  /** dove stanno gli aculei (y senza le gambe, h sopra il collo) */
+  aculei?: (x: number, y: number, z: number, n: V, h: number) => boolean;
 };
 /** aggiungi un pezzo: per la testa le altezze partono dal collo */
 type Agg = { t: (o: Osso, a: V, b: V, ra: number, rb: number, x?: Partial<Pezzo>) => void; m: (o: Osso, a: V, r: V, x?: Partial<Pezzo>) => void; due: (f: (s: number, L: 'S' | 'D') => void) => void };
 const rumoreV = (x: number, y: number, z: number) => Math.sin(x * 3.1 + 1.3) * Math.cos(y * 2.7 + x) + Math.sin(z * 3.7 + y * 1.9);
 
 const tubo = (p: V[], r: number[], col: string) => { const c = new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(...q))), g = new THREE.TubeGeometry(c, 14, 1, 8), a = g.attributes.position, q = new THREE.Vector3(); for (let i = 0; i <= 14; i++) { const t = i / 14, k = t * (r.length - 1), w = Math.min(Math.floor(k), r.length - 2), rr = r[w] + (r[w + 1] - r[w]) * (k - w); c.getPointAt(t, q); for (let j = 0; j <= 8; j++) { const n = i * 9 + j; a.setXYZ(n, q.x + (a.getX(n) - q.x) * rr, q.y + (a.getY(n) - q.y) * rr, q.z + (a.getZ(n) - q.z) * rr); } } g.computeVertexNormals(); void col; return g; };
-const oggetto = (g: THREE.BufferGeometry[], col: string) => { const m = new THREE.Mesh(mergeGeometries(g.map((q) => { const n = q.index ? q.toNonIndexed() : q; n.deleteAttribute('uv'); return n; }))!, materiale({ colore: col, morbido: 0.4, terra: false, grana: 'c *= .86 + .24 * rum3(vLocale * 45.);' })); m.castShadow = m.receiveShadow = true; return m; };
+export const oggetto = (g: THREE.BufferGeometry[], col: string) => { const m = new THREE.Mesh(mergeGeometries(g.map((q) => { const n = q.index ? q.toNonIndexed() : q; n.deleteAttribute('uv'); return n; }))!, condiviso({ colore: col, morbido: 0.4, terra: false, grana: 'c *= .86 + .24 * rum3(vLocale * 45.);' })); m.castShadow = m.receiveShadow = true; return m; };
 
 const SCHEDE: Record<string, Scheda> = {
+  volpe: {
+    scala: 1, cranio: [0.2, 0.172, 0.178], guance: [0.13, 0.09, 0.045, 0.092], muso: [[0, 0.085, 0.12], [0, 0.072, 0.265], 0.083, 0.036], pelo: 1, occhi: [0.087, 0.158, 0.047], iride: ['#c98624', '#6b3a12'], palpebra: '#c8662a', ciglio: '#7a3a1c', naso: [0.025, 0.092], bocca: [0.05, 0.048],
+    pezzi: ({ t, due }) => { due((s, L) => { t(`or${L}`, [s * 0.118, 0.27, -0.01], [s * 0.172, 0.485, -0.02], 0.082, 0.014, { piatto: 0.5 }); t(`or${L}`, [s * 0.122, 0.29, 0.036], [s * 0.166, 0.44, 0.012], 0.047, 0.008, { piatto: 0.55, meno: true }); }); t('c1', [0, -0.02, -0.09], [0, -0.07, -0.23], 0.042, 0.075); t('c2', [0, -0.07, -0.23], [0, -0.035, -0.37], 0.08, 0.108); t('c3', [0, -0.035, -0.37], [0, 0.1, -0.47], 0.108, 0.1); t('c4', [0, 0.1, -0.47], [0, 0.255, -0.485], 0.09, 0.018); },
+    colore: ({ x, y, z, ax, h, testa, n, tipo }) => {
+      const chiaro = C('#f7ead3'), bruno = C('#4a2a20'); let c = mix(C('#b9521f'), C('#d8702c'), sm(n[1] + z * 1.5, -0.7, 0.4));
+      if (testa) { c = mix(c, chiaro, (1 - sm(h - 0.085 - Math.max(0, ax - 0.05) * 0.35 + Math.max(0, 0.16 - z) * 0.35, -0.014, 0.014)) * sm(z, -0.06, 0.02)); const q = sm(h, 0.29, 0.32); if (q) { const dentro = n[2] > 0.15 && z > -0.02 && Math.abs(ax - 0.118 - (h - 0.27) * 0.25) < 0.062 * (1 - (h - 0.27) / 0.24); c = mix(c, dentro ? C('#f0d3bb') : bruno, dentro ? q * 0.9 : sm(h, 0.37, 0.41)); } return c; }
+      if (tipo[0] === 'c' && tipo.length === 2 && tipo > 'c0' && tipo < 'c5') return mix(c, chiaro, sm(y + Math.sin(Math.atan2(x, z + 0.47) * 6) * 0.012, 0.5, 0.535));
+      c = mix(c, chiaro, sm(z, 0.04, 0.075) * (1 - sm(ax, 0.065, 0.09)) * sm(y, 0.28, 0.33)); c = mix(c, bruno, 1 - sm(y, 0.15, 0.24)); return y < 0.65 && z > -0.1 ? mix(c, bruno, sm(ax, 0.235, 0.27)) : c;
+    }, veste: { tipo: 'maglia', a: '#3f7f86', b: '#f0e2c4', passo: 6.2, riga: 0.26 }, sciarpa: ['#e3a93c', '#c4553a'],
+  },
+  riccio: {
+    scala: 0.76, gambe: -0.08, largo: 1.24, cranio: [0.222, 0.196, 0.2], guance: [0.125, 0.09, 0.07, 0.098], muso: [[0, 0.1, 0.12], [0, 0.1, 0.278], 0.1, 0.038], pelo: 0.85, occhi: [0.09, 0.17, 0.049], iride: ['#7a4a24', '#3a2012'], palpebra: '#e0c294', ciglio: '#7b5438', naso: [0.031, 0.118], bocca: [0.052, 0.066],
+    pezzi: ({ m, due }) => due((s, L) => m(`or${L}`, [s * 0.19, 0.27, 0.035], [0.055, 0.058, 0.026])),
+    colore: ({ ax, y, z, h, testa, n, tipo }) => { let c = mix(C('#c79a66'), C('#efdcb9'), sm(z, 0.02, 0.09)); if (testa) c = mix(c, C('#f3e2c2'), sm(z, 0.05, 0.14)); else if (y < 0.24 || ax > 0.25) c = mix(c, C('#b07f55'), 0.8); if (tipo.startsWith('or')) c = n[2] > 0.3 ? C('#e3a28c') : C('#c79a66'); else if (h > 0.2 && z < 0.08) c = C('#7b5438'); return c; },
+    aculei: (x, y, z, n, h) => (h > 0.02 ? z < 0.075 - Math.max(0, 0.27 - h) * 0.62 && !(Math.abs(x) > 0.15 && z > 0 && h < 0.33) : Math.abs(x) < 0.2 && z < -0.04 && y > 0.3 && n[2] < 0.1),
+    veste: { tipo: 'maglia', a: '#f3e6cd', b: '#cf5a45', passo: 11, riga: 0.42 },
+  },
   tasso: {
     scala: 0.98, largo: 1.14, cranio: [0.205, 0.17, 0.175], guance: [0.12, 0.085, 0.045, 0.085], muso: [[0, 0.09, 0.12], [0, 0.078, 0.25], 0.085, 0.042], pelo: 1.05, occhi: [0.088, 0.155, 0.043], iride: ['#4f86a8', '#1f3a50'], palpebra: '#38323a', ciglio: '#efe8da', naso: [0.03, 0.095], bocca: [0.048, 0.048],
     pezzi: ({ m, t, due }) => { due((s, L) => m(`or${L}`, [s * 0.16, 0.285, -0.015], [0.052, 0.05, 0.028])); t('c1', [0, -0.02, -0.1], [0, -0.03, -0.2], 0.05, 0.03); },
@@ -98,7 +117,17 @@ const SCHEDE: Record<string, Scheda> = {
 };
 export const NOMI = Object.keys(SCHEDE);
 
-export function creaSpecie(nome: string): Bestia {
+export type Taglio = 'maglia' | 'corta' | 'gilet';
+type F = (x: number, y: number, z: number) => number;
+/** Tutto quello che si sa della forma di una specie, preparato una volta sola. */
+export type Progetto = {
+  nome: string; S: Scheda; dl: number; w: number; u: boolean; T: number; P: Pezzo[]; f: F; torso: F; dove: Record<Osso, V>;
+  /** la forma di un capo cucito sul corpo (`largo`: quanto sta staccato dalla pelle, oltre al normale) */
+  veste: (taglio: Taglio, largo?: number) => F; rete: THREE.BufferGeometry; tipi: string[]; pelo: Float32Array;
+};
+const PROGETTI = new Map<string, Progetto>();
+export function progetta(nome: string): Progetto {
+  const fatto = PROGETTI.get(nome); if (fatto) return fatto;
   const S = SCHEDE[nome], dl = S.gambe ?? 0, w = S.largo ?? 1, u = !!S.uccello, T = (u ? 0.7 : 0.76) + dl, P: Pezzo[] = [];
   const t = (o: Osso, a: V, b: V, ra: number, rb: number, k?: number, x: Partial<Pezzo> = {}) => P.push({ osso: N[o], a, b, ra, rb, k, tipo: o, ...x }), m = (o: Osso, a: V, r: V, k?: number, x: Partial<Pezzo> = {}) => P.push({ osso: N[o], a, ra: 0, r, k, tipo: o, ...x });
   m('bacino', [0, 0.39 + dl, 0], [0.142 * w, 0.15, 0.125 * w], 0.05); m('busto', [0, 0.545 + dl, 0], [0.132 * (0.5 + w / 2), 0.16, 0.112 * (0.4 + w * 0.6)], 0.05); t('collo', [0, 0.66 + dl, 0], [0, (u ? 0.69 : 0.75) + dl, 0.01], u ? 0.112 : 0.08, u ? 0.128 : 0.086, 0.05);
@@ -116,34 +145,70 @@ export function creaSpecie(nome: string): Bestia {
   // pezzi propri: testa e orecchie dal collo, coda dal bacino
   const su = (o: Osso, a: V): V => [a[0], a[1] + (o === 'testa' || o.startsWith('or') ? T : 0.38 + dl), a[2]];
   S.pezzi({ t: (o, a, b, ra, rb, x) => t(o, su(o, a), su(o, b), ra, rb, x?.meno ? 0.015 : 0.035, x), m: (o, a, r, x) => m(o, su(o, a), r, 0.04, x), due: (f) => { f(1, 'S'); f(-1, 'D'); } });
-
   const f = campo(P), pieni = P.filter((p) => !p.meno);
-  const corpoV = campo(P.filter((p) => ['bacino', 'busto', 'collo'].includes(OSSA[p.osso]) ).map((p) => ({ ...p, k: 0.032 }))), manica = campo(P.filter((p) => p.tipo?.startsWith('br') || p.tipo?.startsWith('av')).map((p) => ({ ...p, k: 0.02 })));
-  const gilet = S.veste?.tipo === 'gilet';
-  const veste = (x: number, y0: number, z: number) => {
-    if (!S.veste) return 9; const y = y0 - dl, ax = Math.abs(x);
-    let b = corpoV(x, y0, z) - 0.018 - 0.01 * sm(-y, -0.42, -0.36); const br = maxMorbido(manica(x, y0, z) - 0.019, gilet ? (ax - 0.15) * 0.83 - (y - 0.6) * 0.55 : (ax - 0.302) * 0.79 - (y - 0.493) * 0.61, 0.012);
+  const corpoV = campo(P.filter((p) => ['bacino', 'busto', 'collo'].includes(OSSA[p.osso])).map((p) => ({ ...p, k: 0.032 }))), manica = campo(P.filter((p) => p.tipo?.startsWith('br') || p.tipo?.startsWith('av')).map((p) => ({ ...p, k: 0.02 })));
+  const veste = (taglio: Taglio, largo = 0): F => (x, y0, z) => {
+    const y = y0 - dl, ax = Math.abs(x);
+    let b = corpoV(x, y0, z) - 0.018 - largo - 0.01 * sm(-y, -0.42, -0.36); const br = maxMorbido(manica(x, y0, z) - 0.019 - largo * 0.6, taglio !== 'maglia' ? (ax - 0.15) * 0.83 - (y - 0.6) * 0.55 : (ax - 0.302) * 0.79 - (y - 0.493) * 0.61, 0.012);
     const h = Math.max(0.03 - Math.abs(b - br), 0) / 0.03; b = Math.min(b, br) - h * h * 0.0075;
-    b = maxMorbido(b, 0.335 - y, 0.016); b = maxMorbido(b, y - 0.7, 0.016); return gilet ? maxMorbido(b, 0.026 - ax + Math.max(0, 0.05 - z) * 6 - Math.max(0, y - 0.58) * 0.5, 0.012) : b;
+    b = maxMorbido(b, 0.335 - y, 0.016); b = maxMorbido(b, y - 0.7, 0.016); return taglio === 'gilet' ? maxMorbido(b, 0.026 - ax + Math.max(0, 0.05 - z) * 6 - Math.max(0, y - 0.58) * 0.5, 0.012) : b;
   };
-  const eo = S.occhi, alto = T + 0.75; 
-  const g = geometria(f, P, [-0.44, -0.03, -0.6], [0.44, alto, 0.42], 0.0185, (x, y, z, n) => {
+  const eo = S.occhi, tipi: string[] = [], lung: number[] = [];
+  const rete = geometria(f, P, [-0.44, -0.03, -0.6], [0.44, T + 0.75, 0.42], 0.0185, (x, y, z, n) => {
     let d = 9, tipo = ''; for (const p of pieni) { const e = distanza(p, x, y, z); if (e < d) { d = e; tipo = p.tipo ?? ''; } }
     const h = y - T, testa = h > -0.02 && !['busto', 'bacino', 'brS', 'brD', 'avS', 'avD', 'mano', 'c1', 'c2', 'c3', 'c4'].includes(tipo) ? 1 : 0; let c = tipo === 'zoccolo' ? C(nome === 'maiale' ? '#b86f6a' : '#4a3a33') : S.colore({ x, y: y - dl, z, ax: Math.abs(x), n, h, testa, tronco: ['bacino', 'busto', 'collo'].includes(tipo), tipo: tipo === 'mano' ? 'avS' : tipo === 'piede' ? 'stS' : tipo });
     if (tipo === 'mano' && S.zoccoli) c = mix(c, C(nome === 'maiale' ? '#b86f6a' : '#4a3a33'), sm(Math.abs(x), 0.33, 0.345));
     let l = S.pelo; if (testa) { l *= tipo === 'criniera' ? 1 : 0.6; for (const s of [1, -1]) l *= sm(Math.hypot(x - s * eo[0], (h - eo[1]) * 0.9, z - 0.15), eo[2] * 1.05, eo[2] * 1.6); if (!u) l *= 1 - sm(z, S.muso[1][2] - 0.05, S.muso[1][2] + 0.02) * 0.92; else l *= 1 - sm(z, 0.15, 0.18) * 0.6; if (!u && h < S.bocca[1] + 0.03 && Math.abs(x) < S.bocca[0] * 1.4) l *= 1 - sm(z, S.muso[1][2] - 0.1, S.muso[1][2] - 0.04) * 0.92; }
-    if (tipo === 'criniera') l = 1.25; if (tipo[0] === 'c' && tipo.length === 2) l = Math.max(l, nome === 'scoiattolo' ? 1.8 : l); if (tipo === 'zampa' || tipo === 'zoccolo') l = 0; if (tipo === 'mano' && S.zoccoli && Math.abs(x) > 0.34) l = 0; if (veste(x, y, z) < 0.008) l = 0;
-    return [...c, l] as [number, number, number, number];
+    if (tipo === 'criniera') l = 1.25; if (tipo[0] === 'c' && tipo.length === 2) l = Math.max(l, nome === 'scoiattolo' ? 1.8 : nome === 'volpe' ? 1.7 : l); if (tipo === 'zampa' || tipo === 'zoccolo') l = 0; if (tipo === 'mano' && S.zoccoli && Math.abs(x) > 0.34) l = 0;
+    tipi.push(tipo); lung.push(l); return [...c, l] as [number, number, number, number];
   });
   const lx = 0.075 * (0.4 + w * 0.6), gi = u ? 0.17 : 0.195 + dl * 0.55, cd = P.filter((p) => ['c1', 'c2', 'c3', 'c4'].includes(OSSA[p.osso])), coda = (i: number): V => (cd.find((p) => OSSA[p.osso] === 'c' + i) ?? cd[cd.length - 1])?.a ?? [0, 0.38 + dl, -0.1], or = (s: number): V => P.find((p) => OSSA[p.osso] === (s > 0 ? 'orS' : 'orD'))?.a ?? [s * 0.1, T + 0.25, 0];
-  const sk = scheletro({ bacino: [0, 0.38 + dl, 0], busto: [0, 0.46 + dl, 0], collo: [0, 0.67 + dl, 0], testa: [0, T, 0], orS: or(1), orD: or(-1), brS: [spx, 0.62 + dl, 0], avS: [u ? 0.225 : 0.215, 0.56 + dl, 0.005], brD: [-spx, 0.62 + dl, 0], avD: [u ? -0.225 : -0.215, 0.56 + dl, 0.005], coS: [lx, 0.34 + dl, 0], stS: [lx, gi, 0.012], coD: [-lx, 0.34 + dl, 0], stD: [-lx, gi, 0.012], c1: coda(1), c2: coda(2), c3: coda(3), c4: coda(4) });
-  const gr = new THREE.Group(); gr.add(sk.radice); gr.scale.setScalar(S.scala);
-  gr.add(lega(g, materiale({ coloriVertice: true, morbido: 0.5, terra: false, testaV: 'attribute float aPelo;', prima: 'if (aPelo < .02) transformed -= normal * .003;', grana: 'c *= .97;' }), sk));
+  const dove: Record<Osso, V> = { bacino: [0, 0.38 + dl, 0], busto: [0, 0.46 + dl, 0], collo: [0, 0.67 + dl, 0], testa: [0, T, 0], orS: or(1), orD: or(-1), brS: [spx, 0.62 + dl, 0], avS: [u ? 0.225 : 0.215, 0.56 + dl, 0.005], brD: [-spx, 0.62 + dl, 0], avD: [u ? -0.225 : -0.215, 0.56 + dl, 0.005], coS: [lx, 0.34 + dl, 0], stS: [lx, gi, 0.012], coD: [-lx, 0.34 + dl, 0], stD: [-lx, gi, 0.012], c1: coda(1), c2: coda(2), c3: coda(3), c4: coda(4) };
+  const pr: Progetto = { nome, S, dl, w, u, T, P, f, torso: corpoV, dove, veste, rete, tipi, pelo: new Float32Array(lung) }; PROGETTI.set(nome, pr); return pr;
+}
+/** La pelle senza pelo dove passano i vestiti, coi colori cambiati se serve. */
+export function pelleVestita(pr: Progetto, vesti: F | null, tinta?: (c: V, i: number, tipo: string) => V) {
+  const g = new THREE.BufferGeometry(), r = pr.rete, n = r.attributes.position.count; for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'color']) g.setAttribute(k, r.attributes[k]); g.setIndex(r.index);
+  const l = pr.pelo.slice(), p = r.attributes.position; if (vesti) for (let i = 0; i < n; i++) if (l[i] && vesti(p.getX(i), p.getY(i), p.getZ(i)) < 0.008) l[i] = 0;
+  g.setAttribute('aPelo', new THREE.BufferAttribute(l, 1));
+  if (tinta) { const da = r.attributes.color.array, c = new Float32Array(da.length); for (let i = 0; i < n; i++) c.set(tinta([da[i * 3], da[i * 3 + 1], da[i * 3 + 2]], i, pr.tipi[i]), i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+  return g;
+}
+export const materialePelle = () => condiviso({ coloriVertice: true, morbido: 0.5, terra: false, testaV: 'attribute float aPelo;', prima: 'if (aPelo < .02) transformed -= normal * .003;', grana: 'c *= .97;' });
+export const reteVeste = (pr: Progetto, f: F) => geometria(f, pr.P, [-0.44, 0.28 + pr.dl, -0.27], [0.44, 0.76 + pr.dl, 0.27], 0.0155, () => [1, 1, 1, 0]);
+export function reteSciarpa({ dl, u }: Progetto) {
+  const R = 0.108 * (u ? 1.3 : 1), Q: Pezzo[] = []; for (let i = 0; i < 14; i++) { const q = (k: number): V => [Math.sin(k) * R, (u ? 0.685 : 0.708) + dl + Math.cos(k) * -0.012, 0.006 + Math.cos(k) * R * 0.97]; Q.push({ osso: N.collo, a: q((i / 14) * 6.283), b: q(((i + 1) / 14) * 6.283), ra: 0.035, k: 0.02 }); }
+  Q.push({ osso: N.busto, a: [0.055, 0.685 + dl, u ? 0.15 : 0.13], b: [0.08, 0.53 + dl, 0.155], ra: 0.034, rb: 0.041, k: 0.02, piatto: 0.45 }); return geometria(campo(Q), Q, [-0.2, 0.44 + dl, -0.2], [0.2, 0.78 + dl, 0.22], 0.0135, () => [1, 1, 1, 0]);
+}
+/** I bottoni di un gilet, appoggiati sulla stoffa (misure dall'osso del busto). */
+export function bottoni({ dl }: Progetto, veste: F) {
+  const b: THREE.BufferGeometry[] = []; for (const y of [0.42, 0.5, 0.58]) { let z = 0.4; for (let i = 0; i < 50; i++) { const d = veste(0.055, y + dl, z); if (d < 0.0008) break; z -= d * 0.8; } b.push(new THREE.SphereGeometry(0.0125, 10, 8).scale(1, 1, 0.5).translate(0.055, y - 0.46, z + 0.002)); } return oggetto(b, '#f0dfb6');
+}
+export function visoDi(pr: Progetto, testa: THREE.Bone, colori: { palpebra?: string; ciglio?: string; iride?: [string, string]; diverso?: [number, string, string]; folte?: boolean; cuore?: boolean } = {}): Viso {
+  const { S, T, f } = pr, eo = S.occhi, ir = colori.iride ?? S.iride;
+  return viso(testa, [0, T, 0], f, { x: eo[0], y: T + eo[1], r: eo[2], iride: ir[0], scuro: ir[1], diverso: colori.diverso, folte: colori.folte, cuore: colori.cuore, palpebra: colori.palpebra ?? S.palpebra, ciglio: colori.ciglio ?? S.ciglio, naso: [S.naso[0], T + S.naso[1], 0], narici: S.narici ? [S.narici[0], T + S.narici[1], S.narici[2]] : undefined, becco: S.becco, bocca: S.bocca[0], boccaY: T + S.bocca[1] });
+}
+/** Aculei veri: coni sottili, scuri alla base e chiari in punta, legati alle stesse ossa. */
+export function reteAculei(pr: Progetto, base: V, punta: V) {
+  const g = pr.rete, dove = pr.S.aculei!, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, A = { p: [] as number[], n: [] as number[], c: [] as number[], i: [] as number[], w: [] as number[] }, usati = new Map<string, V[]>(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), q0 = 0.022;
+  for (let q = 0; q < pos.count; q++) {
+    const i = (q * 7919) % pos.count, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), n: V = [nor.getX(i), nor.getY(i), nor.getZ(i)]; if (!dove(x, y - pr.dl, z, n, y - pr.T)) continue;
+    const kx = Math.floor(x / q0), ky = Math.floor(y / q0), kz = Math.floor(z / q0); let vicino = false; for (let a = -1; a < 2 && !vicino; a++) for (let b = -1; b < 2 && !vicino; b++) for (let c = -1; c < 2; c++) if (usati.get(`${kx + a},${ky + b},${kz + c}`)?.some((u) => Math.hypot(u[0] - x, u[1] - y, u[2] - z) < q0)) { vicino = true; break; } if (vicino) continue;
+    const ch = `${kx},${ky},${kz}`; usati.set(ch, [...(usati.get(ch) ?? []), [x, y, z]]);
+    const h1 = Math.sin(i * 12.9) * 0.5, h2 = Math.sin(i * 78.2) * 0.5; Z.set(n[0] + h1 * 0.35, n[1] + 0.12 + h2 * 0.35, n[2] - 0.55).normalize(); X.set(Z.y, -Z.x, 0.1).normalize(); Y.crossVectors(Z, X).normalize(); X.crossVectors(Y, Z); const l = 0.095 + 0.026 * h2, r = 0.0118;
+    for (let k = 0; k < 4; k++) { const a = k * 1.5708, b = a + 1.5708; for (const [w, h] of [[a, 0], [b, 0], [a, 1]]) { const e = h ? 0 : r; A.p.push(x + (X.x * Math.cos(w) + Y.x * Math.sin(w)) * e + Z.x * l * h, y + (X.y * Math.cos(w) + Y.y * Math.sin(w)) * e + Z.y * l * h, z + (X.z * Math.cos(w) + Y.z * Math.sin(w)) * e + Z.z * l * h); const nn = new THREE.Vector3(X.x * Math.cos(w) + Y.x * Math.sin(w) + n[0], X.y * Math.cos(w) + Y.y * Math.sin(w) + n[1], X.z * Math.cos(w) + Y.z * Math.sin(w) + n[2]).normalize(); A.n.push(nn.x, nn.y, nn.z); A.c.push(...(h ? punta : base)); for (let e2 = 0; e2 < 4; e2++) { A.i.push(si.getComponent(i, e2)); A.w.push(sw.getComponent(i, e2)); } } }
+  }
+  const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(A.p, 3)); ga.setAttribute('normal', new THREE.Float32BufferAttribute(A.n, 3)); ga.setAttribute('color', new THREE.Float32BufferAttribute(A.c, 3)); ga.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(A.i, 4)); ga.setAttribute('skinWeight', new THREE.Float32BufferAttribute(A.w, 4)); return ga;
+}
+
+/** L'animale già vestito della sua scheda (angolo e galleria di prova). */
+export function creaSpecie(nome: string): Bestia {
+  const pr = progetta(nome), { S } = pr, sk = scheletro(pr.dove), gr = new THREE.Group(); gr.add(sk.radice); gr.scale.setScalar(S.scala);
+  const vs = S.veste ? pr.veste(S.veste.tipo) : null, g = pelleVestita(pr, vs); gr.add(lega(g, materialePelle(), sk));
   const p = pelo(g, 8, 0.027, 118), pm = lega(p.g, p.m, sk, false); pm.name = 'pelo'; gr.add(pm);
-  if (S.veste) gr.add(lega(geometria(veste, P, [-0.42, 0.28 + dl, -0.24], [0.42, 0.76 + dl, 0.24], 0.0155, () => [1, 1, 1, 0]), stoffa(S.veste.a, S.veste.b, S.veste.passo, S.veste.riga), sk));
-  if (gilet) { const b: THREE.BufferGeometry[] = []; for (const y of [0.42, 0.5, 0.58]) { let z = 0.4; for (let i = 0; i < 50; i++) { const d = veste(0.055, y + dl, z); if (d < 0.0008) break; z -= d * 0.8; } b.push(new THREE.SphereGeometry(0.0125, 10, 8).scale(1, 1, 0.5).translate(0.055, y - 0.46, z + 0.002)); } sk.b.busto.add(oggetto(b, '#f0dfb6')); }
-  if (S.sciarpa) { const R = 0.108 * (u ? 1.3 : 1), Q: Pezzo[] = []; for (let i = 0; i < 14; i++) { const q = (k: number): V => [Math.sin(k) * R, (u ? 0.685 : 0.708) + dl + Math.cos(k) * -0.012, 0.006 + Math.cos(k) * R * 0.97]; Q.push({ osso: N.collo, a: q((i / 14) * 6.283), b: q(((i + 1) / 14) * 6.283), ra: 0.035, k: 0.02 }); } Q.push({ osso: N.busto, a: [0.055, 0.685 + dl, u ? 0.15 : 0.13], b: [0.08, 0.53 + dl, 0.155], ra: 0.034, rb: 0.041, k: 0.02, piatto: 0.45 }); gr.add(lega(geometria(campo(Q), Q, [-0.2, 0.44 + dl, -0.2], [0.2, 0.78 + dl, 0.22], 0.0135, () => [1, 1, 1, 0]), stoffa(S.sciarpa[0], S.sciarpa[1], 11, 0.2), sk)); }
-  const v = viso(sk.b.testa, [0, T, 0], f, { x: eo[0], y: T + eo[1], r: eo[2], iride: S.iride[0], scuro: S.iride[1], palpebra: S.palpebra, ciglio: S.ciglio, naso: [S.naso[0], T + S.naso[1], 0], narici: S.narici ? [S.narici[0], T + S.narici[1], S.narici[2]] : undefined, becco: S.becco, bocca: S.bocca[0], boccaY: T + S.bocca[1] });
-  if (S.sopra) { const te = new THREE.Group(), co = new THREE.Group(); sk.b.testa.add(te); sk.b.bacino.add(co); if (nome === 'mucca') { sk.b.busto.add(co); co.position.y = -0.0; } S.sopra(te, co); }
+  if (S.veste && vs) { gr.add(lega(reteVeste(pr, vs), stoffa(S.veste.a, S.veste.b, S.veste.passo, S.veste.riga), sk)); if (S.veste.tipo === 'gilet') sk.b.busto.add(bottoni(pr, vs)); }
+  if (S.sciarpa) gr.add(lega(reteSciarpa(pr), stoffa(S.sciarpa[0], S.sciarpa[1], 11, 0.2), sk));
+  if (S.aculei) gr.add(lega(reteAculei(pr, C('#6a4630'), C('#f4e3c0')), materiale({ coloriVertice: true, lati: THREE.DoubleSide, normaleFissa: true, morbido: 0.4, terra: false }), sk));
+  const v = visoDi(pr, sk.b.testa); if (S.sopra) { const te = new THREE.Group(), co = new THREE.Group(); sk.b.testa.add(te); (nome === 'mucca' ? sk.b.busto : sk.b.bacino).add(co); S.sopra(te, co); }
   gr.traverse((q) => { q.userData.vivo = true; }); return { gr, sk, v, scala: S.scala };
 }
