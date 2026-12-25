@@ -642,7 +642,7 @@
       return;
     }
     scena.onTocco = tocco;
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).scena = scena;
+    if (import.meta.env.DEV || import.meta.env.MODE === 'anteprima') (window as unknown as Record<string, unknown>).scena = scena;
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).prova = { entra, esci, animali: () => s.animali }; // (solo per le prove automatiche)
     if (!attivo) scena.sospendi(true);
   });

@@ -18,7 +18,7 @@
   // promemoria piccolo finché il villaggio è aperto nel browser invece che dall'icona
   const dove = doveSiamo();
   let promemoriaChiuso = $state(false);
-  let promemoria = $derived(!promemoriaChiuso && (dove === 'iphone' || dove === 'android' || dove === 'dentro-app') && app.schermata === 'villaggio' && app.codaDialoghi.length === 0);
+  let promemoria = $derived(import.meta.env.MODE !== 'anteprima' && !promemoriaChiuso && (dove === 'iphone' || dove === 'android' || dove === 'dentro-app') && app.schermata === 'villaggio' && app.codaDialoghi.length === 0);
 
   onMount(() => {
     avvia();

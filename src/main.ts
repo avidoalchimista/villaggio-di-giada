@@ -4,11 +4,13 @@ import App from './App.svelte';
 import { preparaInstallazione } from './lib/telefono';
 import '@fontsource-variable/nunito';
 import './stile.css';
+import { scelta } from './scena/nuovo/scelte';
 import { impostaStagione, NUOVO } from './scena/nuovo/stile';
 
 // L'app installata sul telefono resta aperta in sottofondo per giorni: così non si accorgeva delle versioni nuove.
 // Ogni volta che Giada torna sul gioco si controlla se ce n'è una, e appena è scaricata la pagina si ricarica da sola.
-registerSW({
+const ANTEPRIMA = import.meta.env.MODE === 'anteprima'; // la copia di prova (vedi anteprima.ts)
+if (!ANTEPRIMA) registerSW({
   immediate: true,
   onRegisteredSW(_url, r) {
     if (!r) return;
@@ -32,17 +34,20 @@ if (import.meta.env.DEV) import('./lib/app.svelte').then((m) => ((window as unkn
 // Gli animali restano quelli di sempre. Con ?muse=no si rivede il mondo di prima; ?muse=animali è la vecchia prova degli animali nuovi.
 async function parti() {
   const q = new URLSearchParams(location.search);
-  { const st = q.get('stagione'), m = new Date().getMonth(); impostaStagione(st === 'autunno' || st === 'inverno' ? st : st ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''); }
+  { const st = scelta('stagione'), m = new Date().getMonth(); impostaStagione(st === 'autunno' || st === 'inverno' ? st : st ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''); }
   if (q.get('muse') !== 'no' && !NUOVO.attivo) {
     try {
       const { MUSE, caricaModelliMuse } = await import('./scena/modelliMuse');
       MUSE.attivo = true;
-      { const st = q.get('stagione'), m = new Date().getMonth(); MUSE.stagione = st === 'autunno' || st === 'inverno' ? st : st ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''; }
+      { const st = scelta('stagione'), m = new Date().getMonth(); MUSE.stagione = st === 'autunno' || st === 'inverno' ? st : st ? '' : m >= 8 && m <= 10 ? 'autunno' : m === 11 || m <= 1 ? 'inverno' : ''; }
       MUSE.animali = q.get('muse') === 'animali';
       await caricaModelliMuse();
     } catch { /* senza rete e senza copia in memoria: resta il mondo di prima */ }
   }
+  const prova = ANTEPRIMA ? await import('./anteprima') : null;
+  await prova?.preparaVillaggio();
   document.getElementById('attesa')?.remove();
   mount(App, { target: document.getElementById('app')! });
+  prova?.tastinoProva();
 }
 void parti();
