@@ -37,7 +37,7 @@ function indossa(v: Vestito) {
   h.dataset.tema = TEMI.some((x) => x.id === v.tema) ? v.tema : BASE.tema;
   const metti = (k: string, valore?: string) => (valore ? h.style.setProperty(k, valore) : h.style.removeProperty(k));
   metti('--brace', t?.colore); metti('--su-brace', t?.testo);
-  metti('--font-titoli', c?.famiglia && `${c.famiglia}, var(--font)`); metti('--peso-titoli', c?.peso ? String(c.peso) : '');
+  metti('--font-titoli', c?.famiglia && `'Icone Villaggio', ${c.famiglia}, var(--font)`); metti('--peso-titoli', c?.peso ? String(c.peso) : '');
 }
 export function cambiaVestito(v: Vestito) {
   try { localStorage.setItem(CHIAVE, JSON.stringify(v)); } catch { /* vale solo per questa volta */ }
