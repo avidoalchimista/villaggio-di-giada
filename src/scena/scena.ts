@@ -25,6 +25,7 @@ import { CURVA, GUSCI, NEVE, materiale, materialeTerreno, spriteTesto } from './
 import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
 import { Erba, materialeTerrenoNuovo } from './nuovo/prato';
+import { LuciSera, type Sorgente } from './nuovo/luci';
 import { Istanze } from './nuovo/verde';
 import { peloLontano } from './nuovo/animale';
 import { NUOVO } from './nuovo/stile';
@@ -290,6 +291,8 @@ export class Scena {
   /** l'aspetto nuovo: colori, sfocatura e alone in un passaggio solo (vedi nuovo/finale.ts) */
   private finale: Finale | null = null;
   private erba: Erba | null = null;
+  private luciSera: LuciSera | null = null;
+  private sorgenti: Sorgente[] = [];
   private istanze: Istanze | null = null;
   private raggi = new Raggi();
   private atmosfera = new Atmosfera();
@@ -523,7 +526,7 @@ export class Scena {
     this.terreno = new THREE.Mesh(new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, N_TERRENO, N_TERRENO), this.matTerreno);
     this.terreno.rotation.x = -Math.PI / 2;
     this.scene.add(this.terreno);
-    if (NUOVO.attivo) { this.erba = new Erba(GRAFICA.piena); this.scene.add(this.erba.mesh); this.istanze = new Istanze(); this.scene.add(this.istanze.gruppo); }
+    if (NUOVO.attivo) { this.erba = new Erba(GRAFICA.piena); this.scene.add(this.erba.mesh); this.istanze = new Istanze(); this.scene.add(this.istanze.gruppo); this.luciSera = new LuciSera(this.scene, GRAFICA.piena ? 4 : 2); }
     // l'acqua dei laghetti scavati: un velo appena sotto il prato, si vede solo dove il terreno è più basso
     this.acquaScavata = new THREE.Mesh(
       new THREE.PlaneGeometry(LATO_TERRENO, LATO_TERRENO, 60, 60),
@@ -2760,7 +2763,7 @@ export class Scena {
 
     if (++this.contaFotogrammi % 12 === 0) this.contorniLontani();
     if (this.contaFotogrammi % 60 === 2) this.segnaOmbre();
-    if (this.istanze) this.natura();
+    if (this.istanze) this.natura(dt);
     this.seguiSole(cin);
     // le ombre si ridisegnano un fotogramma sì e uno no (uno su tre se il telefono fatica): non si nota e costa la metà
     this.renderer.shadowMap.needsUpdate = this.contaFotogrammi % (this.qualita.scala <= this.qualita.min ? 3 : 2) === 0;
@@ -4913,18 +4916,43 @@ export class Scena {
    * Durante il primo piano (schiusa, "mentre eri via") niente deve stare tra la telecamera
    * e quello che si guarda: alberi, case e animali di passaggio si tolgono di mezzo finché dura.
    */
+  private trovaLampade(): Sorgente[] {
+    const v = new THREE.Vector3(), out: Sorgente[] = [];
+    const metti = (o: THREE.Object3D, forza: number, colore: string) => { v.applyMatrix4(o.matrixWorld); out.push({ x: v.x, y: v.y, z: v.z, forza, colore }); };
+    for (const l of this.lanterne) { v.set(0, 0, 0); metti(l, 5, '#ffb35c'); }
+    for (const b of this.botteghe.values()) if (b.visible) { v.set(0, 1.25, 2.2); metti(b, 6, '#ffb868'); }
+    for (const o of this.oggetti.values()) { const l = o.getObjectByName('luce'); if (l) { v.set(0, 0, 0); metti(l, 5, '#ffb35c'); } }
+    const falo = this.strutture.get('falo'); if (falo) { v.set(0, 0.7, 0); metti(falo, 10, '#ff8a3c'); }
+    return out;
+  }
+
+  /** I pavimenti davanti alle case (ghiaia, pedane di assi): lì sotto non cresce l'erba. */
+  private pavimenti(): Impronta[] {
+    const out: Impronta[] = [];
+    for (const b of this.botteghe.values()) b.traverse((o) => {
+      const p = o.userData.pavimento as [number, number] | undefined; if (!p) return;
+      // (il fondo del giardinetto è sdraiato: il giro che conta è quello della casa)
+      const w = postoNelMondo(o), rot = o instanceof THREE.Mesh ? postoNelMondo(o.parent!).rot : w.rot;
+      out.push({ tipo: 'scatola', x: w.x, z: w.z, hx: p[0] * w.scala, hz: p[1] * w.scala, rot, nome: 'pavimento', soloPosto: true });
+    });
+    return out;
+  }
+
   /** La natura nuova: piante disegnate a gruppi, erba che segue la vista e si piega sotto chi cammina. */
-  private natura() {
+  private natura(dt: number) {
     if (this.contaFotogrammi % 20 === 1) {
       this.istanze!.raccogli(this.scene);
       const alberi = [...this.bosco.children.filter((c) => c.visible && c.userData.cosa !== 'piccolo').map((c) => ({ x: c.position.x, z: c.position.z, r: c.userData.cosa === 'albero' ? 0.95 * c.scale.x : 0.7 })),
         { x: this.grande!.position.x, z: this.grande!.position.z, r: 1.3 }, { x: this.castagno.position.x, z: this.castagno.position.z, r: 1.5 }];
       const lago = this.strutture.get('laghetto');
       const w = lago ? { x: lago.position.x, z: lago.position.z, c: Math.cos(lago.rotation.y), s: Math.sin(lago.rotation.y) } : null;
-      this.erba!.aggiorna(this.arredo, this.chiaveTerreno, this.improntePiazzate(true).filter((i) => i.nome !== 'c:laghetto'), alberi,
+      this.erba!.aggiorna(this.arredo, this.chiaveTerreno, [...this.improntePiazzate(true).filter((i) => i.nome !== 'c:laghetto'), ...this.pavimenti()], alberi,
         w ? (x, z) => { const dx = x - w.x, dz = z - w.z; return fuoriDalLago(dx * w.c - dz * w.s, dx * w.s + dz * w.c, 1.13) ? -1 : 1; } : null);
     }
     this.istanze!.passo(this.scene, this.camera);
+    // la sera le lampade più vicine fanno luce davvero: lampioni, porte di casa, falò
+    if (this.buio > 0.2 && (this.contaFotogrammi % 40 === 1 || !this.sorgenti.length)) this.sorgenti = this.trovaLampade();
+    this.luciSera!.passo(this.sorgenti, this.buio, this.guardaCam.x, this.guardaCam.z, dt);
     for (const ab of this.abitanti.values()) if (ab.m.vivo.nuovo) peloLontano(ab.m.vivo.nuovo, ab.m.gruppo.position.distanceTo(this.camera.position));
     const c = this.guardaCam, p = this.camera.position, k = this.aPiedi ? 0.4 : 0.2;
     this.erba!.passo(c.x + (p.x - c.x) * k, c.z + (p.z - c.z) * k, [...this.abitanti.values()].filter((a) => a.m.gruppo.visible).map((a) => ({ x: a.m.gruppo.position.x, z: a.m.gruppo.position.z, r: 0.42 })));

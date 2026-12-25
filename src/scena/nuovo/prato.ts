@@ -168,7 +168,7 @@ export class Erba {
         const c = Math.cos(i.rot), s = Math.sin(i.rot);
         macchia(i.x, i.z, Math.hypot(i.hx, i.hz) + 0.7, (x, z) => {
           const dx = x - i.x, dz = z - i.z, lx = Math.abs(dx * c - dz * s) - i.hx, lz = Math.abs(dx * s + dz * c) - i.hz, d = Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) + Math.min(Math.max(lx, lz), 0);
-          return [d < (piatta ? -0.3 : -0.05), piatta ? 0 : 0.62 * sfuma(Math.max(0, d), 0.6)];
+          return [d < (i.nome === 'pavimento' ? 0.04 : piatta ? -0.3 : -0.05), piatta ? 0 : 0.62 * sfuma(Math.max(0, d), 0.6)];
         });
       }
     }

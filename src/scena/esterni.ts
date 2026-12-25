@@ -12,6 +12,7 @@ import type { Emozione, Specie } from '../lib/tipi';
 import type { TipoFila } from '../lib/arredo';
 import { assi, creaFiore, creaLanterna, creaRecinto, geo, legnoMat, mat, mesh, pietra, SAGOMA_CASA } from './modelli';
 import { contorno, materiale, ombra, spriteTesto, texture } from './ps1';
+import { NUOVO } from './nuovo/stile';
 
 // materiali dipinti (con la texture): uno solo per tipo, non uno per pezzo
 let _pietra: THREE.Material | null = null, _assi: THREE.Material | null = null, _legno: THREE.Material | null = null;
@@ -162,7 +163,8 @@ export function creaGiardinetto(emozione: Emozione, c: Colori, fronte: number): 
 
   // il fondo: ognuno il suo
   const fondoMat = emozione === 'gioia' || emozione === 'tristezza' || emozione === 'paura' ? pratoRasato() : emozione === 'fiducia' || emozione === 'attesa' ? ghiaia() : emozione === 'rabbia' ? mat('#b89a74', { rim: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }) : ghiaia();
-  add(g, piatta(fondo(w, p, fondoMat, 0.4)), cx, 0.012, cz);
+  // (nell'aspetto nuovo il prato rasato è il prato vero, e la ghiaia toglie l'erba da sotto: vedi scena.ts)
+  if (!NUOVO.attivo || fondoMat !== _prato) add(g, piatta(fondo(w, p, fondoMat, 0.4)), cx, 0.012, cz).userData.pavimento = [w / 2, p / 2];
 
   // il vialetto di pietre piatte dalla porta al bordo
   for (let i = 0; i < 5; i++) {

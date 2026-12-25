@@ -10,7 +10,7 @@ import { OMBRA_PARS_GLSL, ombraTintaGlsl, OMBRE, preparaOmbre, uniformOmbra } fr
 import { ACQUA_FRAG, ACQUA_VERT, EFFETTI, EFFETTI_PARS, FOGLIE_GLSL, GRAFICA, uniformEffetti, VENTO_GLSL } from './effetti';
 
 import { ARIA, RUMORE, U } from './nuovo/luce';
-import { NUOVO } from './nuovo/stile';
+import { NUOVO, RINNOVO } from './nuovo/stile';
 
 preparaOmbre(); // prima di ogni materiale: anche quelli del corvo all'inizio e degli interni leggono `ombraSole`
 
@@ -143,6 +143,12 @@ function luceNuova(shader: THREE.WebGLProgramParametersWithUniforms, vento: numb
         vec3 nMondo = inverseTransformDirection(normal, viewMatrix); float caldo = max(max(emissive.r, emissive.g), emissive.b);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .97), uNeve * smoothstep(.45, .75, nMondo.y) * (1. - smoothstep(.02, .12, caldo)));
       }`)
+    .replace('#include <opaque_fragment>', `
+      { // le cose che fanno luce tengono il loro colore (la brace resta arancione, non diventa bianca)
+        float ca = max(max(totalEmissiveRadiance.r, totalEmissiveRadiance.g), totalEmissiveRadiance.b);
+        vec3 acceso = mix(totalEmissiveRadiance / max(ca, .001), diffuseColor.rgb, .25) * min(ca, 1.6);
+        outgoingLight = mix(outgoingLight, acceso, smoothstep(.45, 1.1, ca) * .85); }
+      #include <opaque_fragment>`)
     .replace('#include <fog_fragment>', (acqua ? ACQUA_FRAG : '') + `
       #ifdef USE_FOG
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ARIA(vFogDepth));
@@ -175,7 +181,7 @@ export const GUSCI: THREE.Mesh[] = [];
 
 /** Aggiunge un contorno scuro a tutte le mesh del gruppo (guscio rovesciato, come nei cartoni). */
 export function contorno<T extends THREE.Object3D>(o: T): T {
-  if (NUOVO.attivo) return o; // l'aspetto nuovo non ha righe scure intorno alle cose
+  if (NUOVO.attivo) return RINNOVO.fai ? RINNOVO.fai(o) : o; // l'aspetto nuovo non ha righe scure: qui le forme semplici prendono foglie, coppi, legno e sassi veri
   const mesh: THREE.Mesh[] = [];
   o.traverse((c) => {
     if (c instanceof THREE.Mesh && !c.userData.senzaContorno) mesh.push(c);

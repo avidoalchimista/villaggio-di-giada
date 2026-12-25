@@ -33,7 +33,7 @@ export const GIORNO: Ora = {
   alto: '#5f9fdc', mezzo: '#9fcbea', basso: '#e6f0e6', nebbia: '#c3dbe2', nebbiaSole: '#f2ead0', alone: 0.1, soglia: 1, lampade: 0,
 };
 export const SERA: Ora = {
-  sole: '#93a9ee', forza: 1.35, dir: [0.5, 0.75, 0.36], cielo: '#6f83cf', terra: '#4d4a6e', diffusa: 1.0,
+  sole: '#a3b4f2', forza: 1.9, dir: [0.5, 0.75, 0.36], cielo: '#8a9be0', terra: '#665c80', diffusa: 1.5,
   alto: '#1e2a5e', mezzo: '#4c5a9c', basso: '#c79aa6', nebbia: '#5c679f', nebbiaSole: '#8d7fa6', alone: 0.24, soglia: 1.0, lampade: 1,
 };
 

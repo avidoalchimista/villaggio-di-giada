@@ -12,15 +12,24 @@ import { creaAttrezzoInMano, mettiCapo, mettiOcchiali, type Attacchi } from './s
 import { creaAttrezziMestiere, creaInsegnaMestiere } from './botteghe';
 import { contorno, macchie, materiale, ombra, spriteTesto, strisce, texture } from './ps1';
 import { creaAmpliamenti, creaGiardinetto } from './esterni';
+import { laghettoNuovo } from './nuovo/lago';
+import { bottegaNuova, casaNuova, chioscoNuovo, collinaNuova, faloNuovo, lanternaNuova, mulinoNuovo, panchinaNuova, piazzaMusicaNuova, ponticelloNuovo, porticoNuovo, pozzoNuovo, recintoNuovo, sbuffo, staccionataNuova, stanzaNuova, torrettaNuova } from './nuovo/costruzioni';
+import { smusso } from './nuovo/cantiere';
+import './nuovo/rinnova';
 import { NUOVO } from './nuovo/stile';
 import { alberoNuovo, castagnoNuovo, cespuglioNuovo, ciuffoNuovo, fioreNuovo, fungoNuovo, pinoNuovo, sassoNuovo, troncoNuovo } from './nuovo/verde';
 
 export const geo = {
-  palla: (r: number, s = 18) => new THREE.SphereGeometry(r, s, Math.round(s * 0.75)),
+  // (nell'aspetto nuovo le forme tonde sono sempre lisce)
+  palla: (r: number, s = 18) => { if (NUOVO.attivo) s = Math.max(s, r < 0.05 ? 9 : 16); return new THREE.SphereGeometry(r, s, Math.round(s * 0.75)); },
   cono: (r: number, h: number, s = 12) => new THREE.ConeGeometry(r, h, s),
-  cil: (r1: number, r2: number, h: number, s = 12) => new THREE.CylinderGeometry(r1, r2, h, s),
+  cil: (r1: number, r2: number, h: number, s = 12) => new THREE.CylinderGeometry(r1, r2, h, NUOVO.attivo && s > 4 ? Math.max(s, Math.max(r1, r2) > 0.09 ? 18 : 8) : s),
   capsula: (r: number, h: number) => new THREE.CapsuleGeometry(r, h, 6, 12),
-  scatola: (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z),
+  scatola: (x: number, y: number, z: number): THREE.BufferGeometry => {
+    if (!NUOVO.attivo || Math.min(x, y, z) < 0.018) return new THREE.BoxGeometry(x, y, z);
+    // nell'aspetto nuovo niente spigoli vivi: ogni scatola è smussata, come intagliata a mano
+    return smusso(x, y, z);
+  },
 };
 
 const cache = new Map<string, THREE.MeshToonMaterial>();
@@ -448,6 +457,7 @@ export function creaSasso(scala = 1): THREE.Object3D {
 }
 
 export function creaLanterna(): { gruppo: THREE.Group; luce: THREE.Mesh } {
+  if (NUOVO.attivo) return lanternaNuova();
   const g = new THREE.Group();
   g.add(mesh(geo.cil(0.05, 0.06, 1.3, 8), mat('#4a3a2c'), 0, 0.65, 0));
   const luce = mesh(geo.palla(0.15, 12), mat('#ffe2a0', { emissive: '#ffb347', emissiveIntensity: 0.2, rim: 0 }), 0, 1.42, 0);
@@ -480,8 +490,8 @@ export function creaQuaderno(): THREE.Group {
 
 // ---------- costruzioni che Giada sblocca con le ghiande ----------
 
-export const pietra = () => mat('#ffffff', { map: texture(64, macchie(['#9c968c', '#857f76', '#b2aca2', '#6f6a62'], 1.2, 41)), rim: 0.15 });
-export const assi = () => mat('#ffffff', { map: texture(64, macchie(['#9a6c44', '#83592f', '#b08050'], 1, 23)), rim: 0.1 });
+export const pietra = () => NUOVO.attivo ? mat('#a89d8b') : mat('#ffffff', { map: texture(64, macchie(['#9c968c', '#857f76', '#b2aca2', '#6f6a62'], 1.2, 41)), rim: 0.15 });
+export const assi = () => NUOVO.attivo ? mat('#9a6d45') : mat('#ffffff', { map: texture(64, macchie(['#9a6c44', '#83592f', '#b08050'], 1, 23)), rim: 0.1 });
 
 export function creaCartello(nome: string): THREE.Group {
   const g = new THREE.Group();
@@ -523,6 +533,7 @@ export function creaAiuola(): THREE.Group {
 }
 
 export function creaStaccionata(raggio = 1.5): THREE.Group {
+  if (NUOVO.attivo) return staccionataNuova(raggio);
   const g = new THREE.Group();
   const n = 12;
   for (let i = 0; i < n; i++) {
@@ -540,6 +551,7 @@ export function creaStaccionata(raggio = 1.5): THREE.Group {
 }
 
 export function creaPanchina(): THREE.Group {
+  if (NUOVO.attivo) return panchinaNuova();
   const g = new THREE.Group();
   g.add(ombra(0.7));
   g.add(mesh(geo.scatola(1.2, 0.08, 0.38), assi(), 0, 0.42, 0));
@@ -551,6 +563,7 @@ export function creaPanchina(): THREE.Group {
 }
 
 export function creaFalo(): { gruppo: THREE.Group; fiamma: THREE.Mesh } {
+  if (NUOVO.attivo) return faloNuovo();
   const g = new THREE.Group();
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
@@ -621,6 +634,7 @@ function pesciolino(colore: string) {
  * un pontiletto di legno per pescare e i pesci che ogni tanto saltano (vedi animaLaghetto).
  */
 export function creaLaghetto(): THREE.Group {
+  if (NUOVO.attivo) return laghettoNuovo(puntoLago, pesciolino);
   const g = new THREE.Group();
   const piatto = (geom: THREE.BufferGeometry, m: THREE.Material, y: number) => {
     const o = mesh(geom, m);
@@ -739,6 +753,7 @@ export function animaLaghetto(g: THREE.Object3D, t: number) {
 }
 
 export function creaPonticello(): THREE.Group {
+  if (NUOVO.attivo) return ponticelloNuovo();
   const g = new THREE.Group();
   const n = 12;
   for (let i = 0; i < n; i++) {
@@ -755,6 +770,7 @@ export function creaPonticello(): THREE.Group {
 }
 
 export function creaPozzo(): THREE.Group {
+  if (NUOVO.attivo) return pozzoNuovo();
   const muse = naturaMuse('pozzo', 1);
   if (muse) return muse;
   const g = new THREE.Group();
@@ -774,6 +790,7 @@ export function creaPozzo(): THREE.Group {
 }
 
 export function creaTorretta(): THREE.Group {
+  if (NUOVO.attivo) return torrettaNuova();
   const g = new THREE.Group();
   g.add(ombra(1.1));
   for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
@@ -796,6 +813,7 @@ export function creaTorretta(): THREE.Group {
 }
 
 export function creaMulino(): { gruppo: THREE.Group; pale: THREE.Group } {
+  if (NUOVO.attivo) return mulinoNuovo();
   const g = new THREE.Group();
   g.add(ombra(1.5));
   g.add(mesh(geo.cil(0.8, 1.1, 2.6, 12), mat('#ece0c8', { map: texture(64, macchie(['#ece0c8', '#ddd0b4', '#f6eedc'], 0.6, 61)) }), 0, 1.3, 0));
@@ -819,10 +837,12 @@ export function creaMulino(): { gruppo: THREE.Group; pale: THREE.Group } {
 // ---------- edifici ----------
 
 export function legnoMat() {
+  if (NUOVO.attivo) return mat('#b07d4c');
   return mat('#ffffff', { map: texture(64, macchie(['#c48c58', '#b07a48', '#d6a06a'], 1, 21)) });
 }
 
 export function creaChiosco(): THREE.Group {
+  if (NUOVO.attivo) return chioscoNuovo();
   const g = new THREE.Group();
   g.add(ombra(1.4));
   const legno = legnoMat();
@@ -837,6 +857,7 @@ export function creaChiosco(): THREE.Group {
 }
 
 export function creaPiazzaMusica(): THREE.Group {
+  if (NUOVO.attivo) return piazzaMusicaNuova();
   const g = new THREE.Group();
   g.add(mesh(geo.cil(1.3, 1.4, 0.25, 24), mat('#ffffff', { map: texture(64, macchie(['#e0d6c6', '#cfc3b0', '#ece4d6'], 1, 31)) }), 0, 0.12, 0));
   for (let i = 0; i < 6; i++) {
@@ -850,7 +871,8 @@ export function creaPiazzaMusica(): THREE.Group {
 
 /** Casetta-bottega di un mestiere: ogni animale con un lavoro si costruisce la sua. */
 export function creaBottegaMestiere(mestiere: string, colore: string): THREE.Group {
-  const g = new THREE.Group();
+  const g = NUOVO.attivo ? bottegaNuova(colore, mestiere.length) : new THREE.Group();
+  if (!NUOVO.attivo) {
   g.add(ombra(1.1));
   g.add(mesh(geo.scatola(1.3, 1.0, 1.1), mat('#f3e3c0', { map: texture(64, macchie(['#f3e3c0', '#e8d4ac', '#fbefd6'], 0.6, mestiere.length)) }), 0, 0.5, 0));
   const tetto = mesh(geo.cono(1.15, 0.8, 4), mat(colore, { rim: 0.4 }), 0, 1.4, 0);
@@ -860,6 +882,7 @@ export function creaBottegaMestiere(mestiere: string, colore: string): THREE.Gro
   g.add(mesh(geo.palla(0.035), mat('#f2c94c'), 0.1, 0.32, 0.6));
   for (const x of [-0.42, 0.42]) {
     g.add(mesh(geo.scatola(0.26, 0.26, 0.05), mat('#9fd3f0', { emissive: '#ffd27a', emissiveIntensity: 0.1 }), x, 0.6, 0.56));
+  }
   }
   // insegna con il simbolo del mestiere
   const simboli = SIMBOLI_MESTIERE;
@@ -1053,9 +1076,11 @@ export function creaCasaAnimale(specie: Specie, emozione: Emozione, fase: Fase, 
   const vetro = mat('#9fd3f0', { emissive: '#ffd27a', emissiveIntensity: 0.15 });
   const legno = legnoMat();
   g.add(ombra(1.9));
+  const nuova = NUOVO.attivo ? casaNuova(specie, c, emozione.length + (mestiere?.length ?? 0)) : null;
   let fronte = 1.1; // z della facciata
   let altPorta = 0;
-  switch (specie) {
+  if (nuova) { g.add(nuova.gruppo); fronte = nuova.fronte; altPorta = nuova.altPorta; if (nuova.fumo) { const f = creaFumo(); f.position.copy(nuova.fumo); g.add(f); } }
+  else switch (specie) {
     case 'tasso': {
       // collinetta erbosa con la porta tonda
       const colle = mesh(geo.palla(1.5, 16), mat('#6ba552', { rim: 0.3 }), 0, 0, 0);
@@ -1260,12 +1285,12 @@ export function creaCasaAnimale(specie: Specie, emozione: Emozione, fase: Fase, 
     }
   }
   if (!altPorta) altPorta = 0.45;
-  g.add(mesh(geo.palla(0.04), mat('#f2c94c'), 0.15, altPorta, fronte + 0.04));
-  dettagliCasa(g, { vetro, porta, tetto, colore: c.tetto, muro: c.muro });
+  if (!nuova) g.add(mesh(geo.palla(0.04), mat('#f2c94c'), 0.15, altPorta, fronte + 0.04));
+  if (!nuova) dettagliCasa(g, { vetro, porta, tetto, colore: c.tetto, muro: c.muro });
 
   // insegna del mestiere sopra la porta, con la scritta; davanti il bancone e gli attrezzi del mestiere
   // PROVA (?muse): la casa ricavata dal disegno di Muse al posto di quella di sempre (insegna, attrezzi e giardino restano)
-  const casaM = casaMuse(specie);
+  const casaM = nuova ? null : casaMuse(specie);
   if (casaM) {
     g.clear();
     g.add(ombra(1.9));
@@ -1438,6 +1463,19 @@ export const SAGOMA_CASA: Record<Specie, { mezza: number; cima: number }> = {
   maiale: { mezza: 1.0, cima: 2.3 }, uccellino: { mezza: 0.75, cima: 3.47 }, papera: { mezza: 1.0, cima: 1.7 },
 };
 
+/** Gli sbuffi del camino (li muove scena.ts: si chiamano 'fumo'). */
+function creaFumo(): THREE.Group {
+  const fumo = new THREE.Group();
+  fumo.name = 'fumo';
+  for (let i = 0; i < 3; i++) {
+    if (NUOVO.attivo) { const q = sbuffo(0.12 + i * 0.05); q.position.set(Math.sin(i) * 0.08, 0.3 + i * 0.28, 0); fumo.add(q); continue; }
+    const p = mesh(geo.palla(0.12 + i * 0.05, 8), mat('#eeeeee', { transparent: true, opacity: 0.75 - i * 0.18 }), Math.sin(i) * 0.08, 0.3 + i * 0.28, 0);
+    p.userData.senzaContorno = true;
+    fumo.add(p);
+  }
+  return fumo;
+}
+
 /**
  * Le migliorie che Giada compra con le castagne (vedi lib/migliorie.ts):
  * 2 portico e vasi di fiori, 3 una stanza in più col camino e le lanterne, 4 bandierine, stella, bandiera e giardino.
@@ -1451,11 +1489,12 @@ function miglioraCasa(g: THREE.Group, specie: Specie, c: { muro: string; tetto: 
   const zp = fronte + 0.6;
 
   // 2: il portico di legno davanti alla porta e i vasi alle finestre
-  for (const x of [-0.6, 0.6]) g.add(mesh(geo.cil(0.05, 0.06, alto - base, 6), legno, x, base + (alto - base) / 2, zp));
+  if (NUOVO.attivo) g.add(porticoNuovo(c, base, alto, fronte, livello >= 3));
+  else for (const x of [-0.6, 0.6]) g.add(mesh(geo.cil(0.05, 0.06, alto - base, 6), legno, x, base + (alto - base) / 2, zp));
   const tettuccio = mesh(geo.scatola(1.5, 0.07, 0.8), tetto, 0, alto + 0.05, fronte + 0.3);
   tettuccio.rotation.x = 0.22;
-  g.add(tettuccio);
-  if (base) g.add(mesh(geo.scatola(1.4, 0.06, 0.7), legno, 0, base, fronte + 0.32));
+  if (!NUOVO.attivo) g.add(tettuccio);
+  if (base && !NUOVO.attivo) g.add(mesh(geo.scatola(1.4, 0.06, 0.7), legno, 0, base, fronte + 0.32));
   const fiori = ['#ff8fb1', '#ffd166', '#ffffff', '#b39ddb'];
   for (const [i, x] of [-0.95, 0.95].entries()) {
     const vaso = mesh(geo.cil(0.16, 0.12, 0.22, 8), mat('#c8805a'), x, base + 0.11, zp + 0.05);
@@ -1478,32 +1517,30 @@ function miglioraCasa(g: THREE.Group, specie: Specie, c: { muro: string; tetto: 
   let altoCamino = 1.55;
   if (specie === 'tasso') {
     // per il tasso una collinetta più piccola, con la finestrella tonda
-    const colle = mesh(geo.palla(0.8, 12), mat('#6ba552', { rim: 0.3 }), 0, 0, 0);
-    colle.scale.set(1, 0.9, 1);
-    stanza.add(colle);
+    if (NUOVO.attivo) stanza.add(collinaNuova());
+    else {
+      const colle = mesh(geo.palla(0.8, 12), mat('#6ba552', { rim: 0.3 }), 0, 0, 0);
+      colle.scale.set(1, 0.9, 1);
+      stanza.add(colle);
+    }
     const f = mesh(geo.cil(0.16, 0.16, 0.06, 12), vetro, 0, 0.4, 0.7);
     f.rotation.x = Math.PI / 2 - 0.4;
     stanza.add(f);
     altoCamino = 0.85;
-  } else {
+  } else if (NUOVO.attivo) stanza.add(stanzaNuova(c, altoCamino));
+  else {
     stanza.add(mesh(geo.scatola(1.1, 1.0, 1.1), muro, 0, 0.5, 0));
     const t2 = mesh(geo.cono(0.95, 0.7, 4), tetto, 0, 1.35, 0);
     t2.rotation.y = Math.PI / 4;
     stanza.add(t2);
     stanza.add(mesh(geo.scatola(0.3, 0.3, 0.05), vetro, 0, 0.6, 0.56));
   }
-  stanza.add(mesh(geo.scatola(0.22, 0.6, 0.22), pietra(), 0.25, altoCamino, -0.15));
-  const fumo = new THREE.Group();
-  fumo.name = 'fumo';
-  for (let i = 0; i < 3; i++) {
-    const p = mesh(geo.palla(0.12 + i * 0.05, 8), mat('#eeeeee', { transparent: true, opacity: 0.75 - i * 0.18 }), Math.sin(i) * 0.08, 0.3 + i * 0.28, 0);
-    p.userData.senzaContorno = true;
-    fumo.add(p);
-  }
+  if (!NUOVO.attivo || specie === 'tasso') stanza.add(mesh(geo.scatola(0.22, 0.6, 0.22), pietra(), 0.25, altoCamino, -0.15));
+  const fumo = creaFumo();
   fumo.position.set(0.25, altoCamino + 0.3, -0.15);
   stanza.add(fumo);
   g.add(stanza);
-  for (const x of [-0.6, 0.6]) {
+  if (!NUOVO.attivo) for (const x of [-0.6, 0.6]) {
     g.add(mesh(geo.cil(0.01, 0.01, 0.15, 4), mat('#4a3a2c'), x, alto - 0.08, zp));
     g.add(mesh(geo.palla(0.09, 10), mat('#ffe2a0', { emissive: '#ffb347', emissiveIntensity: 0.9, rim: 0 }), x, alto - 0.22, zp));
     g.add(mesh(geo.cono(0.11, 0.08, 8), mat('#4a3a2c'), x, alto - 0.12, zp));
@@ -1563,6 +1600,7 @@ export function creaCartelloVia(testo: string): THREE.Group {
 
 /** Un pezzo di recinto lungo 2 metri: si mettono in fila e si girano come si vuole. */
 export function creaRecinto(): THREE.Group {
+  if (NUOVO.attivo) return recintoNuovo();
   const g = new THREE.Group();
   const legno = assi();
   for (const x of [-1, 0, 1]) {

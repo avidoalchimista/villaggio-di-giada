@@ -11,3 +11,5 @@ export function impostaStagione(s: '' | 'autunno' | 'inverno') {
   STAGIONE.valore = s;
   U.uStagione.value = s === 'autunno' ? 1 : s === 'inverno' ? 2 : 0;
 }
+/** Come si rinnovano le cose fatte di forme semplici (vedi rinnova.ts); lo chiama contorno() in ps1.ts. */
+export const RINNOVO: { fai: (<T extends import('three').Object3D>(g: T) => T) | null } = { fai: null };

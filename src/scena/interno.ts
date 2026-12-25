@@ -6,17 +6,18 @@ import * as THREE from 'three';
 import { carattereDi, cosaFaInCasa, type Arredo, type AttivitaCasa, type Momento, type Posto } from '../lib/carattere';
 import { hash } from '../lib/caso';
 import type { Animale } from '../lib/tipi';
-import { aggiornaMestiere, ampiezzaPasso, creaAnimale, espressione, mat, posa, rifinisci, seduta, SIMBOLI_MESTIERE, type ModelloAnimale } from './modelli';
+import { aggiornaMestiere, ampiezzaPasso, creaAnimale, espressione, geo as geoVillaggio, mat, posa, rifinisci, seduta, SIMBOLI_MESTIERE, type ModelloAnimale } from './modelli';
 import { contorno, CURVA, macchie, ombra, spriteTesto, texture } from './ps1';
 import type { Torta, Vaso } from '../lib/minigiochi';
 import { geometriaVaso } from './minigiochi/tornio';
 import { creaDecoro } from './minigiochi/torta';
 
 const geo = {
+  // (stesse forme del villaggio: nell'aspetto nuovo gli spigoli sono smussati)
   palla: (r: number, s = 16) => new THREE.SphereGeometry(r, s, Math.round(s * 0.75)),
   cono: (r: number, h: number, s = 12) => new THREE.ConeGeometry(r, h, s),
   cil: (r1: number, r2: number, h: number, s = 14) => new THREE.CylinderGeometry(r1, r2, h, s),
-  scatola: (x: number, y: number, z: number) => new THREE.BoxGeometry(x, y, z),
+  scatola: geoVillaggio.scatola,
   toro: (r: number, t: number) => new THREE.TorusGeometry(r, t, 8, 20),
 };
 function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) {
