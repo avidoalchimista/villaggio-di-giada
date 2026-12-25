@@ -34,7 +34,7 @@ export const beccoForte = (col = '#5d5a66') => un([
   mezzo(0.13, 0.175, { largo: [[0, 0.043], [0.5, 0.026], [1, 0.002]], alto: [[0, 0.022], [0.5, 0.014], [1, 0.002]], y: [[0, 0.078], [0.5, 0.077], [1, 0.068]] }, '#4a4753', '#2b2932'), ...narice(0.036, 0.122, 0.17, 0.009)]);
 
 /** Una penna: piatta, con la punta tonda, il gambo appena in rilievo e il bordo più chiaro. */
-function penna(l: number, w: number, base: THREE.Color, bordo: THREE.Color) {
+export function penna(l: number, w: number, base: THREE.Color, bordo: THREE.Color) {
   const NT = 9, NX = 6, pos: number[] = [], idx: number[] = [], c: THREE.Color[] = [];
   for (let i = 0; i <= NT; i++) { const t = i / NT, r = w * Math.sqrt(sm(t, -0.25, 0.4)) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, t - 0.62) / 0.38, 2))); for (let j = 0; j <= NX; j++) { const u = (j / NX) * 2 - 1; pos.push(u * r, -t * l, (1 - u * u) * w * 0.22 - t * t * l * 0.06); c.push(base.clone().multiplyScalar(0.72 + 0.28 * sm(t, 0, 0.45)).lerp(bordo, Math.max(sm(Math.abs(u), 0.62, 1), sm(t, 0.84, 1)) * 0.6)); } }
   for (let i = 0; i < NT; i++) for (let j = 0; j < NX; j++) { const p = i * (NX + 1) + j; idx.push(p, p + NX + 1, p + 1, p + 1, p + NX + 1, p + NX + 2); }

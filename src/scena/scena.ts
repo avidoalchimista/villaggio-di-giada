@@ -10,6 +10,7 @@ import { emozioneDellaPagina, REGOLE } from '../lib/gioco';
 import { defMestiere, virtuMestiere, type DefMestiere } from '../lib/mestieri';
 import { creaBici, creaMoto, creaVasiFuori, trovaPostazione } from './botteghe';
 import { geometriaVaso } from './minigiochi/tornio';
+import { gestoAli } from './nuovo/ala-corvo';
 import { CastoroInScena } from './castoro';
 import { animaCostruzioneNuova, COSTRUZIONI_NUOVE, creaCostruzioneNuova, creaPezzoFila, fantasma, USO_COSTRUZIONE } from './esterni';
 import { altezzaTerreno, arredoVuoto, conAcqua, FILA, pezziFila, type TipoFila, fasePianta, LATO_TERRENO, LIVELLO_ACQUA, N_TERRENO, PASSO_TERRENO, spazioTolto, toltoAncora, LATO_SENTIERO, CELLA, PIANTE, PREZZI, type Arredo, type Posto } from '../lib/arredo';
@@ -366,6 +367,7 @@ export class Scena {
   private angoloDita = 0;
   private raf = 0;
   private corvoParla = 0;
+  private corvoAli = 0; // quanto sono aperte adesso
   private effimeri: { o: THREE.Object3D; vita: number; vel: THREE.Vector3 }[] = [];
   private resizeObs: ResizeObserver;
   onTocco: (b: Bersaglio) => void = () => {};
@@ -2654,7 +2656,8 @@ export class Scena {
     this.corvoParla = Math.max(0, this.corvoParla - dt);
     this.corvo.testa.rotation.y = Math.sin(t * 0.6) * 0.5 + (parla ? Math.sin(t * 12) * 0.08 : 0);
     this.corvo.testa.rotation.x = parla ? Math.sin(t * 14) * 0.12 : 0;
-    const battito = parla ? Math.sin(t * 16) * 0.6 : Math.sin(t * 9) * 0.5 * (Math.sin(t * 0.5) > 0.95 ? 1 : 0);
+    if (NUOVO.attivo) this.corvoAli += (gestoAli(parla, t) - this.corvoAli) * Math.min(1, dt * 9);
+    const battito = NUOVO.attivo ? this.corvoAli : parla ? Math.sin(t * 16) * 0.6 : Math.sin(t * 9) * 0.5 * (Math.sin(t * 0.5) > 0.95 ? 1 : 0);
     this.corvo.ali[0].rotation.z = -Math.abs(battito);
     this.corvo.ali[1].rotation.z = Math.abs(battito);
     espressione(this.corvo.m, parla ? 'gioia' : 'neutro');

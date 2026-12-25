@@ -7,13 +7,14 @@ import type { Attacchi } from '../sartoria';
 import { fiocco, fiore, geo, mat, mesh, unisciTutto } from '../modelli';
 import { ombra } from '../ps1';
 import { GRAFICA } from '../effetti';
+import { alaCorvo, muoviAla, type AlaCorvo } from './ala-corvo';
 import { bottoni, materialePelle, mettiPenne, pelleVestita, progetta, reteAculei, reteSciarpa, reteVeste, visoDi, type Progetto, type Taglio } from './specie';
 import { C, lega, mix, N, occhi, OSSA, pelo, scheletro, sm, type Scheletro, type V, type Viso } from './corpo';
 import { campo, pesi, type Pezzo } from './forma';
 import { condiviso, materiale } from './luce';
 
 /** Quello che serve per muoverlo (sta in ModelloAnimale.vivo.nuovo). */
-export interface CorpoNuovo { sk: Scheletro; v: Viso; giu: number; alto: number; bracci: THREE.Object3D[]; pelo: THREE.SkinnedMesh | null; y0: number; bocca: number; /** solo gli uccelli: come stanno gli avambracci a riposo e il loro asse, per girare l'ala quando si alza */ ali?: { o: THREE.Object3D; q: THREE.Quaternion; asse: THREE.Vector3; s: number }[] }
+export interface CorpoNuovo { sk: Scheletro; v: Viso; giu: number; alto: number; bracci: THREE.Object3D[]; pelo: THREE.SkinnedMesh | null; y0: number; bocca: number; /** solo il corvo */ aliVere?: AlaCorvo[]; /** solo gli uccelli: come stanno gli avambracci a riposo e il loro asse, per girare l'ala quando si alza */ ali?: { o: THREE.Object3D; q: THREE.Quaternion; asse: THREE.Vector3; s: number }[] }
 
 const NOME: Record<Specie, string> = { volpe: 'volpe', daino: 'daino', tasso: 'tasso', riccio: 'riccio', scoiattolo: 'scoiattolo', lepre: 'lepre', cavallo: 'cavallo', asino: 'asino', mucca: 'mucca', maiale: 'maiale', uccellino: 'pettirosso', papera: 'papera' };
 export const tagliaNuova = (s: Specie) => progetta(NOME[s]).S.scala;
@@ -127,6 +128,7 @@ export function creaCorpoNuovo(r: Richiesta) {
   // ---------- viso ----------
   const tono = (h: string) => { if (!daManto) return h; const c = daManto(C(h)); return '#' + new THREE.Color(c[0], c[1], c[2]).getHexString(); };
   const v = visoDi(pr, b.testa, { palpebra: tono(S.palpebra), ciglio: tono(S.ciglio), folte: segno === 'sopracciglia folte', cuore: segno === 'nasino a cuore', diverso: segno === 'occhi di due colori' ? [lato, '#4f9ac0', '#1d3f5c'] : undefined });
+  const aliVere = S.alaVera ? [-1, 1].map((s) => { const { gruppo: g, ala } = alaCorvo(s, pr.torso); g.position.set(0, -pr.dove.busto[1], 0); b.busto.add(g); return ala; }) : undefined;
   mettiPenne(pr, sk, tono, voce?.taglio === 'maglia');
   if (S.sopra) {
     const te = new THREE.Group(), co = new THREE.Group(); b.testa.add(te); (nome === 'mucca' ? b.busto : b.bacino).add(co); S.sopra(te, co, tono);
@@ -204,7 +206,7 @@ export function creaCorpoNuovo(r: Richiesta) {
   const codaOssa = [b.c1, b.c2, b.c3, b.c4];
   const palpebre = [new THREE.Object3D(), new THREE.Object3D()];
   const nuovo: CorpoNuovo = { sk, v, giu: 0, alto: 0.34 + dl, bracci, pelo: ilPelo, y0: b.bacino.position.y, bocca: 1 };
-  if (u) nuovo.ali = [-1, 1].map((s) => { const o = s > 0 ? b.avS : b.avD, p = pr.P.find((z) => z.tipo === (s > 0 ? 'avS' : 'avD'))!; return { o, q: o.quaternion.clone(), asse: new THREE.Vector3(p.b![0] - p.a[0], p.b![1] - p.a[1], 0).normalize(), s }; });
+  if (aliVere) nuovo.aliVere = aliVere; else if (u) nuovo.ali = [-1, 1].map((s) => { const o = s > 0 ? b.avS : b.avD, p = pr.P.find((z) => z.tipo === (s > 0 ? 'avS' : 'avD'))!; return { o, q: o.quaternion.clone(), asse: new THREE.Vector3(p.b![0] - p.a[0], p.b![1] - p.a[1], 0).normalize(), s }; });
   return { gruppo, corpo, busto, pancia, testa, zampe: [bracci[0], bracci[1], gambe[0], gambe[1]], coda: b.c1 as THREE.Object3D, occhi: palpebre, ossa: { tronco: b.bacino as THREE.Object3D, spalle: bracci, perno, alza: 0 }, mani,
     vivo: { gomiti, ginocchia: [b.stD, b.stS] as THREE.Object3D[], codaOssa: codaOssa as THREE.Object3D[], orecchie, petto: b.busto as THREE.Object3D, bacino: new THREE.Object3D() as THREE.Object3D, siede, floscio: /lepre|asino|maiale/.test(nome) ? 0.5 : 0.22, nuovo } };
 }
@@ -222,6 +224,7 @@ export function muoviNuovo(n: CorpoNuovo, m: { zampe: THREE.Object3D[]; corpo: T
   b.busto.rotation.x = 0.05 * forza + Math.sin(t * 2.1 + seme) * 0.012; b.busto.rotation.z = -b.bacino.rotation.z * 0.8 - THREE.MathUtils.clamp(vGiro * 0.02, -0.06, 0.06);
   b.collo.rotation.set(m.testa.rotation.x * 0.25, m.testa.rotation.y * 0.25, m.testa.rotation.z * 0.2);
   // l'ala alzata si gira di piatto: si vede il ventaglio delle penne, non il taglio
+  n.aliVere?.forEach((a, i) => muoviAla(a, Math.abs(m.zampe[i].rotation.z)));
   n.ali?.forEach((a, i) => { const k = THREE.MathUtils.smoothstep(Math.abs(m.zampe[i].rotation.z), 0.7, 1.7); a.o.quaternion.copy(a.q); if (k) a.o.quaternion.multiply(giro.setFromAxisAngle(a.asse, -a.s * k * 1.35)); });
   // le gambe aperte accorciano la statura: si abbassa di quel tanto, così i piedi restano a terra
   b.bacino.position.y = n.y0 - (Math.abs(insieme_) < 0.6 ? (1 - Math.cos(passo)) * n.alto * 0.9 : 0);
