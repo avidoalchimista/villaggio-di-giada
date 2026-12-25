@@ -1,0 +1,7 @@
+// L'aspetto nuovo del villaggio (dicembre 2026): luce morbida, prato vero, chiome di foglie, animali tondi col pelo.
+// Le meccaniche del gioco restano le stesse. Si spegne con ?nuovo=no (torna tutto com'era).
+export const NUOVO = {
+  attivo: (() => { try { return new URLSearchParams(location.search).get('nuovo') !== 'no'; } catch { return false; } })(),
+};
+/** Che stagione è fuori, per foglie e prato ('' = primavera o estate). */
+export const STAGIONE = { valore: '' as '' | 'autunno' | 'inverno' };

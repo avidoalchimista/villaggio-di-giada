@@ -2,7 +2,7 @@
 // con la luce calcolata sulla forma tonda della chioma. Tutto il verde della scena è un disegno solo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { materiale } from './luce';
+import { materiale } from '../src/scena/nuovo/luce';
 import { altezza, APPOGGI, caso, tra } from './terreno';
 
 /** 4 disegni: foglie larghe, aghi, foglioline, fiori */

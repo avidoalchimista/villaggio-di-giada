@@ -4,13 +4,14 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { GIORNO, RUMORE, SERA, U, ombreMorbide } from './luce';
+import { GIORNO, RUMORE, SERA, U, ombreMorbide } from '../src/scena/nuovo/luce';
 import { altezza, creaErba, creaFiori, creaMaschera, creaSassi, creaTerreno, LAGO, rumore } from './terreno';
 import { betulla, cespuglio, creaLegni, creaVerde, pino, quercia } from './verde';
 import { CERCHI, creaLago, creaPontile, LUCI } from './lago';
 import { creaCasa, creaLampione, creaStaccionata, PALI } from './casa';
 import { creaAnimali } from './animali';
 
+U.uAria.value = 1;
 const q = new URLSearchParams(location.search);
 const fermo = q.get('t');
 ombreMorbide();

@@ -1,7 +1,7 @@
 // Il laghetto: acqua dipinta (fondo che si vede a riva, blu al centro), schiuma, cerchi, ninfee, canne e pontile.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GRANA, RUMORE, U, materiale } from './luce';
+import { GRANA, RUMORE, U, materiale } from '../src/scena/nuovo/luce';
 import { altezza, caso, LAGO, riva, tra } from './terreno';
 
 export const CERCHI = { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] };

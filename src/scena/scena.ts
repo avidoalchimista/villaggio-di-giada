@@ -24,6 +24,9 @@ import {
 import { CURVA, GUSCI, NEVE, materiale, materialeTerreno, spriteTesto } from './ps1';
 import { Lotti, STRATO_LOTTI } from './lotti';
 import { OMBRE } from './ombre';
+import { NUOVO } from './nuovo/stile';
+import { U } from './nuovo/luce';
+import { Finale, luceNuova } from './nuovo/finale';
 import { albaConNebbiolina, Atmosfera, EFFETTI, GRAFICA, Raggi, seraDiLucine } from './effetti';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -281,6 +284,8 @@ export class Scena {
   private composer: EffectComposer | null = null;
   private bagliore: UnrealBloomPass | null = null;
   private miniatura: ShaderPass[] = [];
+  /** l'aspetto nuovo: colori, sfocatura e alone in un passaggio solo (vedi nuovo/finale.ts) */
+  private finale: Finale | null = null;
   private raggi = new Raggi();
   private atmosfera = new Atmosfera();
   /** com'è la luce adesso (la calcola luceDelGiorno) */
@@ -444,7 +449,8 @@ export class Scena {
     this.sole.shadow.camera.near = 1;
     this.sole.shadow.camera.far = 80;
 
-    if (GRAFICA.piena) this.preparaEffetti();
+    if (NUOVO.attivo) { this.finale = new Finale(this.renderer, this.scene, this.camera, GRAFICA.piena); this.composer = this.finale.composer; }
+    else if (GRAFICA.piena) this.preparaEffetti();
     this.scene.add(this.raggi.gruppo, this.atmosfera.gruppo);
 
     this.costruisciFissi();
@@ -2428,6 +2434,7 @@ export class Scena {
     const w = this.canvas.clientWidth || 1, h = this.canvas.clientHeight || 1;
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
+    this.finale?.misura(w, h);
     this.camera.aspect = w / h;
     this.camera.fov = w / h < 0.8 ? 50 : 38;
     this.camera.updateProjectionMatrix();
@@ -2498,6 +2505,7 @@ export class Scena {
     const notte = 1 - giorno;
     this.buio = notte;
     for (const l of this.lanterne) (l.material as THREE.MeshToonMaterial).emissiveIntensity = 0.25 + notte * 2.2;
+    if (NUOVO.attivo) luceNuova({ sole: this.sole, ambiente: this.ambiente, direzione: this.direzioneSole, cielo, giorno, tramonto: Math.max(0, tramonto), coperto, finale: this.finale });
     accendiFinestre(notte);
     (this.lucciole.material as THREE.PointsMaterial).opacity = Math.max(0, notte - 0.3);
   }
@@ -5224,6 +5232,7 @@ export class Scena {
     const { giorno, tramonto, coperto, ora } = this.luce;
     const sereno = 1 - coperto;
     EFFETTI.tempo = t;
+    U.uT.value = t;
     EFFETTI.vento = 1 + vento * 1.6;
     EFFETTI.luceFoglie = GRAFICA.piena ? 0.32 * giorno * sereno : 0;
     EFFETTI.luceAcqua = 0.35 + 0.65 * giorno * sereno;

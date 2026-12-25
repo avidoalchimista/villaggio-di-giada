@@ -1,7 +1,7 @@
 // Il terreno: forma, sentiero, conca del laghetto, erba vera (ciuffi) e fiori.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GRANA, PRATO, U, materiale } from './luce';
+import { GRANA, PRATO, U, materiale } from '../src/scena/nuovo/luce';
 
 let seme = 11;
 export const caso = () => ((seme = (seme * 16807) % 2147483647) / 2147483647);

@@ -1,10 +1,10 @@
 // Volpe, riccio e papere, da zero: pelle liscia, pelo corto e pettinato, occhi vivi, vestiti sulla forma del corpo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GRANA, materiale } from './luce';
-import { campo, geometria, maxMorbido, type Pezzo } from './forma';
-import { batti, C, giuPasso, L, lega, mix, muoviBipede, N, occhi, OSSA, pelo, scheletro, sm, stoffa, viso, type Osso, type V } from './corpo';
-import { creaSpecie, type Bestia } from './specie';
+import { GRANA, materiale } from '../src/scena/nuovo/luce';
+import { campo, geometria, maxMorbido, type Pezzo } from '../src/scena/nuovo/forma';
+import { batti, C, giuPasso, L, lega, mix, muoviBipede, N, occhi, OSSA, pelo, scheletro, sm, stoffa, viso, type Osso, type V } from '../src/scena/nuovo/corpo';
+import { creaSpecie, type Bestia } from '../src/scena/nuovo/specie';
 import { CASA } from './terreno';
 import { PALI } from './casa';
 import { altezza, LAGO, SENTIERO } from './terreno';

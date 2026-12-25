@@ -7,6 +7,11 @@ export const U = {
   uNebbia: { value: new THREE.Color() },
   uNebbiaSole: { value: new THREE.Color() },
   uSoleDir: { value: new THREE.Vector3(0, 1, 0) },
+  /** quanto si incurva il mondo e quanta neve c'è: li decide il gioco (vedi ps1.ts) */
+  uCurva: { value: 0 },
+  uNeve: { value: 0 },
+  /** 1 = aria che schiarisce in lontananza anche senza nebbia (solo l'angolo di prova) */
+  uAria: { value: 0 },
   uMaschera: { value: null as THREE.Texture | null },
   /** chi cammina nell'erba: x, z, raggio, forza */
   uPassi: { value: [new THREE.Vector4(), new THREE.Vector4()] },
@@ -47,13 +52,13 @@ export function ombreMorbide() {
 export const RUMORE = /* glsl */ `
 float h11(float p) { p = fract(p * .1031); p *= p + 33.33; return fract(p * (p + p)); }
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float n31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 h33(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float rum2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 float rum3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  return mix(mix(mix(n31(i), n31(i + vec3(1,0,0)), f.x), mix(n31(i + vec3(0,1,0)), n31(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(n31(i + vec3(0,0,1)), n31(i + vec3(1,0,1)), f.x), mix(n31(i + vec3(0,1,1)), n31(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float fbm2(vec2 p) { return rum2(p) * .55 + rum2(p * 2.1 + 7.) * .3 + rum2(p * 4.3 + 3.) * .15; }
 `;
 
@@ -67,6 +72,13 @@ vec3 colorePrato(vec2 p) {
   c = mix(c, vec3(.38, .42, .12), smoothstep(.55, .95, b) * .38);
   return mix(c, vec3(.09, .24, .085), smoothstep(.6, .2, a) * .4);
 }`;
+
+/** L'aria del villaggio: un velo appena accennato sul bosco, poi la nebbia vera solo al confine. */
+export const ARIA = /* glsl */ `
+#ifdef USE_FOG
+float ARIA(float d) { return max(smoothstep(fogNear, fogFar, d), .24 * smoothstep(12., fogNear + 6., d)); }
+#endif
+`;
 
 const VENTO = /* glsl */ `
 vec3 vento(vec3 p, float quanto) {
@@ -89,6 +101,8 @@ export type Opzioni = {
   /** glsl appena prima della nebbia: cambia gl_FragColor.rgb */
   fine?: string;
   forzaRilievo?: number;
+  /** quanta neve si posa sopra (0 = niente) */
+  neve?: number;
   normaleFissa?: boolean; copertura?: boolean; terra?: boolean;
   uniformi?: Record<string, { value: unknown }>;
 };
@@ -103,7 +117,7 @@ export function materiale(o: Opzioni) {
     Object.assign(sh.uniforms, U, o.uniformi);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-        uniform float uT; uniform vec4 uPassi[2]; varying vec3 vMondo; varying vec3 vLocale;
+        uniform float uT; uniform float uCurva; uniform vec4 uPassi[2]; varying vec3 vMondo; varying vec3 vLocale;
         ${RUMORE}${VENTO}${o.testaV ?? ''}`)
       .replace('#include <beginnormal_vertex>', o.normale ?? '#include <beginnormal_vertex>')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLocale = position;\n${o.prima ?? ''}`)
@@ -117,7 +131,9 @@ export function materiale(o: Opzioni) {
         vMondo = mondo.xyz;
         vec4 mvPosition = viewMatrix * mondo;
         ${o.progetta ?? ''}
-        gl_Position = projectionMatrix * mvPosition;`)
+        mvPosition.y -= mvPosition.z * mvPosition.z * uCurva;
+        gl_Position = projectionMatrix * mvPosition;
+        vViewPosition = -mvPosition.xyz;`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = mondo;');
     const luce = (THREE.ShaderChunk as Record<string, string>).lights_lambert_pars_fragment.replace(
       'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;', `
@@ -129,13 +145,15 @@ export function materiale(o: Opzioni) {
     if (!luce.includes('contro')) throw new Error('three ha cambiato la luce lambert');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uT; uniform float uNotte; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
+        uniform float uT; uniform float uNotte; uniform float uNeve; uniform float uAria; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
         ${RUMORE}${o.testaF ?? ''}`)
+      .replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + ARIA)
       .replace('#include <lights_lambert_pars_fragment>', luce)
       .replace('#include <alphatest_fragment>', `
         float rilievo = 0.0;
         { vec3 c = diffuseColor.rgb;
           ${o.grana ?? ''}
+          ${o.neve ? `if (uNeve > .001) { vec3 nm = inverseTransformDirection(normalize(vNormal), viewMatrix); c = mix(c, vec3(.82, .87, .95), uNeve * smoothstep(.1, .75, nm.y) * ${o.neve.toFixed(2)}); }` : ''}
           ${o.terra === false ? '' : 'c *= mix(.62, 1., smoothstep(-.05, .4, vMondo.y));'}
           diffuseColor.rgb = c; }
         #include <alphatest_fragment>`)
@@ -148,12 +166,16 @@ export function materiale(o: Opzioni) {
           normal = normalize(max(abs(det), 1e-9) * normal - gr * quanto * faceDirection); }` : ''))
       .replace('#include <fog_fragment>', `
         ${o.fine ?? ''}
-        { // bordo di luce del cielo, appena accennato, e aria che schiarisce in lontananza
+        #ifdef USE_FOG
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, ARIA(vFogDepth));
+        #else
+        if (uAria > .5) { // bordo di luce del cielo, appena accennato, e aria che schiarisce in lontananza
           vec3 vd = normalize(cameraPosition - vMondo);
           float lontano = length(vMondo.xz - vec2(0., 0.));
           float neb = 1. - exp(-pow(max(lontano - 9., 0.) * .031, 1.35));
           float versoSole = pow(max(dot(-vd, normalize(uSoleDir * vec3(1., .35, 1.))), 0.), 3.);
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uNebbia, uNebbiaSole, versoSole * .7), clamp(neb, 0., .96)); }`);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uNebbia, uNebbiaSole, versoSole * .7), clamp(neb, 0., .96)); }
+        #endif`);
   };
   return m;
 }

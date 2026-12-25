@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GRANA, U, materiale } from './luce';
+import { GRANA, U, materiale } from '../src/scena/nuovo/luce';
 import { caso, tra, CASA, APPOGGI, altezza } from './terreno';
 import { ciuffo, FOGLIA, palla, ramo } from './verde';
 
