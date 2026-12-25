@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { DECORI_PER_LIVELLO, disegnoTorta, somiglianzaTorta, type Decoro, type PezzoTorta } from '../../lib/minigiochi';
 import { mat, mesh } from '../modelli';
 import { contorno, ombra } from '../ps1';
+import { NUOVO } from '../nuovo/stile';
+import { alzatinaVera, bancoTorta } from '../nuovo/mobili';
 import { Palco, type Bottone } from './palco';
 
 const ALTO_BANCO = 0.72;
@@ -55,17 +57,20 @@ export class Torta extends Palco {
     banco.add(ombra(0.9));
     banco.add(mesh(new THREE.BoxGeometry(1.6, 0.06, 1.1), mat('#f6d8e0'), 0, ALTO_BANCO, 0));
     for (const x of [-0.72, 0.72]) for (const z of [-0.48, 0.48]) banco.add(mesh(new THREE.BoxGeometry(0.07, ALTO_BANCO, 0.07), mat('#9a6c44'), x, ALTO_BANCO / 2, z));
+    if (NUOVO.attivo) this.scene.add(bancoTorta(ALTO_BANCO)); else
     this.scene.add(contorno(banco));
     // l'alzatina e la torta
     const torta = new THREE.Group();
+    if (NUOVO.attivo) { const a = alzatinaVera(RT, HT, this.base); a.position.y = ALTO_BANCO + 0.03; torta.add(a); } else {
     torta.add(mesh(new THREE.CylinderGeometry(RT + 0.08, RT + 0.06, 0.03, 24), mat('#ffffff', { rim: 0.4 }), 0, ALTO_BANCO + 0.03, 0));
     torta.add(mesh(new THREE.CylinderGeometry(RT, RT, HT, 28), mat(this.base, { rim: 0.3 }), 0, ALTO_BANCO + 0.05 + HT / 2, 0));
+    }
     // il bordino di panna in basso
-    for (let i = 0; i < 18; i++) {
+    if (!NUOVO.attivo) for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2;
       torta.add(mesh(new THREE.SphereGeometry(0.04, 6, 5), mat('#ffffff'), Math.cos(a) * RT, ALTO_BANCO + 0.07, Math.sin(a) * RT));
     }
-    this.cima = mesh(new THREE.CircleGeometry(RT, 28), mat(this.base, { rim: 0 }), 0, SOPRA + 0.002, 0);
+    this.cima = mesh(new THREE.CircleGeometry(NUOVO.attivo ? RT * 0.94 : RT, 48), mat(this.base, { rim: 0 }), 0, SOPRA + 0.002, 0);
     this.cima.rotation.x = -Math.PI / 2;
     torta.add(this.cima);
     this.scene.add(contorno(torta));

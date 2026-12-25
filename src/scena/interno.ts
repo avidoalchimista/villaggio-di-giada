@@ -8,6 +8,9 @@ import { hash } from '../lib/caso';
 import type { Animale } from '../lib/tipi';
 import { aggiornaMestiere, ampiezzaPasso, creaAnimale, espressione, geo as geoVillaggio, mat, posa, rifinisci, seduta, SIMBOLI_MESTIERE, type ModelloAnimale } from './modelli';
 import { contorno, CURVA, macchie, ombra, spriteTesto, texture } from './ps1';
+import { conOmbra, disegnaA, ombreATutti, preparaDisegno } from './nuovo/luce-stanza';
+import { arredoVero, bancoVero, cassaVera, corniceVera, cucinaVera, finestraVera, lettinoVero, lettoVero, palloneVero, stanzaVera, tappetoVero, tavoloVero, vasettoFiorito } from './nuovo/mobili';
+import { NUOVO } from './nuovo/stile';
 import type { Torta, Vaso } from '../lib/minigiochi';
 import { geometriaVaso } from './minigiochi/tornio';
 import { creaDecoro } from './minigiochi/torta';
@@ -107,8 +110,10 @@ export class Interno {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
+    if (NUOVO.attivo) { preparaDisegno(this.renderer); conOmbra(this.sole, 6, 2048); }
     this.scene.add(this.ambiente, this.sole, this.luceLampada);
-    this.sole.position.set(1, 6, -6);
+    if (NUOVO.attivo) this.sole.position.set(5.5, 9, 7); // (dal lato aperto: la stanza prende luce e le ombre vanno verso i muri)
+    else this.sole.position.set(1, 6, -6);
     this.luceLampada.position.set(0.2, 2.6, 0.2);
     this.momentoAttuale = momento();
 
@@ -170,6 +175,13 @@ export class Interno {
   // ---------- la stanza ----------
 
   private stanza(muro: THREE.Material, pavimento: THREE.Material, battiscopa: string) {
+    if (NUOVO.attivo) {
+      // (il disegno della carta da parati resta della stessa grandezza su tutti e due i muri)
+      const parete = (w: number, d: number) => { const b = geo.scatola(w, ALTO, d).clone(), uv = b.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (Math.max(w, d) / ALTO)); return b; };
+      this.scene.add(mesh(parete(LX * 2 + 0.3, 0.2), muro, 0, ALTO / 2, -LZ - 0.1), mesh(parete(0.2, LZ * 2 + 0.3), muro, -LX - 0.1, ALTO / 2, 0));
+      this.scene.add(stanzaVera(LX, LZ, ALTO, { terra: this.tipo === 'tana', legno: battiscopa, perlina: '#efe2ca' }));
+      return;
+    }
     const pav = mesh(geo.scatola(LX * 2 + 0.3, 0.2, LZ * 2 + 0.3), pavimento, 0, -0.1, 0);
     this.scene.add(pav);
     const fondo = mesh(geo.scatola(LX * 2 + 0.3, ALTO, 0.2), muro, 0, ALTO / 2, -LZ - 0.1);
@@ -188,9 +200,17 @@ export class Interno {
     this.scene.add(mesh(geo.scatola(0.08, 0.28, LZ * 2 + 0.3), bordo, LX + 0.16, -0.06, 0));
   }
 
+  private tenda = '#f3dccb';
   private finestra(x: number, y: number, tonda = false) {
     const g = new THREE.Group();
     const cornice = mat('#f6ead2');
+    if (NUOVO.attivo) {
+      this.vetro = mesh(tonda ? new THREE.CircleGeometry(0.62, 32) : new THREE.PlaneGeometry(1.44, 1.26), new THREE.MeshBasicMaterial({ color: '#a9d8f0' }), 0, 0, -0.03);
+      g.add(this.vetro, finestraVera(this.tenda, tonda));
+      g.position.set(x, y, -LZ + 0.07);
+      this.scene.add(g);
+      return;
+    }
     if (tonda) {
       g.add(mesh(geo.toro(0.62, 0.09), cornice));
       this.vetro = mesh(new THREE.CircleGeometry(0.6, 24), new THREE.MeshBasicMaterial({ color: '#a9d8f0' }), 0, 0, 0);
@@ -223,6 +243,7 @@ export class Interno {
   }
 
   private tappeto(x: number, z: number, a: string, b: string, r = 1.0) {
+    if (NUOVO.attivo) { const t = tappetoVero(a, b, r); t.position.set(x, 0, z); t.scale.set(1.3, 1, 1); this.scene.add(t); return; }
     const t = mesh(new THREE.CircleGeometry(r, 28), mat('#ffffff', { map: texture(128, (c, l) => {
       c.fillStyle = a; c.fillRect(0, 0, l, l);
       c.strokeStyle = b; c.lineWidth = l * 0.06;
@@ -260,6 +281,7 @@ export class Interno {
 
   private arredaCasa(a: Animale) {
     const c = carattereDi(a);
+    this.tenda = '#' + new THREE.Color(c.coperta).lerp(new THREE.Color('#fff4e4'), 0.45).getHexString();
     const terra = a.specie === 'tasso' || a.specie === 'riccio';
     const muro = terra ? mat('#ffffff', { rim: 0, map: texture(128, macchie(['#c9a27a', '#b88f66', '#d8b58c'], 0.8, 7), 3) }) : this.carta(c.muro, (['pois', 'righe', 'fiori'] as const)[hash(a.id) % 3]);
     this.stanza(muro, this.parquet(), '#8a5a36');
@@ -331,7 +353,7 @@ export class Interno {
   // ---------- la tana dei piccoli sotto il grande albero ----------
 
   private arredaTana(abitanti: Animale[]) {
-    const muro = mat('#ffffff', { rim: 0, map: texture(128, macchie(['#a77b52', '#946a44', '#b88d62', '#8a6040'], 0.9, 3), 3) });
+    const muro = mat('#ffffff', { rim: 0, map: texture(128, macchie(NUOVO.attivo ? ['#b39a7c', '#a88e70', '#bda68a'] : ['#a77b52', '#946a44', '#b88d62', '#8a6040'], 0.9, 3), 3) });
     this.stanza(muro, mat('#ffffff', { rim: 0, map: texture(128, macchie(['#b08a5e', '#a07a50', '#c09a6c'], 0.8, 11), 3) }), '#6a4a30');
     // radici che scendono dal soffitto
     for (const [x, z, h] of [[-2.6, -LZ + 0.15, 1.1], [-1.2, -LZ + 0.12, 0.7], [2.6, -LZ + 0.15, 0.9], [-LX + 0.15, 1.4, 0.8], [-LX + 0.12, -0.6, 1.2]]) {
@@ -357,6 +379,7 @@ export class Interno {
     this.cassaGiochi(-2.7, 2.0);
     this.quadretto(-0.2, 2.3, '☀', '#ffd166');
     this.quadretto(2.4, 2.4, '✿', '#ff8fb1');
+    if (NUOVO.attivo) { const p = palloneVero(); p.position.set(-1.9, 0, 2.1); this.scene.add(p); } else
     this.scene.add(contorno(mesh(geo.palla(0.2), mat('#e85a4a'), -1.9, 0.2, 2.1)));
     this.ancore.set('tappeto', [0.5, 0.6, 0.4]);
     this.ancore.set('finestra', [1.2, -1.4, Math.PI]);
@@ -367,6 +390,7 @@ export class Interno {
   // ---------- mobili ----------
 
   private letto(x: number, z: number, coperta: string, chiave: string) {
+    if (NUOVO.attivo) { const l = lettoVero(coperta); l.position.set(x, 0, z); this.scene.add(l); this.ancore.set(chiave, [x + 0.55, z, 0]); return; }
     const g = new THREE.Group();
     const legno = mat('#a8703e');
     g.add(mesh(geo.scatola(2.0, 0.4, 1.2), legno, 0, 0.2, 0));
@@ -395,6 +419,7 @@ export class Interno {
     g.add(nido);
     const cuscino = mesh(geo.cil(0.36, 0.36, 0.1, 18), mat(coperta), 0, 0.08, 0);
     g.add(cuscino);
+    if (NUOVO.attivo) { g.clear(); g.add(lettinoVero(coperta, hash(chiave) % 99)); }
     g.position.set(x, 0, z);
     g.rotation.y = rot;
     this.scene.add(contorno(g));
@@ -410,6 +435,7 @@ export class Interno {
   }
 
   private tavolo(x: number, z: number, basso = false) {
+    if (NUOVO.attivo) { this.conSedie = !basso; const t = tavoloVero(basso ? 0.45 : 0.75, !basso); t.position.set(x, 0, z); this.scene.add(t); this.ancore.set('tavolo', [x, z, 0]); return; }
     const g = new THREE.Group();
     const h = basso ? 0.45 : 0.75;
     const legno = mat('#c08850');
@@ -441,6 +467,7 @@ export class Interno {
   }
 
   private cucina(x: number, z: number) {
+    if (NUOVO.attivo) { const c = cucinaVera(); c.position.set(x, 0, z); this.scene.add(c); this.ancore.set('cucina', [x + 0.95, z + 0.15, -Math.PI / 2]); return; }
     const g = new THREE.Group();
     g.add(mesh(geo.scatola(0.8, 0.9, 1.2), mat('#f2e6d0'), 0, 0.45, 0));
     g.add(mesh(geo.scatola(0.82, 0.06, 1.22), mat('#8a6a4a'), 0, 0.92, 0));
@@ -476,13 +503,14 @@ export class Interno {
     }) }), 0, 1.6, -0.3);
     insegna.rotation.x = -0.1;
     g.add(insegna);
+    if (NUOVO.attivo) { g.clear(); insegna.position.z = -0.38; insegna.rotation.x = 0; const co = corniceVera(0.6); co.position.copy(insegna.position); g.add(insegna, co, bancoVero(mestiere)); }
     const roba: Record<string, () => void> = {
       cuoco: () => { g.add(mesh(geo.cil(0.24, 0.2, 0.3, 14), mat('#b0b8c0'), -0.3, 1.0, 0)); g.add(mesh(geo.palla(0.1), mat('#e85a4a'), 0.3, 0.92, 0.1)); g.add(mesh(geo.palla(0.09), mat('#7ccf6a'), 0.48, 0.91, -0.05)); },
       musicista: () => { const v = mesh(geo.palla(0.22), mat('#b0683a'), 0, 0.98, 0); v.scale.set(1, 0.4, 1.4); g.add(v); g.add(mesh(geo.scatola(0.06, 0.04, 0.6), mat('#3a2a20'), 0, 1.02, 0.5)); },
       artigiano: () => { g.add(mesh(geo.scatola(0.4, 0.2, 0.3), mat('#d8b080'), -0.3, 0.95, 0)); g.add(mesh(geo.cil(0.03, 0.03, 0.4, 6), mat('#6a4a2a'), 0.35, 0.88, 0).rotateZ(Math.PI / 2)); },
       pittore: () => { const t = mesh(geo.scatola(0.5, 0.6, 0.04), mat('#ffffff', { map: texture(64, macchie(['#fffaf0', '#ff8fb1', '#8fd3ff', '#ffd166'], 0.4, 9)) }), 0, 1.15, 0); t.rotation.x = -0.3; g.add(t); },
     };
-    (roba[mestiere] ?? (() => { g.add(mesh(geo.scatola(0.4, 0.2, 0.3), mat('#d8b080'), -0.3, 0.95, 0)); g.add(mesh(geo.palla(0.12), mat('#f2c94c'), 0.3, 0.97, 0)); }))();
+    if (!NUOVO.attivo) (roba[mestiere] ?? (() => { g.add(mesh(geo.scatola(0.4, 0.2, 0.3), mat('#d8b080'), -0.3, 0.95, 0)); g.add(mesh(geo.palla(0.12), mat('#f2c94c'), 0.3, 0.97, 0)); }))();
     g.position.set(x, 0, z);
     g.rotation.y = Math.PI / 2; // contro la parete di sinistra, il davanti verso la stanza
     this.scene.add(contorno(g));
@@ -490,6 +518,7 @@ export class Interno {
   }
 
   private cassaGiochi(x: number, z: number) {
+    if (NUOVO.attivo) { const c = cassaVera(); c.position.set(x, 0, z); this.scene.add(c); return; }
     const g = new THREE.Group();
     g.add(mesh(geo.scatola(0.9, 0.5, 0.6), mat('#e8a24e'), 0, 0.25, 0));
     g.add(mesh(geo.scatola(0.25, 0.25, 0.25), mat('#7ccf6a'), -0.2, 0.62, 0));
@@ -508,6 +537,7 @@ export class Interno {
     if (parete === 'fondo') q.position.set(x, y, -LZ + 0.03);
     else { q.position.set(-LX + 0.03, y, x); q.rotation.y = Math.PI / 2; }
     this.scene.add(q);
+    if (NUOVO.attivo) { const c = corniceVera(0.52); c.position.copy(q.position); c.rotation.copy(q.rotation); this.scene.add(c); }
   }
 
   /** Il mobile del carattere: telescopio, grammofono, scaffale dei barattoli, cuscinone... */
@@ -618,12 +648,13 @@ export class Interno {
         break;
       }
     }
+    if (NUOVO.attivo) { const n = arredoVero(arr); if (n) { g.clear(); g.add(...n.children); } } else
     g.add(ombra(0.8));
     g.scale.setScalar(scala);
     g.position.set(x, 0, z);
     g.rotation.y = x > 0 ? -0.5 : 0.3;
     this.scene.add(contorno(g));
-    if (arr === 'grammofono') this.grammofono = g;
+    if (arr === 'grammofono') { this.grammofono = g; }
     const dav = new THREE.Vector3(davanti[0], 0, davanti[1]).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y).multiplyScalar(scala);
     const px = x + dav.x, pz = z + dav.z;
     this.ancore.set(chiave, [px, pz, Math.atan2(x - px, z - pz) || 0]);
@@ -738,6 +769,7 @@ export class Interno {
         break;
       case 'vasetti':
         for (let i = 0; i < 3; i++) {
+          if (NUOVO.attivo) { const v = vasettoFiorito(['#e98aa8', '#eec25a', '#b48ad8'][i]); v.position.set(-0.1 + i * 0.5, 1.235, -LZ + 0.2); this.scene.add(v); continue; }
           this.scene.add(contorno(mesh(geo.cil(0.09, 0.07, 0.14, 10), mat('#d0703a'), -0.1 + i * 0.5, 1.29, -LZ + 0.15)));
           this.scene.add(mesh(geo.palla(0.09, 8), mat(['#ff8fb1', '#ffd166', '#c77dff'][i]), -0.1 + i * 0.5, 1.43, -LZ + 0.15));
         }
@@ -853,6 +885,13 @@ export class Interno {
     this.ambiente.color.set(notte ? '#7c88d8' : '#fff4e0');
     // la lampada si accende la sera; di notte resta una lucina
     this.luceLampada.intensity = notte ? 1.2 : sera ? 5 : 0;
+    if (NUOVO.attivo) {
+      this.sole.color.set(notte ? '#9fb0ff' : sera ? '#ffd9bc' : m === 'mattina' ? '#ffdcae' : '#fff0d8');
+      this.sole.intensity = notte ? 1.1 : sera ? 1.5 : 2.7;
+      this.ambiente.color.set(notte ? '#8f9ce6' : sera ? '#d9c8e4' : '#e8eefb'); this.ambiente.groundColor.set(notte ? '#4c4668' : '#b08a62');
+      this.ambiente.intensity = notte ? 1.35 : sera ? 1.25 : 1.75;
+      this.luceLampada.intensity = notte ? 2.2 : sera ? 9 : 0; this.luceLampada.color.set('#ffcf96');
+    }
     const pm = this.paralume.material as THREE.MeshToonMaterial;
     pm.emissiveIntensity = notte ? 0.3 : sera ? 0.9 : 0;
   }
@@ -959,7 +998,8 @@ export class Interno {
     // dentro casa il mondo non è curvo
     const curva = CURVA.valore;
     CURVA.valore = 0;
-    this.renderer.render(this.scene, this.camera);
+    if (NUOVO.attivo) { ombreATutti(this.scene); disegnaA(this.momentoAttuale === 'notte' ? 1 : this.momentoAttuale === 'sera' ? 0.6 : 0, () => this.renderer.render(this.scene, this.camera)); }
+    else this.renderer.render(this.scene, this.camera);
     CURVA.valore = curva;
   }
 

@@ -10,6 +10,15 @@ import * as M from '../src/scena/modelli';
 import * as B from '../src/scena/botteghe';
 import * as E from '../src/scena/esterni';
 import { MESTIERI } from '../src/lib/mestieri';
+import { MuseoInScena, creaFungo3D } from '../src/scena/museo3d';
+import { FUNGHI } from '../src/lib/funghi';
+import { AcquarioInScena, creaAbitanteVasca } from '../src/scena/acquario3d';
+import { PESCI } from '../src/lib/pesca';
+import { Addobbi, pupazzoDiNeve } from '../src/scena/feste3d';
+import { Festa } from '../src/scena/festa';
+import { SentieriInScena } from '../src/scena/sentieri3d';
+import { BIOMI } from '../src/lib/biomi';
+import { creaCastoro } from '../src/scena/castoro';
 import type { Emozione, Specie } from '../src/lib/tipi';
 const q = new URLSearchParams(location.search), g = (k: string, d = '') => q.get(k) ?? d, sera = q.has('sera'), L = sera ? SERA : GIORNO;
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping;
@@ -22,6 +31,11 @@ const def = (m: string) => MESTIERI.find((x) => x.id === m)!;
 const fai = (v: string): THREE.Object3D => { const [t, a, b, c, e] = v.split('.'); switch (t) {
   case 'casa': return M.creaCasaAnimale(a as Specie, (b || ['gioia', 'fiducia', 'paura', 'sorpresa', 'tristezza', 'disgusto', 'rabbia', 'attesa'][a.length % 8]) as Emozione, 'adulto', e || null, +(c || 1));
   case 'postazione': return contorno(B.creaPostazione(def(a).postazione, def(a))); case 'attrezzo': return contorno(B.creaAttrezzo(a, def(b || 'fabbro'))); case 'attrezzi': return contorno(B.creaAttrezziMestiere(a, 0)); case 'insegna': return B.creaInsegnaMestiere(a);
+  case 'museo': return new MuseoInScena().gruppo; case 'acquario': { const x = new AcquarioInScena(); x.aggiornaPesci(PESCI.slice(0, 14).map((k) => ({ id: k.id, cm: 30, da: 'laghetto', data: '' })) as never); return x.gruppo; } case 'castoro': return creaCastoro(); case 'pupazzo': return contorno(pupazzoDiNeve());
+  case 'fungo': return creaFungo3D(FUNGHI[+a]); case 'pesce': return creaAbitanteVasca(PESCI[+a]);
+  case 'compleanno': return new Festa(new THREE.Scene(), 12).gruppo;
+  case 'feste': return new Addobbi(new THREE.Scene(), a.split('+') as never, { piazza: new THREE.Vector3(), porte: [{ x: -4, z: 0, verso: 0.4 }], prato: Array.from({ length: 30 }, (_, i) => ({ x: Math.cos(i * 2.4) * (1 + i * 0.12), z: Math.sin(i * 2.4) * (1 + i * 0.12) })), libero: () => true, altezza: () => 0 }, { palline: b || 'rosso', luci: 'colorate', puntale: c || 'stella', sotto: e || 'regali' }).gruppo;
+  case 'bioma': { const x = new SentieriInScena(); const k = BIOMI.find((y) => y.id === a)!; x.aggiorna([k], 0, new Map([[k.id, 90]])); return x.gruppo; }
   case 'giardino': return E.creaGiardinetto(a as Emozione, { muro: '#fbecc4', tetto: '#f2b43c', porta: '#e8584a' }, 0.9); case 'nuova': return E.creaCostruzioneNuova(a) ?? new THREE.Group(); case 'fila': return E.creaPezzoFila(a as never);
   default: { const o = (M as unknown as Record<string, (...x: unknown[]) => THREE.Object3D | { gruppo: THREE.Object3D }>)[t](...[a, b, c].filter(Boolean)); return 'gruppo' in o ? o.gruppo : o; } } };
 let tri = 0; voci.forEach((v, i) => { const T = performance.now(), o = fai(v); o.traverse((m) => { const k = m as THREE.Mesh; if (k.isMesh) { tri += (k.geometry.index?.count ?? k.geometry.attributes.position.count) / 3; if (!k.userData.ombraFatta && !(k.material as THREE.Material).transparent) k.castShadow = k.receiveShadow = true; } }); console.log(v, (performance.now() - T).toFixed(0), 'ms');

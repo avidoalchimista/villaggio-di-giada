@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { colpoLegna } from '../../lib/minigiochi';
 import { mat, mesh } from '../modelli';
 import { contorno, ombra } from '../ps1';
+import { NUOVO } from '../nuovo/stile';
+import { attrezzoNuovo } from '../nuovo/attrezzi';
 import { Palco } from './palco';
 
 const CIOCCHI = 6;

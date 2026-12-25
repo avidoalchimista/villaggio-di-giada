@@ -8,6 +8,9 @@ import type { FormaStelle, PezzoTorta } from '../../lib/minigiochi';
 import type { Animale } from '../../lib/tipi';
 import { creaPostazione } from '../botteghe';
 import { aggiornaMestiere, creaAlbero, creaAnimale, creaCespuglio, creaPino, espressione, mat, rifinisci, type Espressione, type ModelloAnimale } from '../modelli';
+import { cieloSfumato, conOmbra, disegnaA, ombreATutti, pratino, preparaDisegno } from '../nuovo/luce-stanza';
+import { GIORNO } from '../nuovo/luce';
+import { NUOVO } from '../nuovo/stile';
 import { CURVA, ombra, spriteTesto } from '../ps1';
 
 export interface Bottone { id: string; testo: string; colore?: string; scelto?: boolean }
@@ -65,6 +68,7 @@ export abstract class Palco {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
+    if (NUOVO.attivo) { preparaDisegno(this.renderer); conOmbra(this.sole, 6); this.sole.color.set(GIORNO.sole); this.sole.intensity = 3.6; this.ambiente.color.set(GIORNO.cielo); this.ambiente.groundColor.set(GIORNO.terra); this.ambiente.intensity = 1.7; }
     this.scene.add(this.ambiente, this.sole);
     this.sole.position.set(3, 8, 5);
     this.resizeObs = new ResizeObserver(() => this.ridimensiona());
@@ -82,13 +86,13 @@ export abstract class Palco {
 
   /** Il prato tondo con qualche albero intorno e il cielo del momento. */
   protected prato(colore = '#8cc068', cielo = '#a9d8f0', raggio = 9) {
-    this.scene.background = new THREE.Color(cielo);
+    this.scene.background = NUOVO.attivo ? cieloSfumato(cielo, this.notte) : new THREE.Color(cielo);
     this.scene.fog = new THREE.Fog(cielo, raggio * 1.1, raggio * 2.6);
     // (a quadretti fitti: col mondo curvo ogni punto deve potersi piegare)
     const p = new THREE.Mesh(new THREE.PlaneGeometry(raggio * 6, raggio * 6, 48, 48), mat(colore, { rim: 0 }));
     p.rotation.x = -Math.PI / 2;
     p.userData.senzaContorno = true;
-    this.scene.add(p);
+    this.scene.add(NUOVO.attivo ? pratino(raggio) : p);
     // alberi e cespugli in cerchio, più fitti dietro
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + 0.2;
@@ -262,7 +266,8 @@ export abstract class Palco {
     }
     const prima = CURVA.valore;
     CURVA.valore = this.curva;
-    this.renderer.render(this.scene, this.camera);
+    if (NUOVO.attivo) { ombreATutti(this.scene); disegnaA(this.notte ? 1 : 0, () => this.renderer.render(this.scene, this.camera)); }
+    else this.renderer.render(this.scene, this.camera);
     CURVA.valore = prima;
   }
 
@@ -272,7 +277,7 @@ export abstract class Palco {
     const prima = CURVA.valore;
     CURVA.valore = this.curva;
     this.renderer.setRenderTarget(rt);
-    this.renderer.render(this.scene, cam);
+    disegnaA(this.notte ? 1 : 0, () => this.renderer.render(this.scene, cam));
     this.renderer.setRenderTarget(null);
     CURVA.valore = prima;
     const px = new Uint8Array(w * h * 4);

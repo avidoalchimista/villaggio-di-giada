@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { condiviso } from './luce';
 
-export const DI = { intonaco: 0, legno: 1, pietra: 2, coppo: 3, liscio: 4, vetro: 5, paglia: 6, mattoni: 7, erba: 8, lume: 9, assi: 10, stoffa: 11, fuoco: 12, brace: 13 } as const;
+export const DI = { intonaco: 0, legno: 1, pietra: 2, coppo: 3, liscio: 4, vetro: 5, paglia: 6, mattoni: 7, erba: 8, lume: 9, assi: 10, stoffa: 11, fuoco: 12, brace: 13, quadri: 14 } as const;
 export type Fatto = keyof typeof DI;
 type P3 = [number, number, number];
 
@@ -73,6 +73,8 @@ const materialeCantiere = () => condiviso({
       float v = rum3(vLocale * 20.); c *= (.72 + .45 * h21(vec2(floor(b.x), r))) * (.85 + .3 * v); c = mix(vec3(.62, .56, .46) * (.8 + .3 * v), c, m); rilievo = m * 1.6 + v * .5;
     } else if (T == 8) {
       float v = rum3(vLocale * 5.) * .5 + rum3(vLocale * 40.) * .5; c *= .7 + .6 * v; c = mix(c, c * vec3(1.5, 1.15, .7), smoothstep(.5, .9, rum3(vLocale * 2.3))); rilievo = v * 2.;
+    } else if (T == 14) { // tovaglia a quadretti: due fili incrociati, dove si sovrappongono il colore è pieno
+      vec2 a = step(.5, fract(q.xz * 4.)); c = mix(vec3(.93, .88, .78), c, (a.x + a.y) * .5); float v = rum3(vLocale * 60.); c *= .92 + .14 * v; rilievo = v * .3;
     } else if (T == 11) {
       float v = rum3(vLocale * 60.); c *= .92 + .14 * v; rilievo = v * .3;
     } else if (T == 0) {

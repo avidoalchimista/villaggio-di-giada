@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { ARGILLA_INIZIO, FORME_VASO, modellaVaso, PUNTI_VASO, SMALTI, somiglianzaVaso } from '../../lib/minigiochi';
 import { mat, mesh } from '../modelli';
 import { contorno, ombra, texture } from '../ps1';
+import { NUOVO } from '../nuovo/stile';
+import { tornioVero } from '../nuovo/mobili';
 import { Palco, type Bottone } from './palco';
 
 const S = 0.42; // raggio: da numeri del profilo a metri
@@ -43,9 +45,10 @@ export class Tornio extends Palco {
     const t = new THREE.Group();
     t.add(ombra(0.7));
     t.add(mesh(new THREE.CylinderGeometry(0.3, 0.34, PIATTO - 0.06, 14), mat('#9a6c44'), 0, (PIATTO - 0.06) / 2, 0));
+    if (NUOVO.attivo) this.scene.add(tornioVero(PIATTO)); else
     this.scene.add(contorno(t));
     this.piatto = new THREE.Group();
-    this.piatto.add(mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 20), mat('#8a7a6a'), 0, -0.03, 0));
+    this.piatto.add(mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.06, 40), mat('#8a7a6a'), 0, -0.03, 0));
     this.piatto.position.y = PIATTO;
     this.scene.add(contorno(this.piatto));
     // l'argilla bagnata: righe che girano, così si vede che il tornio va

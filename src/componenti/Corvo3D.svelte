@@ -5,6 +5,9 @@
   import * as THREE from 'three';
   import { creaCorvo, espressione, mat, rifinisci } from '../scena/modelli';
   import { CURVA, materiale } from '../scena/ps1';
+  import { conOmbra, disegnaA, ombreATutti, preparaDisegno } from '../scena/nuovo/luce-stanza';
+  import { ramoNuovo } from '../scena/nuovo/mobili';
+  import { NUOVO } from '../scena/nuovo/stile';
 
   let { battuta = '', taglia = 230 }: { battuta?: string; taglia?: number } = $props();
   let canvas: HTMLCanvasElement;
@@ -40,6 +43,7 @@
     controluce.position.set(-3, 2, -3);
     scena.add(controluce);
 
+    if (NUOVO.attivo) { preparaDisegno(renderer); conOmbra(sole, 3); sole.intensity = 3.2; (scena.children[0] as THREE.HemisphereLight).intensity = 1.9; controluce.intensity = 1.6; }
     const corvo = creaCorvo();
     // via il palo e l'ombra del villaggio: qui sta su un ramo
     corvo.gruppo.children.slice(0, 2).forEach((o) => (o.visible = false));
@@ -62,6 +66,7 @@
       f.scale.set(1.3, 0.6, 0.9);
       ramo.add(f);
     }
+    if (NUOVO.attivo) { ramo.clear(); ramo.add(ramoNuovo()); }
     ramo.position.set(0, 1.55, 0);
     scena.add(ramo);
 
@@ -98,7 +103,7 @@
       corvo.gruppo.rotation.y = 0.35 + Math.sin(t * 0.3) * 0.08;
       ramo.rotation.z = Math.sin(t * 1.1) * 0.015;
       CURVA.valore = 0;
-      renderer!.render(scena, camera);
+      if (NUOVO.attivo) { ombreATutti(scena); disegnaA(0, () => renderer!.render(scena, camera)); } else renderer!.render(scena, camera);
       CURVA.valore = prima;
     };
     giro();

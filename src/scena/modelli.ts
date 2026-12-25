@@ -16,6 +16,7 @@ import { laghettoNuovo } from './nuovo/lago';
 import { bottegaNuova, casaNuova, chioscoNuovo, collinaNuova, faloNuovo, lanternaNuova, mulinoNuovo, panchinaNuova, piazzaMusicaNuova, ponticelloNuovo, porticoNuovo, pozzoNuovo, recintoNuovo, sbuffo, staccionataNuova, stanzaNuova, torrettaNuova } from './nuovo/costruzioni';
 import { smusso } from './nuovo/cantiere';
 import './nuovo/rinnova';
+import { nidoNuovo, paloNuovo } from './nuovo/mobili';
 import { NUOVO } from './nuovo/stile';
 import { alberoNuovo, castagnoNuovo, cespuglioNuovo, ciuffoNuovo, fioreNuovo, fungoNuovo, pinoNuovo, sassoNuovo, troncoNuovo } from './nuovo/verde';
 
@@ -185,6 +186,7 @@ export function creaUovo(colore: string): THREE.Group {
 }
 
 export function creaNido(): THREE.Group {
+  if (NUOVO.attivo) return nidoNuovo();
   const g = new THREE.Group();
   const paglia = mat('#ffffff', { map: texture(64, macchie(['#b88a58', '#9c7348', '#d4a870', '#7d5a36'], 1.4, 7), 3) });
   const anello = mesh(new THREE.TorusGeometry(0.75, 0.24, 10, 20), paglia);
@@ -204,7 +206,7 @@ export function creaCorvo(): ModelloCorvo {
   const gruppo = new THREE.Group();
   gruppo.add(ombra(0.5));
   const legno = mat('#ffffff', { map: texture(64, macchie(['#8a6440', '#6e4e30', '#a07852'], 1, 3)) });
-  gruppo.add(contorno(mesh(geo.cil(0.12, 0.15, 1.6, 10), legno, 0, 0.8, 0)));
+  gruppo.add(NUOVO.attivo ? paloNuovo() : contorno(mesh(geo.cil(0.12, 0.15, 1.6, 10), legno, 0, 0.8, 0)));
   const uccello = new THREE.Group();
   uccello.position.y = 1.6;
   gruppo.add(uccello);
