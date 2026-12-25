@@ -1,0 +1,175 @@
+// La luce della scena nuova: un solo modo di illuminare e colorare, uguale per tutto (prato, foglie, casa, animali).
+import * as THREE from 'three';
+
+export const U = {
+  uT: { value: 0 },
+  uNotte: { value: 0 },
+  uNebbia: { value: new THREE.Color() },
+  uNebbiaSole: { value: new THREE.Color() },
+  uSoleDir: { value: new THREE.Vector3(0, 1, 0) },
+  uMaschera: { value: null as THREE.Texture | null },
+  /** chi cammina nell'erba: x, z, raggio, forza */
+  uPassi: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+};
+
+type Ora = {
+  sole: string; forza: number; dir: [number, number, number]; cielo: string; terra: string; diffusa: number;
+  alto: string; mezzo: string; basso: string; nebbia: string; nebbiaSole: string; alone: number; soglia: number; lampade: number;
+};
+export const GIORNO: Ora = {
+  sole: '#ffe6bd', forza: 4.1, dir: [-0.5, 0.66, 0.62], cielo: '#a9cdf2', terra: '#b9a878', diffusa: 1.65,
+  alto: '#5f9fdc', mezzo: '#9fcbea', basso: '#e6f0e6', nebbia: '#c3dbe2', nebbiaSole: '#f2ead0', alone: 0.1, soglia: 1, lampade: 0,
+};
+export const SERA: Ora = {
+  sole: '#93a9ee', forza: 1.35, dir: [0.5, 0.75, 0.36], cielo: '#6f83cf', terra: '#4d4a6e', diffusa: 1.0,
+  alto: '#1e2a5e', mezzo: '#4c5a9c', basso: '#c79aa6', nebbia: '#5c679f', nebbiaSole: '#8d7fa6', alone: 0.24, soglia: 1.0, lampade: 1,
+};
+
+/** Ombre morbide: assaggi a spirale girati per ogni puntino, al posto della griglia di three. */
+export function ombreMorbide() {
+  const c = THREE.ShaderChunk as Record<string, string>;
+  const da = c.shadowmap_pars_fragment.indexOf('#if defined( SHADOWMAP_TYPE_PCF )');
+  const a = c.shadowmap_pars_fragment.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+  if (da < 0 || a < 0) throw new Error('three ha cambiato il pezzo delle ombre');
+  c.shadowmap_pars_fragment = c.shadowmap_pars_fragment.slice(0, da) + `#if defined( SHADOWMAP_TYPE_PCF )
+    float giro = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    shadow = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float ra = sqrt((float(i) + 0.5) / 12.0), an = float(i) * 2.39996 + giro;
+      shadow += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(an), sin(an)) * ra * shadowRadius / shadowMapSize, shadowCoord.z);
+    }
+    shadow /= 12.0;
+    vec2 bo = smoothstep(vec2(0.5), vec2(0.42), abs(shadowCoord.xy - 0.5));
+    shadow = mix(1.0, shadow, bo.x * bo.y);
+  ` + c.shadowmap_pars_fragment.slice(a);
+}
+
+export const RUMORE = /* glsl */ `
+float h11(float p) { p = fract(p * .1031); p *= p + 33.33; return fract(p * (p + p)); }
+float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec3 h33(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+float rum2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float rum3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm2(vec2 p) { return rum2(p) * .55 + rum2(p * 2.1 + 7.) * .3 + rum2(p * 4.3 + 3.) * .15; }
+`;
+
+/** Il colore del prato in un punto: lo usano sia il terreno sia i fili d'erba, così si fondono. */
+export const PRATO = /* glsl */ `
+uniform sampler2D uMaschera;
+vec4 maschera(vec2 p) { return texture2D(uMaschera, p / 40.0 + 0.5); }
+vec3 colorePrato(vec2 p) {
+  float a = fbm2(p * .32), b = rum2(p * 1.3 + 20.);
+  vec3 c = mix(vec3(.105, .235, .045), vec3(.20, .365, .085), smoothstep(.25, .75, a));
+  c = mix(c, vec3(.38, .42, .12), smoothstep(.55, .95, b) * .38);
+  return mix(c, vec3(.09, .24, .085), smoothstep(.6, .2, a) * .4);
+}`;
+
+const VENTO = /* glsl */ `
+vec3 vento(vec3 p, float quanto) {
+  float raffica = .55 + .45 * sin(uT * .35 + p.x * .12 + p.z * .08);
+  float f = uT * 1.5 + p.x * .75 + p.z * .5;
+  return vec3(sin(f) * .7 + sin(f * 2.4 + p.y) * .3, -abs(sin(f)) * .12, cos(f * .8) * .45) * quanto * raffica;
+}`;
+
+export type Opzioni = {
+  colore?: THREE.ColorRepresentation; coloriVertice?: boolean; lati?: THREE.Side; mappa?: THREE.Texture;
+  /** quanto la luce gira attorno alla forma (1 = morbidissima) */
+  morbido?: number;
+  /** quanta luce passa attraverso (foglie, petali, orecchie) */
+  passa?: number;
+  /** disegno della superficie, in glsl: può cambiare `c` (colore) e `rilievo` (altezza) usando vMondo e vLocale */
+  grana?: string;
+  /** glsl in cima e nel vertice: cambia `transformed`, può usare `mondo` in `dopo` */
+  testaV?: string; prima?: string; dopo?: string; normale?: string; progetta?: string;
+  testaF?: string;
+  /** glsl appena prima della nebbia: cambia gl_FragColor.rgb */
+  fine?: string;
+  forzaRilievo?: number;
+  normaleFissa?: boolean; copertura?: boolean; terra?: boolean;
+  uniformi?: Record<string, { value: unknown }>;
+};
+let conto = 0;
+
+export function materiale(o: Opzioni) {
+  const m = new THREE.MeshLambertMaterial({ color: o.colore ?? '#ffffff', vertexColors: !!o.coloriVertice, side: o.lati ?? THREE.FrontSide, map: o.mappa ?? null });
+  if (o.copertura) { m.alphaToCoverage = true; m.alphaTest = 0.02; }
+  const chiave = 'nuovo-' + conto++;
+  m.customProgramCacheKey = () => chiave;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U, o.uniformi);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform float uT; uniform vec4 uPassi[2]; varying vec3 vMondo; varying vec3 vLocale;
+        ${RUMORE}${VENTO}${o.testaV ?? ''}`)
+      .replace('#include <beginnormal_vertex>', o.normale ?? '#include <beginnormal_vertex>')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLocale = position;\n${o.prima ?? ''}`)
+      .replace('#include <project_vertex>', `
+        vec4 mondo = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          mondo = instanceMatrix * mondo;
+        #endif
+        mondo = modelMatrix * mondo;
+        ${o.dopo ?? ''}
+        vMondo = mondo.xyz;
+        vec4 mvPosition = viewMatrix * mondo;
+        ${o.progetta ?? ''}
+        gl_Position = projectionMatrix * mvPosition;`)
+      .replace('#include <worldpos_vertex>', 'vec4 worldPosition = mondo;');
+    const luce = (THREE.ShaderChunk as Record<string, string>).lights_lambert_pars_fragment.replace(
+      'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;', `
+      float nl = dot(geometryNormal, directLight.direction);
+      float dotNL = saturate((nl + ${(o.morbido ?? 0.3).toFixed(2)}) / ${(1 + (o.morbido ?? 0.3)).toFixed(2)});
+      float contro = pow(saturate(dot(geometryViewDir, -directLight.direction) * .5 + .5), 3.0);
+      // dove la luce finisce il colore si scalda un poco, come sulla pelle e sulle foglie
+      vec3 irradiance = directLight.color * (dotNL * mix(vec3(1., .86, .76), vec3(1.), smoothstep(0., .5, dotNL)) + ${(o.passa ?? 0).toFixed(2)} * contro * vec3(1., 1.05, .6));`);
+    if (!luce.includes('contro')) throw new Error('three ha cambiato la luce lambert');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uT; uniform float uNotte; uniform vec3 uNebbia; uniform vec3 uNebbiaSole; uniform vec3 uSoleDir; varying vec3 vMondo; varying vec3 vLocale;
+        ${RUMORE}${o.testaF ?? ''}`)
+      .replace('#include <lights_lambert_pars_fragment>', luce)
+      .replace('#include <alphatest_fragment>', `
+        float rilievo = 0.0;
+        { vec3 c = diffuseColor.rgb;
+          ${o.grana ?? ''}
+          ${o.terra === false ? '' : 'c *= mix(.62, 1., smoothstep(-.05, .4, vMondo.y));'}
+          diffuseColor.rgb = c; }
+        #include <alphatest_fragment>`)
+      .replace('#include <normal_fragment_begin>', (o.normaleFissa ? 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;' : '#include <normal_fragment_begin>')
+        + (o.forzaRilievo ? `
+        { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition); vec3 r1 = cross(py, normal), r2 = cross(normal, px);
+          float det = dot(px, r1); float s = det < 0. ? -1. : 1.;
+          vec3 gr = s * (dFdx(rilievo) * r1 + dFdy(rilievo) * r2) * ${o.forzaRilievo.toFixed(4)};
+          float quanto = 1. / (1. + 60. * length(fwidth(vMondo)));
+          normal = normalize(max(abs(det), 1e-9) * normal - gr * quanto * faceDirection); }` : ''))
+      .replace('#include <fog_fragment>', `
+        ${o.fine ?? ''}
+        { // bordo di luce del cielo, appena accennato, e aria che schiarisce in lontananza
+          vec3 vd = normalize(cameraPosition - vMondo);
+          float lontano = length(vMondo.xz - vec2(0., 0.));
+          float neb = 1. - exp(-pow(max(lontano - 9., 0.) * .031, 1.35));
+          float versoSole = pow(max(dot(-vd, normalize(uSoleDir * vec3(1., .35, 1.))), 0.), 3.);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uNebbia, uNebbiaSole, versoSole * .7), clamp(neb, 0., .96)); }`);
+  };
+  return m;
+}
+
+/** Grane ripetute su più cose. */
+export const GRANA = {
+  legno: /* glsl */ `
+    { vec3 q = vLocale; float v = rum3(vec3(q.x * 26., q.y * 2.2, q.z * 26.) + 3.) * .6 + rum3(vec3(q.x * 60., q.y * 5., q.z * 60.)) * .4;
+      c *= .78 + .42 * v; c = mix(c, c * vec3(1.12, 1.0, .82), rum3(vMondo * 2.)); rilievo = v; }`,
+  legnoX: /* glsl */ `
+    { vec3 q = vLocale; float v = rum3(vec3(q.x * 2.2, q.y * 26., q.z * 26.) + 3.) * .6 + rum3(vec3(q.x * 5., q.y * 60., q.z * 60.)) * .4;
+      c *= .78 + .42 * v; rilievo = v; }`,
+  pietra: /* glsl */ `
+    { float v = rum3(vMondo * 9.) * .6 + rum3(vMondo * 24.) * .4; c *= .74 + .5 * v; rilievo = v;
+      c = mix(c, vec3(.16, .24, .06), smoothstep(.52, .8, rum3(vMondo * 3.4) + normalize(cross(dFdx(vMondo), dFdy(vMondo))).y * .25) * .3); }`,
+  intonaco: /* glsl */ `
+    { float v = rum3(vMondo * vec3(3., 4.5, 3.)) * .6 + rum3(vMondo * 13.) * .4; c *= .86 + .24 * v; rilievo = v;
+      c = mix(c, c * vec3(.93, .82, .66), smoothstep(.45, .8, rum3(vMondo * 1.4 + 5.)) * .55); }`,
+};
