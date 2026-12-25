@@ -24,6 +24,7 @@ if (!ANTEPRIMA) registerSW({
     const controlla = () => { if (navigator.onLine) void r.update().catch(() => {}); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') controlla(); });
     window.addEventListener('online', controlla);
+    controlla(); // anche all'apertura: aprendolo da chiuso il browser da solo non controlla
   },
 });
 preparaInstallazione();
